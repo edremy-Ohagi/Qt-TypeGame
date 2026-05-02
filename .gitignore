@@ -1,3 +1,50 @@
-.LLM-Reference/
+.Reference-docs/
 
-.Resources/
+.Resources/Readme_Resources.md
+
+.User/
+
+# Build products and generated IDE files
+build*/
+Debug*/
+Release*/
+out/
+*.sln
+*.vcxproj
+*.vcxproj.*
+*.suo
+*.user
+*.userosscache
+*.opensdf
+*.sdf
+*.ipch
+
+# Temporary and test output
+*.log
+*.tmp
+auto_test/**/output*.json
+
+# Agents Docs
+# 后续 agent 入口规则
+# AGENTS.md
+
+# distilled product requirements.
+# PROJECT_BRIEF.md
+
+# operating rules for LLM-assisted development.
+# LLM_RULES.md
+
+# target module layout and design boundaries.
+# ARCHITECTURE.md
+
+# C++/Qt style rules distilled from project references.
+# STYLE_GUIDE.md
+
+# static and dynamic acceptance checks.
+# ACCEPTANCE_CRITERIA.md
+
+# current implementation roadmap.
+# TASKS.md
+
+# resource paths and usage notes.
+# ASSETS_MANIFEST.md
