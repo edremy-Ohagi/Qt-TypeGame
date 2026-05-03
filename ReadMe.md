@@ -2,4 +2,4 @@
 
 # Typegame 大作业
 
-原始需求与规范材料保存在 `.Reference-docs/`，素材保存在 `.Resources/`，界面参考截图保存在 `.ui-reference/`。
+原始需求与规范材料保存在 `.Reference-docs/`，素材保存在 `resources/`，界面参考截图保存在 `.ui-reference/`。
