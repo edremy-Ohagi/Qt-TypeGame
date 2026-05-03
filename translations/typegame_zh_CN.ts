@@ -164,4 +164,39 @@ Accuracy: %3%</source>
 			<translation>默认</translation>
 		</message>
 	</context>
+	<context>
+		<name>typegame::SpaceView</name>
+		<message>
+			<source>Start Game</source>
+			<translation>开始游戏</translation>
+		</message>
+		<message>
+			<source>Exit</source>
+			<translation>退出</translation>
+		</message>
+		<message>
+			<source>Score: %1</source>
+			<translation>得分：%1</translation>
+		</message>
+		<message>
+			<source>Life: %1/%2</source>
+			<translation>生命：%1/%2</translation>
+		</message>
+		<message>
+			<source>Upgrade: %1s</source>
+			<translation>升级：%1 秒</translation>
+		</message>
+		<message>
+			<source>Press Start to play</source>
+			<translation>点击开始进入游戏</translation>
+		</message>
+		<message>
+			<source>Paused</source>
+			<translation>已暂停</translation>
+		</message>
+		<message>
+			<source>Game Over</source>
+			<translation>游戏结束</translation>
+		</message>
+	</context>
 </TS>

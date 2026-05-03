@@ -27,6 +27,7 @@
 
 #include "apple/apple_view.h"
 #include "common/resources/resource_service.h"
+#include "space/space_view.h"
 
 namespace typegame {
 namespace {
@@ -172,8 +173,12 @@ void MainWindow::initUi()
 	m_pStackedWidget = new QStackedWidget(this);
 	m_pMainMenuPage = createMainMenuPage();
 	m_pApplePage = new AppleView(this);
-	m_pSpacePage = createScenePage(tr("Space"), tr("Coming Soon"), ResourceId::SpaceMainMenuBackground);
+	m_pSpacePage = new SpaceView(this);
 	connect(m_pApplePage, &AppleView::exitRequested, this, [this]()
+	{
+		showMainMenuPage();
+	});
+	connect(m_pSpacePage, &SpaceView::exitRequested, this, [this]()
 	{
 		showMainMenuPage();
 	});
@@ -404,6 +409,7 @@ void MainWindow::showApplePage()
 void MainWindow::showSpacePage()
 {
 	m_pStackedWidget->setCurrentIndex(SPACE_PAGE_INDEX);
+	m_pSpacePage->setFocus();
 }
 
 } // namespace typegame

@@ -1,0 +1,62 @@
+/* -------------------------------------------------------------------------
+//    文件名      ：    space_view.h
+//    创建者      ：    edremy <1104615494@qq.com>
+//    创建时间    ：    2026-05-03
+//    功能描述    ：    太空大战核心战斗视图组件
+// -------------------------------------------------------------------------*/
+
+#ifndef __TYPEGAME_SPACE_VIEW_H__
+#define __TYPEGAME_SPACE_VIEW_H__
+
+#include <QWidget>
+
+class QLabel;
+class QKeyEvent;
+class QPaintEvent;
+class QResizeEvent;
+class QToolButton;
+
+namespace typegame {
+
+class SpaceController;
+enum class ResourceId;
+
+class SpaceView : public QWidget
+{
+	Q_OBJECT
+
+public:
+	explicit SpaceView(QWidget *pParent = nullptr);
+	~SpaceView() override;
+
+	SpaceView(const SpaceView &other) = delete;
+	SpaceView &operator=(const SpaceView &other) = delete;
+
+signals:
+	void exitRequested();
+
+protected:
+	void paintEvent(QPaintEvent *pEvent) override;
+	void keyPressEvent(QKeyEvent *pEvent) override;
+	void resizeEvent(QResizeEvent *pEvent) override;
+
+private:
+	void initUi();
+	QToolButton *createMenuButton(const QString &text);
+	void layoutChildren();
+	void updateScene();
+	void updateHud();
+	void updateControls();
+
+	SpaceController *m_pController;
+	QLabel *m_pScoreLabel;
+	QLabel *m_pLifeLabel;
+	QLabel *m_pCountdownLabel;
+	QLabel *m_pOverlayLabel;
+	QToolButton *m_pStartButton;
+	QToolButton *m_pExitButton;
+};
+
+} // namespace typegame
+
+#endif // __TYPEGAME_SPACE_VIEW_H__

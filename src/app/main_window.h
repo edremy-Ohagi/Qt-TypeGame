@@ -20,6 +20,7 @@ class QWidget;
 namespace typegame {
 
 class AppleView;
+class SpaceView;
 
 } // namespace typegame
 
@@ -62,7 +63,7 @@ private:
 	QStackedWidget *m_pStackedWidget;
 	QWidget *m_pMainMenuPage;
 	AppleView *m_pApplePage;
-	QWidget *m_pSpacePage;
+	SpaceView *m_pSpacePage;
 };
 
 } // namespace typegame

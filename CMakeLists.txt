@@ -69,6 +69,12 @@ set(TYPEGAME_SOURCES
 	src/common/test/command_line_options.cc
 	src/common/test/test_console.h
 	src/common/test/test_console.cc
+	src/space/space_controller.h
+	src/space/space_controller.cc
+	src/space/space_model.h
+	src/space/space_model.cc
+	src/space/space_view.h
+	src/space/space_view.cc
 )
 
 set(TYPEGAME_TRANSLATION_SOURCES
@@ -153,4 +159,36 @@ if(WIN32)
 endif()
 
 add_test(NAME apple_model_test COMMAND apple_model_test)
+
+add_executable(space_model_test
+	tests/unit/space_model_test.cc
+	src/space/space_model.h
+	src/space/space_model.cc
+)
+
+target_include_directories(space_model_test
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(space_model_test
+	PRIVATE
+		Qt5::Test
+)
+
+if(MSVC)
+	target_compile_options(space_model_test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+if(WIN32)
+	add_custom_command(TARGET space_model_test POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Test>
+			"$<TARGET_FILE_DIR:space_model_test>"
+		VERBATIM
+	)
+endif()
+
+add_test(NAME space_model_test COMMAND space_model_test)
 

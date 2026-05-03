@@ -1,0 +1,272 @@
+#include "space/space_controller.h"
+
+#include <QRandomGenerator>
+#include <QTimer>
+#include <QtGlobal>
+
+namespace typegame {
+namespace {
+
+const int gs_frameIntervalMilliseconds = 16;
+const int gs_aircraftDrawWidth = 78;
+const int gs_aircraftDrawHeight = 58;
+const int gs_meteorDrawSize = 64;
+const int gs_shipDrawWidth = 82;
+const int gs_shipDrawHeight = 62;
+const int gs_spawnMargin = 24;
+
+} // namespace
+
+SpaceController::SpaceController(QObject *pParent)
+	: QObject(pParent)
+	, m_model()
+	, m_pFrameTimer(new QTimer(this))
+	, m_pSpawnTimer(new QTimer(this))
+	, m_elapsedTimer()
+	, m_sceneSize(800, 600)
+	, m_spawnCount(0)
+{
+	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
+	m_pFrameTimer->setTimerType(Qt::PreciseTimer);
+	connect(m_pFrameTimer, &QTimer::timeout, this, [this]()
+	{
+		updateFrame();
+	});
+
+	connect(m_pSpawnTimer, &QTimer::timeout, this, [this]()
+	{
+		spawnEnemy();
+	});
+}
+
+SpaceController::~SpaceController() = default;
+
+const SpaceModel &SpaceController::model() const
+{
+	return m_model;
+}
+
+int SpaceController::aircraftDrawWidth() const
+{
+	return gs_aircraftDrawWidth;
+}
+
+int SpaceController::aircraftDrawHeight() const
+{
+	return gs_aircraftDrawHeight;
+}
+
+int SpaceController::meteorDrawSize() const
+{
+	return gs_meteorDrawSize;
+}
+
+int SpaceController::shipDrawWidth() const
+{
+	return gs_shipDrawWidth;
+}
+
+int SpaceController::shipDrawHeight() const
+{
+	return gs_shipDrawHeight;
+}
+
+void SpaceController::setSceneSize(const QSize &sceneSize)
+{
+	m_sceneSize = sceneSize;
+	if (m_model.state() == SpaceGameState::Initial)
+	{
+		m_model.reset(m_sceneSize.width(), m_sceneSize.height());
+		emit sceneChanged();
+	}
+}
+
+void SpaceController::setSettings(const SpaceSettings &settings)
+{
+	m_model.setSettings(settings);
+	emit sceneChanged();
+}
+
+void SpaceController::startGame()
+{
+	stopTimers();
+	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
+	m_model.start();
+	m_spawnCount = 0;
+	startTimers();
+
+	const int initialEnemyCount = qMin(m_model.settings().maxVisibleEnemies, 3);
+	for (int index = 0; index < initialEnemyCount; ++index)
+	{
+		spawnEnemy();
+	}
+
+	emit sceneChanged();
+}
+
+void SpaceController::resetGame()
+{
+	stopTimers();
+	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
+	m_spawnCount = 0;
+	emit sceneChanged();
+}
+
+void SpaceController::pauseGame()
+{
+	if (m_model.state() != SpaceGameState::Playing)
+	{
+		return;
+	}
+
+	stopTimers();
+	m_model.pause();
+	emit sceneChanged();
+}
+
+void SpaceController::resumeGame()
+{
+	if (m_model.state() != SpaceGameState::Paused)
+	{
+		return;
+	}
+
+	m_model.resume();
+	startTimers();
+	emit sceneChanged();
+}
+
+void SpaceController::endGame()
+{
+	stopTimers();
+	m_model.end();
+	emit sceneChanged();
+}
+
+void SpaceController::startTimers()
+{
+	m_elapsedTimer.restart();
+	m_pFrameTimer->start();
+	m_pSpawnTimer->start(spawnIntervalMilliseconds());
+}
+
+void SpaceController::stopTimers()
+{
+	m_pFrameTimer->stop();
+	m_pSpawnTimer->stop();
+}
+
+void SpaceController::updateFrame()
+{
+	if (m_model.state() != SpaceGameState::Playing)
+	{
+		return;
+	}
+
+	double elapsedSeconds = static_cast<double>(gs_frameIntervalMilliseconds) / 1000.0;
+	if (m_elapsedTimer.isValid())
+	{
+		elapsedSeconds = qMin(0.10, static_cast<double>(m_elapsedTimer.restart()) / 1000.0);
+	}
+	else
+	{
+		m_elapsedTimer.restart();
+	}
+
+	m_model.advance(elapsedSeconds, m_sceneSize.width(), m_sceneSize.height());
+	const int interval = spawnIntervalMilliseconds();
+	if (m_pSpawnTimer->interval() != interval)
+	{
+		m_pSpawnTimer->setInterval(interval);
+	}
+
+	if (m_model.state() == SpaceGameState::End)
+	{
+		stopTimers();
+		emit sceneChanged();
+		emit gameFinished();
+		return;
+	}
+
+	emit sceneChanged();
+}
+
+void SpaceController::spawnEnemy()
+{
+	if (!m_model.canSpawnEnemy() || m_sceneSize.width() <= 0 || m_sceneSize.height() <= 0)
+	{
+		return;
+	}
+
+	const SpaceEnemyType type = nextEnemyType();
+	const int enemyWidth = (type == SpaceEnemyType::Aircraft) ? gs_aircraftDrawWidth : gs_meteorDrawSize;
+	const int enemyHeight = (type == SpaceEnemyType::Aircraft) ? gs_aircraftDrawHeight : gs_meteorDrawSize;
+	const int minX = gs_spawnMargin;
+	const int maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
+	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
+	const double centerX = static_cast<double>(m_sceneSize.width()) / 2.0;
+	const double horizontalSpeedCap = aircraftHorizontalSpeedCap();
+	const double initialHorizontalVelocity = (static_cast<double>(x) + static_cast<double>(enemyWidth) / 2.0 < centerX)
+		? horizontalSpeedCap * 0.45
+		: -horizontalSpeedCap * 0.45;
+	const double verticalSpeed = (type == SpaceEnemyType::Aircraft) ? aircraftVerticalSpeed() : meteorVerticalSpeed();
+	const double horizontalVelocity = (type == SpaceEnemyType::Aircraft) ? initialHorizontalVelocity : 0.0;
+	const double horizontalAcceleration = (type == SpaceEnemyType::Aircraft) ? aircraftHorizontalAcceleration() : 0.0;
+	const QChar letter = nextSpawnLetter();
+	if (letter.isNull())
+	{
+		return;
+	}
+
+	if (m_model.spawnEnemy(type, static_cast<double>(x), -static_cast<double>(enemyHeight),
+		static_cast<double>(enemyWidth), static_cast<double>(enemyHeight), verticalSpeed, horizontalVelocity,
+		horizontalSpeedCap, horizontalAcceleration, letter))
+	{
+		++m_spawnCount;
+		emit sceneChanged();
+	}
+}
+
+QChar SpaceController::nextSpawnLetter() const
+{
+	const QVector<QChar> availableLetters = m_model.availableLetters();
+	if (availableLetters.isEmpty())
+	{
+		return QChar();
+	}
+
+	const int index = QRandomGenerator::global()->bounded(availableLetters.size());
+	return availableLetters.at(index);
+}
+
+SpaceEnemyType SpaceController::nextEnemyType() const
+{
+	return (m_spawnCount % 3 == 2) ? SpaceEnemyType::Meteor : SpaceEnemyType::Aircraft;
+}
+
+double SpaceController::aircraftVerticalSpeed() const
+{
+	return 38.0 + static_cast<double>(m_model.currentSpeedLevel()) * 8.0;
+}
+
+double SpaceController::meteorVerticalSpeed() const
+{
+	return 24.0 + static_cast<double>(m_model.currentSpeedLevel()) * 3.0;
+}
+
+double SpaceController::aircraftHorizontalSpeedCap() const
+{
+	return 74.0 + static_cast<double>(m_model.currentSpeedLevel()) * 12.0;
+}
+
+double SpaceController::aircraftHorizontalAcceleration() const
+{
+	return 120.0 + static_cast<double>(m_model.currentSpeedLevel()) * 18.0;
+}
+
+int SpaceController::spawnIntervalMilliseconds() const
+{
+	return qMax(420, 1250 - m_model.currentSpeedLevel() * 70);
+}
+
+} // namespace typegame

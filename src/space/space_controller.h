@@ -1,0 +1,74 @@
+/* -------------------------------------------------------------------------
+//    文件名      ：    space_controller.h
+//    创建者      ：    edremy <1104615494@qq.com>
+//    创建时间    ：    2026-05-03
+//    功能描述    ：    太空大战生成与运动计时控制器
+// -------------------------------------------------------------------------*/
+
+#ifndef __TYPEGAME_SPACE_CONTROLLER_H__
+#define __TYPEGAME_SPACE_CONTROLLER_H__
+
+#include <QElapsedTimer>
+#include <QObject>
+#include <QSize>
+
+#include "space/space_model.h"
+
+class QTimer;
+
+namespace typegame {
+
+class SpaceController : public QObject
+{
+	Q_OBJECT
+
+public:
+	explicit SpaceController(QObject *pParent = nullptr);
+	~SpaceController() override;
+
+	SpaceController(const SpaceController &other) = delete;
+	SpaceController &operator=(const SpaceController &other) = delete;
+
+	const SpaceModel &model() const;
+	int aircraftDrawWidth() const;
+	int aircraftDrawHeight() const;
+	int meteorDrawSize() const;
+	int shipDrawWidth() const;
+	int shipDrawHeight() const;
+	void setSceneSize(const QSize &sceneSize);
+	void setSettings(const SpaceSettings &settings);
+
+	void startGame();
+	void resetGame();
+	void pauseGame();
+	void resumeGame();
+	void endGame();
+
+signals:
+	void sceneChanged();
+	void gameFinished();
+
+private:
+	void startTimers();
+	void stopTimers();
+	void updateFrame();
+	void spawnEnemy();
+	QChar nextSpawnLetter() const;
+	SpaceEnemyType nextEnemyType() const;
+	double aircraftVerticalSpeed() const;
+	double meteorVerticalSpeed() const;
+	double aircraftHorizontalSpeedCap() const;
+	double aircraftHorizontalAcceleration() const;
+	int spawnIntervalMilliseconds() const;
+
+	SpaceModel m_model;
+	QTimer *m_pFrameTimer;
+	QTimer *m_pSpawnTimer;
+	QElapsedTimer m_elapsedTimer;
+	QSize m_sceneSize;
+	int m_spawnCount;
+};
+
+} // namespace typegame
+
+#endif // __TYPEGAME_SPACE_CONTROLLER_H__
