@@ -1,7 +1,9 @@
+#include <QByteArray>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QTemporaryDir>
 #include <QtTest/QtTest>
 
@@ -10,6 +12,31 @@
 #include "apple/apple_test_runner.h"
 
 namespace typegame {
+namespace {
+
+bool WriteTextFile(const QString &filePath, const QByteArray &content)
+{
+	QFile file(filePath);
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+	{
+		return false;
+	}
+
+	return file.write(content) == content.size();
+}
+
+QJsonObject ReadJsonObject(const QString &filePath)
+{
+	QFile file(filePath);
+	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+	{
+		return QJsonObject();
+	}
+
+	return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+} // namespace
 
 class AppleModelTest : public QObject
 {
@@ -23,6 +50,10 @@ private slots:
 	void countsSuccessAndAccuracy();
 	void countsFailuresAtSeventyPercentHeight();
 	void writesAppleCommandLineResult();
+	void rejectsInvalidAppleCommandLineJson();
+	void rejectsMissingAppleLetters();
+	void replaysScriptedAppleInputs();
+	void reportsOutputWriteFailure();
 };
 
 void AppleModelTest::normalizesSettings()
@@ -185,9 +216,7 @@ void AppleModelTest::writesAppleCommandLineResult()
 
 	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("apple_input.json"));
 	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("apple_output.json"));
-	QFile inputFile(inputFilePath);
-	QVERIFY(inputFile.open(QIODevice::WriteOnly | QIODevice::Text));
-	inputFile.write(R"({
+	QVERIFY(WriteTextFile(inputFilePath, R"({
 		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
 		"settings": {
 			"level": 3,
@@ -200,25 +229,145 @@ void AppleModelTest::writesAppleCommandLineResult()
 		"randomSeed": 7,
 		"testConfig": {
 			"correctRounds": 1,
-			"errorRounds": 0,
-			"allWrongRounds": 0,
+			"errorRounds": 1,
+			"allWrongRounds": 1,
 			"errorFrequency": 5,
 			"errorToleranceRatioForWithErrors": 0.05
 		}
-	})");
-	inputFile.close();
+	})"));
 
 	AppleTestRunner runner;
 	QCOMPARE(runner.run(inputFilePath, outputFilePath), 0);
 
-	QFile outputFile(outputFilePath);
-	QVERIFY(outputFile.open(QIODevice::ReadOnly | QIODevice::Text));
-	const QJsonDocument document = QJsonDocument::fromJson(outputFile.readAll());
-	QVERIFY(document.isObject());
-	const QJsonObject result = document.object();
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.isEmpty());
 	QVERIFY(result.value(QStringLiteral("allPassed")).toBool());
 	QCOMPARE(result.value(QStringLiteral("gameName")).toString(), QStringLiteral("Apple"));
-	QCOMPARE(result.value(QStringLiteral("rounds")).toArray().size(), 1);
+	QCOMPARE(result.value(QStringLiteral("rounds")).toArray().size(), 3);
+
+	const QJsonObject modeStats = result.value(QStringLiteral("modeStats")).toObject();
+	QCOMPARE(modeStats.value(QStringLiteral("AllCorrect")).toString(), QStringLiteral("1/1"));
+	QCOMPARE(modeStats.value(QStringLiteral("WithErrors")).toString(), QStringLiteral("1/1"));
+	QCOMPARE(modeStats.value(QStringLiteral("AllWrong")).toString(), QStringLiteral("1/1"));
+}
+
+void AppleModelTest::rejectsInvalidAppleCommandLineJson()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("invalid_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("invalid_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, QByteArray("{ invalid json")));
+
+	AppleTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 2);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.value(QStringLiteral("allPassed")).toBool());
+	const QJsonArray errors = result.value(QStringLiteral("errors")).toArray();
+	QVERIFY(!errors.isEmpty());
+	QVERIFY(errors.first().toString().contains(QStringLiteral("Invalid input JSON")));
+}
+
+void AppleModelTest::rejectsMissingAppleLetters()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("missing_letters_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("missing_letters_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"settings": {
+			"level": 3,
+			"maxVisibleApples": 3,
+			"targetSuccessCount": 20,
+			"failureLimit": 10
+		},
+		"testConfig": {
+			"correctRounds": 1,
+			"errorRounds": 0,
+			"allWrongRounds": 0
+		}
+	})"));
+
+	AppleTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 2);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.value(QStringLiteral("allPassed")).toBool());
+	const QJsonArray errors = result.value(QStringLiteral("errors")).toArray();
+	QVERIFY(!errors.isEmpty());
+	QVERIFY(errors.first().toString().contains(QStringLiteral("letters")));
+}
+
+void AppleModelTest::replaysScriptedAppleInputs()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("scripted_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("scripted_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"inputs": "AZ",
+		"settings": {
+			"level": 3,
+			"maxVisibleApples": 3,
+			"targetSuccessCount": 20,
+			"failureLimit": 10,
+			"soundEnabled": false
+		},
+		"testGameDuration": 8,
+		"randomSeed": 7,
+		"speedFactors": [1.0],
+		"testConfig": {
+			"correctRounds": 1,
+			"errorRounds": 0,
+			"allWrongRounds": 0
+		}
+	})"));
+
+	AppleTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 0);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(result.value(QStringLiteral("allPassed")).toBool());
+	const QJsonObject round = result.value(QStringLiteral("rounds")).toArray().first().toObject();
+	QCOMPARE(round.value(QStringLiteral("inputSource")).toString(), QStringLiteral("scripted"));
+	QCOMPARE(round.value(QStringLiteral("scriptedInputsUsed")).toInt(), 2);
+	const QJsonObject comparison = round.value(QStringLiteral("comparison")).toObject();
+	QCOMPARE(comparison.value(QStringLiteral("correctInputs")).toString(), QStringLiteral("1/1"));
+	QCOMPARE(comparison.value(QStringLiteral("wrongInputs")).toString(), QStringLiteral("1/1"));
+}
+
+void AppleModelTest::reportsOutputWriteFailure()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("apple_input.json"));
+	const QString blockedPath = temporaryDir.filePath(QStringLiteral("blocked"));
+	const QString outputFilePath = blockedPath + QStringLiteral("/apple_output.json");
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"settings": {
+			"level": 3,
+			"maxVisibleApples": 3,
+			"targetSuccessCount": 20,
+			"failureLimit": 10
+		},
+		"testGameDuration": 1,
+		"testConfig": {
+			"correctRounds": 1,
+			"errorRounds": 0,
+			"allWrongRounds": 0
+		}
+	})"));
+	QVERIFY(WriteTextFile(blockedPath, QByteArray("not a directory")));
+
+	AppleTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 3);
 }
 
 } // namespace typegame

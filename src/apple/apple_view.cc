@@ -475,15 +475,32 @@ QToolButton *AppleView::createControlButton(ResourceId imageId, const QString &t
 void AppleView::showSettingsDialog()
 {
 	const AppleSettings oldSettings = m_pController->model().settings();
+	const AppleGameState previousState = m_pController->model().state();
+	const bool shouldResumeAfterDialog = previousState == AppleGameState::Playing;
+	if (shouldResumeAfterDialog)
+	{
+		m_pController->pauseGame();
+	}
+
 	AppleSettingsDialog dialog(oldSettings, this);
 	if (dialog.exec() != QDialog::Accepted)
 	{
+		if (shouldResumeAfterDialog)
+		{
+			m_pController->resumeGame();
+		}
+		setFocus();
 		return;
 	}
 
 	const AppleSettings newSettings = dialog.settings();
 	if (newSettings == oldSettings)
 	{
+		if (shouldResumeAfterDialog)
+		{
+			m_pController->resumeGame();
+		}
+		setFocus();
 		return;
 	}
 
@@ -496,8 +513,17 @@ void AppleView::showSettingsDialog()
 	}
 	else
 	{
-		m_pController->resetGame();
+		if (shouldResumeAfterDialog)
+		{
+			m_pController->resumeGame();
+		}
+		else if (previousState == AppleGameState::Idle || previousState == AppleGameState::End)
+		{
+			m_pController->resetGame();
+		}
 	}
+
+	setFocus();
 }
 
 void AppleView::showResultDialog(bool passed)

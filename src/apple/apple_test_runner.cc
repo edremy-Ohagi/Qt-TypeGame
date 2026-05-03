@@ -69,6 +69,9 @@ struct RoundResult
 	int failureCount = 0;
 	int expectedFailureCount = 0;
 	double accuracy = 0.0;
+	double expectedAccuracy = 0.0;
+	bool usedScriptedInputs = false;
+	int scriptedInputsUsed = 0;
 	QStringList errors;
 };
 
@@ -92,9 +95,20 @@ QString RatioString(int actual, int expected)
 	return QStringLiteral("%1/%2").arg(actual).arg(expected);
 }
 
-QString AccuracyRatioString(double accuracy)
+double AccuracyForCounts(int successCount, int failureCount)
 {
-	return QStringLiteral("%1/%2").arg(accuracy, 0, 'f', 1).arg(accuracy, 0, 'f', 1);
+	const int totalCount = successCount + failureCount;
+	if (totalCount <= 0)
+	{
+		return 0.0;
+	}
+
+	return (static_cast<double>(successCount) / static_cast<double>(totalCount)) * 100.0;
+}
+
+QString AccuracyRatioString(double actualAccuracy, double expectedAccuracy)
+{
+	return QStringLiteral("%1/%2").arg(actualAccuracy, 0, 'f', 1).arg(expectedAccuracy, 0, 'f', 1);
 }
 
 QString FilterLetters(const QString &letters)
@@ -303,6 +317,20 @@ QChar WrongLetterFor(const AppleModel &model)
 	return QChar('1');
 }
 
+bool HasFallingAppleLetter(const AppleModel &model, QChar letter)
+{
+	const QChar normalizedLetter = letter.toUpper();
+	for (const AppleEntity &apple : model.apples())
+	{
+		if (apple.state == AppleEntityState::Falling && apple.letter == normalizedLetter)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 QChar FirstFallingAppleLetter(const AppleModel &model)
 {
 	for (const AppleEntity &apple : model.apples())
@@ -416,6 +444,7 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 	RoundResult result;
 	result.round = roundNumber;
 	result.mode = mode;
+	result.usedScriptedInputs = !config.inputs.isEmpty();
 
 	AppleModel model(config.settings);
 	model.start();
@@ -437,9 +466,21 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 		if (elapsedMilliseconds >= nextInputMilliseconds && HasFallingApple(model))
 		{
 			QChar inputLetter;
-			if (scriptedInputIndex < config.inputs.size())
+			if (result.usedScriptedInputs)
 			{
-				inputLetter = config.inputs.at(scriptedInputIndex++);
+				if (scriptedInputIndex < config.inputs.size())
+				{
+					inputLetter = config.inputs.at(scriptedInputIndex++);
+					++result.scriptedInputsUsed;
+					if (HasFallingAppleLetter(model, inputLetter))
+					{
+						++result.expectedCorrectInputs;
+					}
+					else
+					{
+						++result.expectedWrongInputs;
+					}
+				}
 			}
 			else
 			{
@@ -475,12 +516,22 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 	result.failureCount = model.failureCount();
 	result.accuracy = model.accuracy();
 
-	if (mode == TestRoundMode::AllCorrect)
+	if (result.usedScriptedInputs)
+	{
+		result.expectedSuccessCount = result.expectedCorrectInputs;
+		result.expectedFailureCount = result.failureCount;
+		result.expectedAccuracy = AccuracyForCounts(result.expectedSuccessCount, result.expectedFailureCount);
+		result.passed = result.correctInputs == result.expectedCorrectInputs
+			&& result.wrongInputs == result.expectedWrongInputs
+			&& result.successCount == result.expectedSuccessCount;
+	}
+	else if (mode == TestRoundMode::AllCorrect)
 	{
 		result.expectedCorrectInputs = config.settings.targetSuccessCount;
 		result.expectedWrongInputs = 0;
 		result.expectedSuccessCount = config.settings.targetSuccessCount;
 		result.expectedFailureCount = 0;
+		result.expectedAccuracy = 100.0;
 		result.passed = result.successCount >= config.settings.targetSuccessCount
 			&& result.failureCount == 0
 			&& result.wrongInputs == 0;
@@ -494,6 +545,7 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 		result.expectedCorrectInputs = qMax(0, generatedInputCount - expectedWrongInputs);
 		result.expectedSuccessCount = result.correctInputs;
 		result.expectedFailureCount = result.failureCount;
+		result.expectedAccuracy = AccuracyForCounts(result.expectedSuccessCount, result.expectedFailureCount);
 		result.passed = result.successCount >= config.settings.targetSuccessCount
 			&& qAbs(result.wrongInputs - expectedWrongInputs) <= toleratedDelta;
 	}
@@ -503,6 +555,7 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 		result.expectedWrongInputs = result.wrongInputs;
 		result.expectedSuccessCount = 0;
 		result.expectedFailureCount = result.failureCount;
+		result.expectedAccuracy = AccuracyForCounts(result.expectedSuccessCount, result.expectedFailureCount);
 		result.passed = result.successCount == 0 && result.correctInputs == 0 && result.wrongInputs > 0
 			&& result.failureCount > 0;
 	}
@@ -523,7 +576,7 @@ QJsonObject RoundToJson(const RoundResult &round)
 	comparison.insert(QStringLiteral("wrongInputs"), RatioString(round.wrongInputs, round.expectedWrongInputs));
 	comparison.insert(QStringLiteral("success"), RatioString(round.successCount, round.expectedSuccessCount));
 	comparison.insert(QStringLiteral("failure"), RatioString(round.failureCount, round.expectedFailureCount));
-	comparison.insert(QStringLiteral("accuracy"), AccuracyRatioString(round.accuracy));
+	comparison.insert(QStringLiteral("accuracy"), AccuracyRatioString(round.accuracy, round.expectedAccuracy));
 
 	QJsonArray errors;
 	for (const QString &error : round.errors)
@@ -539,6 +592,8 @@ QJsonObject RoundToJson(const RoundResult &round)
 	object.insert(QStringLiteral("successCount"), round.successCount);
 	object.insert(QStringLiteral("failureCount"), round.failureCount);
 	object.insert(QStringLiteral("accuracy"), round.accuracy);
+	object.insert(QStringLiteral("inputSource"), round.usedScriptedInputs ? QStringLiteral("scripted") : QStringLiteral("generated"));
+	object.insert(QStringLiteral("scriptedInputsUsed"), round.scriptedInputsUsed);
 	object.insert(QStringLiteral("missed"), round.failureCount);
 	object.insert(QStringLiteral("comparison"), comparison);
 	object.insert(QStringLiteral("errors"), errors);
