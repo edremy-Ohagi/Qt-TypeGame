@@ -80,6 +80,13 @@ enum class ResourceId
 	SpaceSoundUpgrade
 };
 
+enum class ResourceState
+{
+	Normal,
+	Hover,
+	Pressed
+};
+
 class ResourceService
 {
 public:
@@ -91,6 +98,7 @@ public:
 	QString path(ResourceId resourceId) const;
 	bool exists(ResourceId resourceId) const;
 	QPixmap pixmap(ResourceId resourceId) const;
+	QPixmap statePixmap(ResourceId resourceId, ResourceState state) const;
 	QIcon icon(ResourceId resourceId) const;
 	QPixmap missingPixmap() const;
 

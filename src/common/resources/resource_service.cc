@@ -140,6 +140,21 @@ QString ResourcePath(ResourceId resourceId)
 	return QString();
 }
 
+int StateFrameIndex(ResourceState state)
+{
+	switch (state)
+	{
+	case ResourceState::Normal:
+		return 0;
+	case ResourceState::Hover:
+		return 1;
+	case ResourceState::Pressed:
+		return 2;
+	}
+
+	return 0;
+}
+
 } // namespace
 
 const ResourceService &ResourceService::instance()
@@ -169,6 +184,25 @@ QPixmap ResourceService::pixmap(ResourceId resourceId) const
 	}
 
 	return missingPixmap();
+}
+
+QPixmap ResourceService::statePixmap(ResourceId resourceId, ResourceState state) const
+{
+	const QPixmap stateStripPixmap = pixmap(resourceId);
+	if (stateStripPixmap.isNull())
+	{
+		return missingPixmap();
+	}
+
+	const int stateCount = 3;
+	const int frameWidth = stateStripPixmap.width() / stateCount;
+	if (frameWidth <= 0 || stateStripPixmap.width() < stateCount)
+	{
+		return missingPixmap();
+	}
+
+	const int frameIndex = StateFrameIndex(state);
+	return stateStripPixmap.copy(frameIndex * frameWidth, 0, frameWidth, stateStripPixmap.height());
 }
 
 QIcon ResourceService::icon(ResourceId resourceId) const
