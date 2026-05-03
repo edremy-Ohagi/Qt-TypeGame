@@ -13,6 +13,8 @@ QString ResourcePath(ResourceId resourceId)
 {
 	switch (resourceId)
 	{
+	case ResourceId::AppIcon:
+		return QStringLiteral(":/app/images/icon.png");
 	case ResourceId::CommonCancel:
 		return QStringLiteral(":/common/images/cancel.png");
 	case ResourceId::CommonDefault:

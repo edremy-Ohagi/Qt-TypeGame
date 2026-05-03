@@ -4,12 +4,8 @@
 	<context>
 		<name>typegame::MainWindow</name>
 		<message>
-			<source>TypeGame</source>
-			<translation>TypeGame</translation>
-		</message>
-		<message>
-			<source>TypeGame 2026</source>
-			<translation>打字游戏 2026</translation>
+			<source>Kingsoft Typewriting Qt</source>
+			<translation>金山打字通 Qt</translation>
 		</message>
 		<message>
 			<source>&gt; Classic Games</source>
@@ -22,10 +18,6 @@
 		<message>
 			<source>Space</source>
 			<translation>太空大战</translation>
-		</message>
-		<message>
-			<source>ABC</source>
-			<translation>ABC</translation>
 		</message>
 		<message>
 			<source>Ready</source>

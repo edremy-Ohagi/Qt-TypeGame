@@ -1,4 +1,7 @@
 <RCC>
+	<qresource prefix="/app/images">
+		<file alias="icon.png">../.Resources/icon.png</file>
+	</qresource>
 	<qresource prefix="/apple/images">
 		<file alias="apple_background.png">../.Resources/Apple/Images/APPLE_BACKGROUND.png</file>
 		<file alias="apple_bad.png">../.Resources/Apple/Images/APPLE_BAD.png</file>

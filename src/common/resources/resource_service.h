@@ -17,6 +17,7 @@ namespace typegame {
 
 enum class ResourceId
 {
+	AppIcon,
 	CommonCancel,
 	CommonDefault,
 	CommonMainDialogBackground,

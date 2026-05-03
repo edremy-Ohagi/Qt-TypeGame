@@ -6,6 +6,7 @@
 #include <QLocale>
 
 #include "app/main_window.h"
+#include "common/resources/resource_service.h"
 #include "common/resources/translation_service.h"
 
 namespace typegame {
@@ -13,8 +14,9 @@ namespace typegame {
 int Application::run(int argc, char *argv[])
 {
 	QApplication qtApplication(argc, argv);
-	QCoreApplication::setApplicationName(QStringLiteral("TypeGame"));
+	QCoreApplication::setApplicationName(QStringLiteral("Kingsoft Typewriting Qt"));
 	QCoreApplication::setOrganizationName(QStringLiteral("TypeGame"));
+	QApplication::setWindowIcon(ResourceService::instance().icon(ResourceId::AppIcon));
 
 	TranslationService translationService;
 	if (!translationService.installForLocale(QLocale::system()))

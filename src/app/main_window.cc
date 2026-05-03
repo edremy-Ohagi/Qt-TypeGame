@@ -91,8 +91,8 @@ void MainWindow::initUi()
 {
 	const ResourceService &resourceService = ResourceService::instance();
 
-	setWindowTitle(tr("TypeGame 2026"));
-	setWindowIcon(resourceService.icon(ResourceId::CommonPublicStart));
+	setWindowTitle(tr("Kingsoft Typewriting Qt"));
+	setWindowIcon(resourceService.icon(ResourceId::AppIcon));
 	setMinimumSize(960, 640);
 	resize(1160, 760);
 
@@ -168,23 +168,23 @@ QWidget *MainWindow::createHeader(QWidget *pParent)
 		"  background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2f89f4, stop:1 #65b5ff);"
 		"  border-bottom: 1px solid #2f77d6;"
 		"}"
-		"QLabel#brandTitle { color: white; font-size: 34px; font-weight: 300; }"
-		"QLabel#letterDecor { color: rgba(255, 255, 255, 90); font-size: 44px; font-weight: 700; }"));
+		"QLabel#brandTitle {"
+		"  color: white;"
+		"  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'DengXian';"
+		"  font-size: 34px;"
+		"  font-weight: 500;"
+		"}"));
 
 	QHBoxLayout *pHeaderLayout = new QHBoxLayout(pHeaderFrame);
 	pHeaderLayout->setContentsMargins(56, 18, 48, 18);
 	pHeaderLayout->setSpacing(26);
 
-	pHeaderLayout->addWidget(CreateImageLabel(ResourceId::AppleSmall, QSize(82, 82), pHeaderFrame));
+	pHeaderLayout->addWidget(CreateImageLabel(ResourceId::AppIcon, QSize(82, 82), pHeaderFrame));
 
-	QLabel *pTitleLabel = new QLabel(tr("TypeGame 2026"), pHeaderFrame);
+	QLabel *pTitleLabel = new QLabel(tr("Kingsoft Typewriting Qt"), pHeaderFrame);
 	pTitleLabel->setObjectName(QStringLiteral("brandTitle"));
 	pHeaderLayout->addWidget(pTitleLabel);
 	pHeaderLayout->addStretch(1);
-
-	QLabel *pLetterDecorLabel = new QLabel(tr("ABC"), pHeaderFrame);
-	pLetterDecorLabel->setObjectName(QStringLiteral("letterDecor"));
-	pHeaderLayout->addWidget(pLetterDecorLabel);
 
 	return pHeaderFrame;
 }
@@ -269,9 +269,6 @@ QToolButton *MainWindow::createBackButton(QWidget *pParent)
 {
 	QToolButton *pBackButton = new QToolButton(pParent);
 	pBackButton->setText(tr("Back"));
-	pBackButton->setIcon(ResourceService::instance().icon(ResourceId::CommonPublicExit));
-	pBackButton->setIconSize(QSize(22, 22));
-	pBackButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 	pBackButton->setCursor(Qt::PointingHandCursor);
 	pBackButton->setMinimumHeight(40);
 	pBackButton->setStyleSheet(QStringLiteral(
