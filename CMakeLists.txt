@@ -1,6 +1,103 @@
-message("ClassExamProject dir")
+cmake_minimum_required(VERSION 3.16)
 
+project(TypeGame VERSION 0.1.0 LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
 
+set(TYPEGAME_WPS_THIRDPARTY_ROOT
+	"C:/Users/Administrator/Documents/AllPrograms2/WPS/thirdparty_install"
+	CACHE PATH "Root of the WPS-provided third-party installation")
+set(TYPEGAME_WPS_QT5_PREFIX "${TYPEGAME_WPS_THIRDPARTY_ROOT}/vcpkg/installed/x64-windows")
+set(TYPEGAME_WPS_QT5_DIR "${TYPEGAME_WPS_QT5_PREFIX}/share/cmake/Qt5")
+option(TYPEGAME_ALLOW_NON_WPS_QT5 "Allow configuring against a non-WPS Qt5 installation." OFF)
 
+if(EXISTS "${TYPEGAME_WPS_QT5_DIR}/Qt5Config.cmake")
+	list(PREPEND CMAKE_PREFIX_PATH "${TYPEGAME_WPS_QT5_PREFIX}")
+	set(Qt5_DIR "${TYPEGAME_WPS_QT5_DIR}" CACHE PATH "WPS Qt5 CMake package directory" FORCE)
+elseif(NOT TYPEGAME_ALLOW_NON_WPS_QT5)
+	message(FATAL_ERROR
+		"WPS Qt5 was not found at ${TYPEGAME_WPS_QT5_DIR}. "
+		"Install the WPS third-party package or configure with "
+		"-DTYPEGAME_ALLOW_NON_WPS_QT5=ON -DQt5_DIR=<path-to-Qt5Config.cmake>.")
+endif()
+
+find_package(Qt5 5 CONFIG REQUIRED COMPONENTS Widgets LinguistTools)
+
+if(DEFINED CMAKE_SIZEOF_VOID_P AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+	message(FATAL_ERROR
+		"The detected WPS Qt5 package is x64-windows. Configure this project for x64, "
+		"for example with the Visual Studio generator option -A x64.")
+endif()
+
+if(NOT TYPEGAME_ALLOW_NON_WPS_QT5)
+	file(TO_CMAKE_PATH "${Qt5_DIR}" TYPEGAME_FOUND_QT5_DIR)
+	file(TO_CMAKE_PATH "${TYPEGAME_WPS_THIRDPARTY_ROOT}" TYPEGAME_EXPECTED_QT_ROOT)
+	string(FIND "${TYPEGAME_FOUND_QT5_DIR}" "${TYPEGAME_EXPECTED_QT_ROOT}" TYPEGAME_QT_ROOT_INDEX)
+	if(NOT TYPEGAME_QT_ROOT_INDEX EQUAL 0)
+		message(FATAL_ERROR
+			"Qt5 was found outside the WPS third-party root: ${Qt5_DIR}. "
+			"Use the WPS Qt5 package or set TYPEGAME_ALLOW_NON_WPS_QT5=ON explicitly.")
+	endif()
+endif()
+
+set(TYPEGAME_SOURCES
+	src/main.cc
+	src/app/application.h
+	src/app/application.cc
+	src/app/main_window.h
+	src/app/main_window.cc
+	src/common/resources/resource_service.h
+	src/common/resources/resource_service.cc
+	src/common/resources/translation_service.h
+	src/common/resources/translation_service.cc
+)
+
+set(TYPEGAME_TRANSLATION_SOURCES
+	translations/typegame_zh_CN.ts
+)
+
+qt5_add_resources(TYPEGAME_RESOURCE_SOURCES
+	resources/typegame.qrc
+)
+
+qt5_add_translation(TYPEGAME_TRANSLATION_QM
+	${TYPEGAME_TRANSLATION_SOURCES}
+)
+
+add_executable(typegame WIN32
+	${TYPEGAME_SOURCES}
+	${TYPEGAME_RESOURCE_SOURCES}
+	${TYPEGAME_TRANSLATION_QM}
+)
+
+target_include_directories(typegame
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(typegame
+	PRIVATE
+		Qt5::Widgets
+)
+
+set_target_properties(typegame PROPERTIES
+	OUTPUT_NAME typegame
+)
+
+if(MSVC)
+	target_compile_options(typegame PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+add_custom_command(TARGET typegame POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:typegame>/translations"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different
+		${TYPEGAME_TRANSLATION_QM}
+		"$<TARGET_FILE_DIR:typegame>/translations"
+	VERBATIM
+)
 

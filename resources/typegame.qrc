@@ -1,0 +1,74 @@
+<RCC>
+	<qresource prefix="/apple/images">
+		<file alias="apple_background.png">../.Resources/Apple/Images/APPLE_BACKGROUND.png</file>
+		<file alias="apple_bad.png">../.Resources/Apple/Images/APPLE_BAD.png</file>
+		<file alias="apple_basket.png">../.Resources/Apple/Images/APPLE_BASKET.png</file>
+		<file alias="apple_dlg_bg.png">../.Resources/Apple/Images/APPLE_DLG_BG.png</file>
+		<file alias="apple_dlg_end.png">../.Resources/Apple/Images/APPLE_DLG_END.png</file>
+		<file alias="apple_dlg_next.png">../.Resources/Apple/Images/APPLE_DLG_NEXT.png</file>
+		<file alias="apple_dlg_replay.png">../.Resources/Apple/Images/APPLE_DLG_REPLAY.png</file>
+		<file alias="apple_normal.png">../.Resources/Apple/Images/APPLE_NORMAL.png</file>
+		<file alias="apple_setup.png">../.Resources/Apple/Images/APPLE_SETUP.png</file>
+		<file alias="apple_small.png">../.Resources/Apple/Images/APPLE_SMALL.png</file>
+	</qresource>
+	<qresource prefix="/apple/sounds">
+		<file alias="apple_bg.wav">../.Resources/Apple/Sounds/APPLE_BG.wav</file>
+		<file alias="apple_in.wav">../.Resources/Apple/Sounds/APPLE_IN.wav</file>
+	</qresource>
+	<qresource prefix="/common/images">
+		<file alias="cancel.png">../.Resources/Common/Images/CANCEL.png</file>
+		<file alias="default.png">../.Resources/Common/Images/DEFAULT.png</file>
+		<file alias="main_dlg_bg.png">../.Resources/Common/Images/MAIN_DLG_BG.png</file>
+		<file alias="main_dlg_exit.png">../.Resources/Common/Images/MAIN_DLG_EXIT.png</file>
+		<file alias="main_dlg_replay.png">../.Resources/Common/Images/MAIN_DLG_REPLAY.png</file>
+		<file alias="no.png">../.Resources/Common/Images/NO.png</file>
+		<file alias="ok.png">../.Resources/Common/Images/OK.png</file>
+		<file alias="public_end.png">../.Resources/Common/Images/PUBLIC_END.png</file>
+		<file alias="public_exit.png">../.Resources/Common/Images/PUBLIC_EXIT.png</file>
+		<file alias="public_pause.png">../.Resources/Common/Images/PUBLIC_PAUSE.png</file>
+		<file alias="public_setup.png">../.Resources/Common/Images/PUBLIC_SETUP.png</file>
+		<file alias="public_start.png">../.Resources/Common/Images/PUBLIC_START.png</file>
+		<file alias="slider_bg.png">../.Resources/Common/Images/SLIDER_BG.png</file>
+		<file alias="slider_slider.png">../.Resources/Common/Images/SLIDER_SLIDER.png</file>
+		<file alias="yes.png">../.Resources/Common/Images/YES.png</file>
+	</qresource>
+	<qresource prefix="/common/sounds">
+		<file alias="anibtn_click.wav">../.Resources/Common/Sounds/ANIBTN_CLICK.wav</file>
+		<file alias="anibtn_enter.wav">../.Resources/Common/Sounds/ANIBTN_ENTER.wav</file>
+		<file alias="btn_click.wav">../.Resources/Common/Sounds/BTN_CLICK.wav</file>
+		<file alias="glide.wav">../.Resources/Common/Sounds/GLIDE.wav</file>
+		<file alias="type.wav">../.Resources/Common/Sounds/TYPE.wav</file>
+	</qresource>
+	<qresource prefix="/space/images">
+		<file alias="apple_setup.png">../.Resources/Space/Images/APPLE_SETUP.png</file>
+		<file alias="checkbox_button.png">../.Resources/Space/Images/CHECKBOX_BUTTON.png</file>
+		<file alias="space_background.png">../.Resources/Space/Images/SPACE_BACKGROUND.png</file>
+		<file alias="space_bomb.png">../.Resources/Space/Images/SPACE_BOMB.png</file>
+		<file alias="space_caption_back.png">../.Resources/Space/Images/SPACE_CAPTION_BACK.png</file>
+		<file alias="space_enemy_0.png">../.Resources/Space/Images/SPACE_ENEMY_0.png</file>
+		<file alias="space_enemy_4.png">../.Resources/Space/Images/SPACE_ENEMY_4.png</file>
+		<file alias="space_exit.png">../.Resources/Space/Images/SPACE_EXIT.png</file>
+		<file alias="space_explosion_0.png">../.Resources/Space/Images/SPACE_EXPLOSION_0.png</file>
+		<file alias="space_hiscore_bg.png">../.Resources/Space/Images/SPACE_HISCORE_BG.png</file>
+		<file alias="space_hiscore.png">../.Resources/Space/Images/SPACE_HISCORE.png</file>
+		<file alias="space_label_life.png">../.Resources/Space/Images/SPACE_LABEL_LIFE.png</file>
+		<file alias="space_label_score.png">../.Resources/Space/Images/SPACE_LABEL_SCORE.png</file>
+		<file alias="space_label_time.png">../.Resources/Space/Images/SPACE_LABEL_TIME.png</file>
+		<file alias="space_life.png">../.Resources/Space/Images/SPACE_LIFE.png</file>
+		<file alias="space_life_over.png">../.Resources/Space/Images/SPACE_LIFE_OVER.png</file>
+		<file alias="space_mainmenu_bg.png">../.Resources/Space/Images/SPACE_MAINMENU_BG.png</file>
+		<file alias="space_option.png">../.Resources/Space/Images/SPACE_OPTION.png</file>
+		<file alias="space_return.png">../.Resources/Space/Images/SPACE_RETURN.png</file>
+		<file alias="space_ship.png">../.Resources/Space/Images/SPACE_SHIP.png</file>
+		<file alias="space_stars.png">../.Resources/Space/Images/SPACE_STARS.png</file>
+		<file alias="space_start.png">../.Resources/Space/Images/SPACE_START.png</file>
+	</qresource>
+	<qresource prefix="/space/sounds">
+		<file alias="space_bg.wav">../.Resources/Space/Sounds/SPACE_BG.wav</file>
+		<file alias="space_blast.wav">../.Resources/Space/Sounds/SPACE_BLAST.wav</file>
+		<file alias="space_planeout.wav">../.Resources/Space/Sounds/SPACE_PLANEOUT.wav</file>
+		<file alias="space_shoot.wav">../.Resources/Space/Sounds/SPACE_SHOOT.wav</file>
+		<file alias="space_wordout.wav">../.Resources/Space/Sounds/SPACE_WORDOUT.wav</file>
+		<file alias="upgrade.wav">../.Resources/Space/Sounds/UPGRADE.wav</file>
+	</qresource>
+</RCC>
