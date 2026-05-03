@@ -12,6 +12,7 @@
 #include <QCoreApplication>
 #include <QMainWindow>
 
+class QByteArray;
 class QStackedWidget;
 class QToolButton;
 class QString;
@@ -42,6 +43,11 @@ public:
 
 	MainWindow(const MainWindow &other) = delete;
 	MainWindow &operator=(const MainWindow &other) = delete;
+
+protected:
+#ifdef Q_OS_WIN
+	bool nativeEvent(const QByteArray &eventType, void *pMessage, long *pResult) override;
+#endif
 
 private:
 	void initUi();

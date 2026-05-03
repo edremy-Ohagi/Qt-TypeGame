@@ -6,6 +6,7 @@ namespace typegame {
 namespace {
 
 const double gs_failureHeightRatio = 0.70;
+const double gs_breakAnimationSeconds = 0.70;
 
 } // namespace
 
@@ -18,8 +19,22 @@ void AppleSettings::normalize()
 {
 	level = qBound(1, level, 10);
 	maxVisibleApples = qBound(1, maxVisibleApples, 5);
-	targetSuccessCount = qMax(1, targetSuccessCount);
-	failureLimit = qMax(1, failureLimit);
+	targetSuccessCount = qBound(20, targetSuccessCount, 1000);
+	failureLimit = qBound(5, failureLimit, 50);
+}
+
+bool AppleSettings::operator==(const AppleSettings &other) const
+{
+	return level == other.level
+		&& maxVisibleApples == other.maxVisibleApples
+		&& targetSuccessCount == other.targetSuccessCount
+		&& failureLimit == other.failureLimit
+		&& soundEnabled == other.soundEnabled;
+}
+
+bool AppleSettings::operator!=(const AppleSettings &other) const
+{
+	return !(*this == other);
 }
 
 AppleModel::AppleModel()
@@ -127,6 +142,7 @@ double AppleModel::failureThreshold(int sceneHeight) const
 bool AppleModel::canSpawn() const
 {
 	return m_state == AppleGameState::Playing
+		&& m_failureCount < m_settings.failureLimit
 		&& m_apples.size() < m_settings.maxVisibleApples
 		&& !availableLetters().isEmpty();
 }
@@ -164,14 +180,16 @@ bool AppleModel::spawnApple(double x, double y, double speed, QChar letter)
 	apple.x = x;
 	apple.y = y;
 	apple.speed = qMax(1.0, speed);
+	apple.breakElapsedSeconds = 0.0;
 	apple.letter = normalizedLetter;
+	apple.state = AppleEntityState::Falling;
 	m_apples.append(apple);
 	return true;
 }
 
 bool AppleModel::matchLetter(QChar letter)
 {
-	if (m_state != AppleGameState::Playing)
+	if (m_state != AppleGameState::Playing || m_failureCount >= m_settings.failureLimit)
 	{
 		return false;
 	}
@@ -179,7 +197,7 @@ bool AppleModel::matchLetter(QChar letter)
 	const QChar normalizedLetter = letter.toUpper();
 	for (int index = 0; index < m_apples.size(); ++index)
 	{
-		if (m_apples.at(index).letter == normalizedLetter)
+		if (m_apples.at(index).state == AppleEntityState::Falling && m_apples.at(index).letter == normalizedLetter)
 		{
 			m_apples.remove(index);
 			++m_successCount;
@@ -210,11 +228,33 @@ bool AppleModel::advance(double elapsedSeconds, int sceneHeight)
 	for (const AppleEntity &apple : m_apples)
 	{
 		AppleEntity movedApple = apple;
+		if (movedApple.state == AppleEntityState::Breaking)
+		{
+			movedApple.breakElapsedSeconds += safeElapsedSeconds;
+			if (movedApple.breakElapsedSeconds < gs_breakAnimationSeconds)
+			{
+				remainingApples.append(movedApple);
+			}
+			changed = true;
+			continue;
+		}
+
+		if (m_failureCount >= m_settings.failureLimit)
+		{
+			remainingApples.append(movedApple);
+			continue;
+		}
+
 		movedApple.y += movedApple.speed * safeElapsedSeconds;
 		if (movedApple.y >= thresholdY)
 		{
+			movedApple.y = thresholdY;
+			movedApple.speed = 0.0;
+			movedApple.breakElapsedSeconds = 0.0;
+			movedApple.state = AppleEntityState::Breaking;
 			++m_failureCount;
 			changed = true;
+			remainingApples.append(movedApple);
 		}
 		else
 		{
@@ -226,8 +266,21 @@ bool AppleModel::advance(double elapsedSeconds, int sceneHeight)
 	m_apples = remainingApples;
 	if (m_failureCount >= m_settings.failureLimit)
 	{
-		end();
-		changed = true;
+		bool hasBreakingApple = false;
+		for (const AppleEntity &apple : m_apples)
+		{
+			if (apple.state == AppleEntityState::Breaking)
+			{
+				hasBreakingApple = true;
+				break;
+			}
+		}
+
+		if (!hasBreakingApple)
+		{
+			end();
+			changed = true;
+		}
 	}
 
 	return changed;

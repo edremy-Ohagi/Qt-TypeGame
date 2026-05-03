@@ -55,12 +55,8 @@
 			<translation>退出</translation>
 		</message>
 		<message>
-			<source>Settings are not available in this MVP.</source>
-			<translation>当前最小版本暂不提供设置。</translation>
-		</message>
-		<message>
-			<source>Success: %1   Failure: %2   Accuracy: %3%</source>
-			<translation>成功：%1   失败：%2   准确率：%3%</translation>
+			<source>Success: %1/%2   Failure: %3/%4   Accuracy: %5%</source>
+			<translation>成功：%1/%2   失败：%3/%4   准确率：%5%</translation>
 		</message>
 		<message>
 			<source>Resume</source>
@@ -85,6 +81,85 @@
 		<message>
 			<source>Ended</source>
 			<translation>已结束</translation>
+		</message>
+		<message>
+			<source>Restart Game</source>
+			<translation>重新开始</translation>
+		</message>
+		<message>
+			<source>Settings changed. Restart now?</source>
+			<translation>设置已更改，是否立即重新开始？</translation>
+		</message>
+		<message>
+			<source>Apple Passed</source>
+			<translation>拯救苹果过关</translation>
+		</message>
+		<message>
+			<source>Apple Failed</source>
+			<translation>拯救苹果失败</translation>
+		</message>
+		<message>
+			<source>You passed this level.</source>
+			<translation>本关已通过。</translation>
+		</message>
+		<message>
+			<source>Failure limit reached.</source>
+			<translation>失败次数已用完。</translation>
+		</message>
+		<message>
+			<source>Success: %1
+Failure: %2
+Accuracy: %3%</source>
+			<translation>成功：%1
+失败：%2
+准确率：%3%</translation>
+		</message>
+		<message>
+			<source>Next Level</source>
+			<translation>下一关</translation>
+		</message>
+		<message>
+			<source>Replay</source>
+			<translation>重玩</translation>
+		</message>
+		<message>
+			<source>Exit Apple</source>
+			<translation>退出拯救苹果</translation>
+		</message>
+		<message>
+			<source>Exit Apple and return to the main menu?</source>
+			<translation>退出拯救苹果并返回主菜单？</translation>
+		</message>
+	</context>
+	<context>
+		<name>typegame::AppleSettingsDialog</name>
+		<message>
+			<source>Apple Settings</source>
+			<translation>拯救苹果设置</translation>
+		</message>
+		<message>
+			<source>Level</source>
+			<translation>等级</translation>
+		</message>
+		<message>
+			<source>Max Visible Apples</source>
+			<translation>最大苹果数量</translation>
+		</message>
+		<message>
+			<source>Target Success Count</source>
+			<translation>过关苹果数量</translation>
+		</message>
+		<message>
+			<source>Failure Limit</source>
+			<translation>失败苹果数量</translation>
+		</message>
+		<message>
+			<source>Sound Enabled</source>
+			<translation>开启音效</translation>
+		</message>
+		<message>
+			<source>Default</source>
+			<translation>默认</translation>
 		</message>
 	</context>
 </TS>

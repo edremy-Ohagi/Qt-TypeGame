@@ -1,18 +1,39 @@
 #include "apple/apple_view.h"
 
+#include <QAbstractButton>
+#include <QCheckBox>
 #include <QColor>
+#include <QCoreApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QFont>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMediaPlayer>
+#include <QMediaPlaylist>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPen>
 #include <QPixmap>
+#include <QPushButton>
 #include <QRect>
+#include <QRectF>
 #include <QResizeEvent>
 #include <QSize>
+#include <QSizePolicy>
+#include <QSizeF>
+#include <QSlider>
+#include <QSoundEffect>
+#include <QSpinBox>
 #include <QString>
+#include <QTimer>
 #include <QToolButton>
+#include <QUrl>
+#include <QVBoxLayout>
+#include <QtGlobal>
 
 #include "apple/apple_controller.h"
 #include "common/resources/resource_service.h"
@@ -20,17 +41,222 @@
 namespace typegame {
 namespace {
 
-const int gs_controlMargin = 18;
-const int gs_controlHeight = 38;
-const int gs_controlWidth = 92;
-const int gs_controlSpacing = 8;
+const int gs_backgroundWidth = 800;
+const int gs_backgroundHeight = 600;
 const int gs_statsMargin = 16;
+const double gs_breakPauseSeconds = 0.20;
+const double gs_breakAnimationSeconds = 0.70;
+
+struct ButtonSlot
+{
+	int x;
+	int y;
+};
+
+const ButtonSlot gs_startButtonSlot = {198, 523};
+const ButtonSlot gs_settingsButtonSlot = {150, 553};
+const ButtonSlot gs_pauseButtonSlot = {118, 514};
+const ButtonSlot gs_endButtonSlot = {163, 483};
+const ButtonSlot gs_exitButtonSlot = {18, 532};
+
+QRectF SceneRectForSize(const QSize &size)
+{
+	QSizeF backgroundSize(gs_backgroundWidth, gs_backgroundHeight);
+	backgroundSize.scale(QSizeF(size), Qt::KeepAspectRatio);
+	return QRectF((static_cast<double>(size.width()) - backgroundSize.width()) / 2.0,
+		(static_cast<double>(size.height()) - backgroundSize.height()) / 2.0,
+		backgroundSize.width(), backgroundSize.height());
+}
+
+double SceneScaleForSize(const QSize &size)
+{
+	return SceneRectForSize(size).width() / static_cast<double>(gs_backgroundWidth);
+}
+
+QUrl ResourceUrl(ResourceId resourceId)
+{
+	QString resourcePath = ResourceService::instance().path(resourceId);
+	if (resourcePath.startsWith(QStringLiteral(":/")))
+	{
+		resourcePath.replace(0, 2, QStringLiteral("qrc:/"));
+	}
+
+	return QUrl(resourcePath);
+}
+
+class AppleSettingsDialog : public QDialog
+{
+public:
+	Q_DECLARE_TR_FUNCTIONS(typegame::AppleSettingsDialog)
+
+public:
+	explicit AppleSettingsDialog(const AppleSettings &settings, QWidget *pParent = nullptr)
+		: QDialog(pParent)
+		, m_pLevelSlider(nullptr)
+		, m_pLevelSpinBox(nullptr)
+		, m_pMaxApplesSpinBox(nullptr)
+		, m_pTargetSpinBox(nullptr)
+		, m_pFailureLimitSpinBox(nullptr)
+		, m_pSoundCheckBox(nullptr)
+	{
+		initUi();
+		setControlsFromSettings(settings);
+	}
+
+	AppleSettings settings() const
+	{
+		AppleSettings settings;
+		settings.level = m_pLevelSpinBox->value();
+		settings.maxVisibleApples = m_pMaxApplesSpinBox->value();
+		settings.targetSuccessCount = m_pTargetSpinBox->value();
+		settings.failureLimit = m_pFailureLimitSpinBox->value();
+		settings.soundEnabled = m_pSoundCheckBox->isChecked();
+		settings.normalize();
+		return settings;
+	}
+
+private:
+	void initUi()
+	{
+		setWindowTitle(tr("Apple Settings"));
+		setModal(true);
+		setMinimumWidth(420);
+
+		QVBoxLayout *pMainLayout = new QVBoxLayout(this);
+		pMainLayout->setContentsMargins(18, 18, 18, 18);
+		pMainLayout->setSpacing(14);
+
+		QFormLayout *pFormLayout = new QFormLayout();
+		pFormLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pFormLayout->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
+		pFormLayout->setHorizontalSpacing(14);
+		pFormLayout->setVerticalSpacing(12);
+
+		m_pLevelSlider = new QSlider(Qt::Horizontal, this);
+		m_pLevelSlider->setRange(1, 10);
+		m_pLevelSpinBox = new QSpinBox(this);
+		m_pLevelSpinBox->setRange(1, 10);
+		QHBoxLayout *pLevelLayout = new QHBoxLayout();
+		pLevelLayout->setContentsMargins(0, 0, 0, 0);
+		pLevelLayout->setSpacing(8);
+		pLevelLayout->addWidget(m_pLevelSlider, 1);
+		pLevelLayout->addWidget(m_pLevelSpinBox);
+		QWidget *pLevelWidget = new QWidget(this);
+		pLevelWidget->setLayout(pLevelLayout);
+		pFormLayout->addRow(tr("Level"), pLevelWidget);
+
+		m_pMaxApplesSpinBox = new QSpinBox(this);
+		m_pMaxApplesSpinBox->setRange(1, 5);
+		pFormLayout->addRow(tr("Max Visible Apples"), m_pMaxApplesSpinBox);
+
+		m_pTargetSpinBox = new QSpinBox(this);
+		m_pTargetSpinBox->setRange(20, 1000);
+		pFormLayout->addRow(tr("Target Success Count"), m_pTargetSpinBox);
+
+		m_pFailureLimitSpinBox = new QSpinBox(this);
+		m_pFailureLimitSpinBox->setRange(5, 50);
+		pFormLayout->addRow(tr("Failure Limit"), m_pFailureLimitSpinBox);
+
+		m_pSoundCheckBox = new QCheckBox(tr("Sound Enabled"), this);
+		pFormLayout->addRow(QString(), m_pSoundCheckBox);
+
+		QDialogButtonBox *pButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+		QPushButton *pDefaultButton = pButtonBox->addButton(tr("Default"), QDialogButtonBox::ResetRole);
+
+		pMainLayout->addLayout(pFormLayout);
+		pMainLayout->addWidget(pButtonBox);
+
+		connect(m_pLevelSlider, &QSlider::valueChanged, m_pLevelSpinBox, &QSpinBox::setValue);
+		connect(m_pLevelSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pLevelSlider, &QSlider::setValue);
+		connect(pButtonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
+		connect(pButtonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
+		connect(pDefaultButton, &QPushButton::clicked, this, [this]()
+		{
+			setControlsFromSettings(AppleSettings::defaults());
+		});
+	}
+
+	void setControlsFromSettings(const AppleSettings &settings)
+	{
+		AppleSettings normalizedSettings = settings;
+		normalizedSettings.normalize();
+		m_pLevelSlider->setValue(normalizedSettings.level);
+		m_pLevelSpinBox->setValue(normalizedSettings.level);
+		m_pMaxApplesSpinBox->setValue(normalizedSettings.maxVisibleApples);
+		m_pTargetSpinBox->setValue(normalizedSettings.targetSuccessCount);
+		m_pFailureLimitSpinBox->setValue(normalizedSettings.failureLimit);
+		m_pSoundCheckBox->setChecked(normalizedSettings.soundEnabled);
+	}
+
+	QSlider *m_pLevelSlider;
+	QSpinBox *m_pLevelSpinBox;
+	QSpinBox *m_pMaxApplesSpinBox;
+	QSpinBox *m_pTargetSpinBox;
+	QSpinBox *m_pFailureLimitSpinBox;
+	QCheckBox *m_pSoundCheckBox;
+};
+
+class ImageStateButton : public QToolButton
+{
+public:
+	explicit ImageStateButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
+		: QToolButton(pParent)
+		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
+		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
+		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
+	{
+		setToolTip(toolTip);
+		setText(toolTip);
+		setCursor(Qt::PointingHandCursor);
+		setFocusPolicy(Qt::NoFocus);
+		setMouseTracking(true);
+		setAttribute(Qt::WA_TranslucentBackground, true);
+		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+	}
+
+	QSize naturalSize() const
+	{
+		return m_normalPixmap.size();
+	}
+
+protected:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPixmap pixmap = m_normalPixmap;
+		if (isDown() && !m_pressedPixmap.isNull())
+		{
+			pixmap = m_pressedPixmap;
+		}
+		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
+		{
+			pixmap = m_hoverPixmap;
+		}
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		if (!isEnabled())
+		{
+			painter.setOpacity(0.45);
+		}
+		painter.drawPixmap(rect(), pixmap);
+	}
+
+private:
+	QPixmap m_normalPixmap;
+	QPixmap m_hoverPixmap;
+	QPixmap m_pressedPixmap;
+};
 
 } // namespace
 
 AppleView::AppleView(QWidget *pParent)
 	: QWidget(pParent)
 	, m_pController(new AppleController(this))
+	, m_pInputSound(nullptr)
+	, m_pBackgroundMusic(nullptr)
+	, m_pBackgroundPlaylist(nullptr)
 	, m_pStatsLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
 	, m_pStartButton(nullptr)
@@ -51,22 +277,20 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 	QPainter painter(this);
 	painter.fillRect(rect(), QColor(235, 247, 255));
 
+	const QRectF sceneRect = SceneRectForSize(size());
 	const QPixmap backgroundPixmap = ResourceService::instance().pixmap(ResourceId::AppleBackground);
 	if (!backgroundPixmap.isNull())
 	{
-		const QPixmap scaledBackground = backgroundPixmap.scaled(size(), Qt::KeepAspectRatioByExpanding,
-			Qt::SmoothTransformation);
-		const int backgroundX = (width() - scaledBackground.width()) / 2;
-		const int backgroundY = (height() - scaledBackground.height()) / 2;
-		painter.drawPixmap(backgroundX, backgroundY, scaledBackground);
+		painter.drawPixmap(sceneRect.toRect(), backgroundPixmap);
 	}
 
 	const AppleModel &model = m_pController->model();
 	if (model.state() == AppleGameState::Playing || model.state() == AppleGameState::Paused)
 	{
-		const int thresholdY = static_cast<int>(model.failureThreshold(height()));
+		const int thresholdY = static_cast<int>(sceneRect.top()
+			+ model.failureThreshold(gs_backgroundHeight) * SceneScaleForSize(size()));
 		painter.setPen(QPen(QColor(215, 64, 55, 180), 2, Qt::DashLine));
-		painter.drawLine(0, thresholdY, width(), thresholdY);
+		painter.drawLine(sceneRect.left(), thresholdY, sceneRect.right(), thresholdY);
 	}
 
 	if (model.state() != AppleGameState::Playing)
@@ -74,21 +298,44 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 		return;
 	}
 
+	const double sceneScale = SceneScaleForSize(size());
 	const int appleSize = m_pController->appleDrawSize();
+	const int scaledAppleSize = qMax(1, static_cast<int>(appleSize * sceneScale));
 	const QPixmap applePixmap = ResourceService::instance().pixmap(ResourceId::AppleNormal)
-		.scaled(QSize(appleSize, appleSize), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+		.scaled(QSize(scaledAppleSize, scaledAppleSize), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+	const QPixmap badApplePixmap = ResourceService::instance().pixmap(ResourceId::AppleBad)
+		.scaledToHeight(scaledAppleSize, Qt::SmoothTransformation);
 
 	QFont letterFont = font();
-	letterFont.setPointSize(22);
+	letterFont.setPointSize(qMax(14, static_cast<int>(22.0 * sceneScale)));
 	letterFont.setBold(true);
 	painter.setFont(letterFont);
 	painter.setPen(QColor(255, 255, 255));
 
 	for (const AppleEntity &apple : model.apples())
 	{
-		const QRect appleRect(static_cast<int>(apple.x), static_cast<int>(apple.y), appleSize, appleSize);
-		painter.drawPixmap(appleRect, applePixmap);
-		painter.drawText(appleRect.adjusted(0, 6, 0, 0), Qt::AlignCenter, QString(apple.letter));
+		const QRectF appleRect(sceneRect.left() + apple.x * sceneScale, sceneRect.top() + apple.y * sceneScale,
+			appleSize * sceneScale, appleSize * sceneScale);
+		if (apple.state == AppleEntityState::Breaking && apple.breakElapsedSeconds >= gs_breakPauseSeconds)
+		{
+			const double progress = qBound(0.0,
+				(apple.breakElapsedSeconds - gs_breakPauseSeconds) / (gs_breakAnimationSeconds - gs_breakPauseSeconds),
+				1.0);
+			const QSize badSize = badApplePixmap.size() * (1.0 + progress * 0.10);
+			const QPointF appleCenter = appleRect.center();
+			const QRectF badRect(appleCenter.x() - static_cast<double>(badSize.width()) / 2.0,
+				appleCenter.y() - static_cast<double>(badSize.height()) / 2.0, badSize.width(), badSize.height());
+			painter.save();
+			painter.setOpacity(1.0 - progress * 0.25);
+			painter.drawPixmap(badRect.toRect(), badApplePixmap);
+			painter.restore();
+		}
+		else
+		{
+			painter.drawPixmap(appleRect.toRect(), applePixmap);
+			painter.drawText(appleRect.adjusted(0, 6.0 * sceneScale, 0, 0).toRect(), Qt::AlignCenter,
+				QString(apple.letter));
+		}
 	}
 }
 
@@ -103,7 +350,10 @@ void AppleView::keyPressEvent(QKeyEvent *pEvent)
 	const QString text = pEvent->text();
 	if (text.size() == 1 && text.at(0).isLetter())
 	{
-		m_pController->handleKey(text.at(0));
+		if (m_pController->handleKey(text.at(0)))
+		{
+			playInputSound();
+		}
 		pEvent->accept();
 		return;
 	}
@@ -114,7 +364,8 @@ void AppleView::keyPressEvent(QKeyEvent *pEvent)
 void AppleView::resizeEvent(QResizeEvent *pEvent)
 {
 	QWidget::resizeEvent(pEvent);
-	m_pController->setSceneSize(pEvent->size());
+	Q_UNUSED(pEvent);
+	m_pController->setSceneSize(QSize(gs_backgroundWidth, gs_backgroundHeight));
 	layoutChildren();
 	update();
 }
@@ -123,7 +374,7 @@ void AppleView::initUi()
 {
 	setObjectName(QStringLiteral("appleView"));
 	setFocusPolicy(Qt::StrongFocus);
-	setMinimumSize(720, 420);
+	setMinimumSize(800, 600);
 	setStyleSheet(QStringLiteral(
 		"QLabel#appleStatsLabel {"
 		"  color: #ffffff;"
@@ -141,17 +392,9 @@ void AppleView::initUi()
 		"  font-size: 26px;"
 		"  font-weight: 700;"
 		"}"
-		"QToolButton {"
-		"  color: #17324a;"
-		"  background-color: rgba(255, 255, 255, 220);"
-		"  border: 1px solid rgba(74, 122, 156, 180);"
-		"  border-radius: 4px;"
-		"  font-size: 14px;"
-		"  font-weight: 600;"
-		"}"
-		"QToolButton:hover { background-color: rgba(255, 255, 255, 245); border-color: #2f89f4; }"
-		"QToolButton:pressed { background-color: rgba(214, 238, 255, 245); }"
-		"QToolButton:disabled { color: rgba(23, 50, 74, 115); background-color: rgba(230, 238, 244, 185); }"));
+		"QToolButton { border: none; background: transparent; }"));
+
+	m_pController->setSceneSize(QSize(gs_backgroundWidth, gs_backgroundHeight));
 
 	m_pStatsLabel = new QLabel(this);
 	m_pStatsLabel->setObjectName(QStringLiteral("appleStatsLabel"));
@@ -161,18 +404,20 @@ void AppleView::initUi()
 	m_pOverlayLabel->setObjectName(QStringLiteral("appleOverlayLabel"));
 	m_pOverlayLabel->setAlignment(Qt::AlignCenter);
 
-	m_pStartButton = createControlButton(tr("Start"));
-	m_pSettingsButton = createControlButton(tr("Settings"));
-	m_pPauseButton = createControlButton(tr("Pause"));
-	m_pEndButton = createControlButton(tr("End"));
-	m_pExitButton = createControlButton(tr("Exit"));
-
-	m_pSettingsButton->setEnabled(false);
-	m_pSettingsButton->setToolTip(tr("Settings are not available in this MVP."));
+	m_pStartButton = createControlButton(ResourceId::CommonPublicStart, tr("Start"));
+	m_pSettingsButton = createControlButton(ResourceId::CommonPublicSetup, tr("Settings"));
+	m_pPauseButton = createControlButton(ResourceId::CommonPublicPause, tr("Pause"));
+	m_pEndButton = createControlButton(ResourceId::CommonPublicEnd, tr("End"));
+	m_pExitButton = createControlButton(ResourceId::CommonPublicExit, tr("Exit"));
 
 	connect(m_pStartButton, &QToolButton::clicked, this, [this]()
 	{
 		m_pController->startGame();
+		setFocus();
+	});
+	connect(m_pSettingsButton, &QToolButton::clicked, this, [this]()
+	{
+		showSettingsDialog();
 		setFocus();
 	});
 	connect(m_pPauseButton, &QToolButton::clicked, this, [this]()
@@ -182,13 +427,12 @@ void AppleView::initUi()
 	});
 	connect(m_pEndButton, &QToolButton::clicked, this, [this]()
 	{
-		m_pController->endGame();
+		m_pController->resetGame();
 		setFocus();
 	});
 	connect(m_pExitButton, &QToolButton::clicked, this, [this]()
 	{
-		m_pController->endGame();
-		emit exitRequested();
+		showExitConfirmation();
 	});
 	connect(m_pController, &AppleController::sceneChanged, this, [this]()
 	{
@@ -196,50 +440,174 @@ void AppleView::initUi()
 	});
 	connect(m_pController, &AppleController::gameFinished, this, [this](bool passed)
 	{
-		Q_UNUSED(passed);
 		updateScene();
+		QTimer::singleShot(0, this, [this, passed]()
+		{
+			showResultDialog(passed);
+		});
 	});
 
+	initAudio();
 	updateScene();
 }
 
-QToolButton *AppleView::createControlButton(const QString &text)
+void AppleView::initAudio()
 {
-	QToolButton *pButton = new QToolButton(this);
-	pButton->setText(text);
-	pButton->setCursor(Qt::PointingHandCursor);
-	pButton->setFocusPolicy(Qt::NoFocus);
-	return pButton;
+	m_pInputSound = new QSoundEffect(this);
+	m_pInputSound->setSource(ResourceUrl(ResourceId::AppleSoundInput));
+	m_pInputSound->setLoopCount(1);
+	m_pInputSound->setVolume(0.70);
+
+	m_pBackgroundPlaylist = new QMediaPlaylist(this);
+	m_pBackgroundPlaylist->addMedia(ResourceUrl(ResourceId::AppleSoundBackground));
+	m_pBackgroundPlaylist->setPlaybackMode(QMediaPlaylist::Loop);
+
+	m_pBackgroundMusic = new QMediaPlayer(this);
+	m_pBackgroundMusic->setPlaylist(m_pBackgroundPlaylist);
+	m_pBackgroundMusic->setVolume(35);
+}
+
+QToolButton *AppleView::createControlButton(ResourceId imageId, const QString &toolTip)
+{
+	return new ImageStateButton(imageId, toolTip, this);
+}
+
+void AppleView::showSettingsDialog()
+{
+	const AppleSettings oldSettings = m_pController->model().settings();
+	AppleSettingsDialog dialog(oldSettings, this);
+	if (dialog.exec() != QDialog::Accepted)
+	{
+		return;
+	}
+
+	const AppleSettings newSettings = dialog.settings();
+	if (newSettings == oldSettings)
+	{
+		return;
+	}
+
+	m_pController->setSettings(newSettings);
+	const QMessageBox::StandardButton reply = QMessageBox::question(this, tr("Restart Game"),
+		tr("Settings changed. Restart now?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+	if (reply == QMessageBox::Yes)
+	{
+		m_pController->startGame();
+	}
+	else
+	{
+		m_pController->resetGame();
+	}
+}
+
+void AppleView::showResultDialog(bool passed)
+{
+	const AppleModel &model = m_pController->model();
+	QMessageBox dialog(this);
+	dialog.setWindowTitle(passed ? tr("Apple Passed") : tr("Apple Failed"));
+	dialog.setIcon(passed ? QMessageBox::Information : QMessageBox::Warning);
+	dialog.setText(passed ? tr("You passed this level.") : tr("Failure limit reached."));
+	dialog.setInformativeText(tr("Success: %1\nFailure: %2\nAccuracy: %3%")
+		.arg(model.successCount())
+		.arg(model.failureCount())
+		.arg(model.accuracy(), 0, 'f', 1));
+
+	QAbstractButton *pNextLevelButton = nullptr;
+	if (passed && model.settings().level < 10)
+	{
+		pNextLevelButton = dialog.addButton(tr("Next Level"), QMessageBox::AcceptRole);
+	}
+	QAbstractButton *pReplayButton = dialog.addButton(tr("Replay"), QMessageBox::AcceptRole);
+	QAbstractButton *pEndButton = dialog.addButton(tr("End"), QMessageBox::RejectRole);
+	dialog.setDefaultButton(qobject_cast<QPushButton *>(pNextLevelButton != nullptr ? pNextLevelButton : pReplayButton));
+
+	dialog.exec();
+	const QAbstractButton *pClickedButton = dialog.clickedButton();
+	if (pClickedButton == pNextLevelButton)
+	{
+		AppleSettings nextSettings = model.settings();
+		nextSettings.level = qMin(10, nextSettings.level + 1);
+		m_pController->setSettings(nextSettings);
+		m_pController->startGame();
+	}
+	else if (pClickedButton == pReplayButton)
+	{
+		m_pController->startGame();
+	}
+	else
+	{
+		Q_UNUSED(pEndButton);
+		m_pController->resetGame();
+	}
+
+	setFocus();
+}
+
+void AppleView::showExitConfirmation()
+{
+	const AppleGameState previousState = m_pController->model().state();
+	if (previousState == AppleGameState::Playing)
+	{
+		m_pController->pauseGame();
+	}
+
+	const QMessageBox::StandardButton reply = QMessageBox::question(this, tr("Exit Apple"),
+		tr("Exit Apple and return to the main menu?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+	if (reply == QMessageBox::Yes)
+	{
+		m_pController->resetGame();
+		emit exitRequested();
+		return;
+	}
+
+	if (previousState == AppleGameState::Playing)
+	{
+		m_pController->resumeGame();
+	}
+	setFocus();
 }
 
 void AppleView::layoutChildren()
 {
+	const QRectF sceneRect = SceneRectForSize(size());
+	const double sceneScale = SceneScaleForSize(size());
+
 	m_pStatsLabel->adjustSize();
-	m_pStatsLabel->setGeometry(gs_statsMargin, gs_statsMargin, qMax(300, m_pStatsLabel->sizeHint().width()),
+	m_pStatsLabel->setGeometry(static_cast<int>(sceneRect.left() + gs_statsMargin * sceneScale),
+		static_cast<int>(sceneRect.top() + gs_statsMargin * sceneScale), qMax(300, m_pStatsLabel->sizeHint().width()),
 		m_pStatsLabel->sizeHint().height());
 
-	const int buttonCount = 5;
-	const int totalButtonWidth = buttonCount * gs_controlWidth + (buttonCount - 1) * gs_controlSpacing;
-	int currentX = gs_controlMargin;
-	const int buttonY = qMax(gs_controlMargin, height() - gs_controlMargin - gs_controlHeight);
-	if (totalButtonWidth + gs_controlMargin * 2 > width())
+	struct ButtonPlacement
 	{
-		currentX = qMax(0, (width() - totalButtonWidth) / 2);
+		QToolButton *pButton;
+		ButtonSlot slot;
+	};
+
+	const ButtonPlacement placements[] = {
+		{m_pStartButton, gs_startButtonSlot},
+		{m_pSettingsButton, gs_settingsButtonSlot},
+		{m_pPauseButton, gs_pauseButtonSlot},
+		{m_pEndButton, gs_endButtonSlot},
+		{m_pExitButton, gs_exitButtonSlot}
+	};
+
+	for (const ButtonPlacement &placement : placements)
+	{
+		const ImageStateButton *pImageButton = dynamic_cast<const ImageStateButton *>(placement.pButton);
+		const QSize naturalSize = (pImageButton == nullptr) ? placement.pButton->sizeHint() : pImageButton->naturalSize();
+		const int buttonWidth = qMax(1, static_cast<int>(naturalSize.width() * sceneScale));
+		const int buttonHeight = qMax(1, static_cast<int>(naturalSize.height() * sceneScale));
+		placement.pButton->setGeometry(static_cast<int>(sceneRect.left() + placement.slot.x * sceneScale),
+			static_cast<int>(sceneRect.top() + placement.slot.y * sceneScale), buttonWidth, buttonHeight);
 	}
 
-	QToolButton *buttons[] = {m_pStartButton, m_pSettingsButton, m_pPauseButton, m_pEndButton, m_pExitButton};
-	for (QToolButton *pButton : buttons)
-	{
-		pButton->setGeometry(currentX, buttonY, gs_controlWidth, gs_controlHeight);
-		currentX += gs_controlWidth + gs_controlSpacing;
-	}
-
-	const int overlayMaxWidth = qMax(220, width() - 80);
+	const int overlayMaxWidth = qMax(220, static_cast<int>(sceneRect.width() - 80 * sceneScale));
 	m_pOverlayLabel->setMaximumWidth(overlayMaxWidth);
 	m_pOverlayLabel->adjustSize();
 	const QSize overlaySize = m_pOverlayLabel->sizeHint();
-	m_pOverlayLabel->setGeometry((width() - overlaySize.width()) / 2, (height() - overlaySize.height()) / 2,
-		overlaySize.width(), overlaySize.height());
+	m_pOverlayLabel->setGeometry(static_cast<int>(sceneRect.center().x() - static_cast<double>(overlaySize.width()) / 2),
+		static_cast<int>(sceneRect.center().y() - static_cast<double>(overlaySize.height()) / 2), overlaySize.width(),
+		overlaySize.height());
 }
 
 void AppleView::updateScene()
@@ -247,6 +615,7 @@ void AppleView::updateScene()
 	updateStats();
 	updateControls();
 	updateOverlay();
+	updateAudioState();
 	layoutChildren();
 	update();
 }
@@ -254,9 +623,11 @@ void AppleView::updateScene()
 void AppleView::updateStats()
 {
 	const AppleModel &model = m_pController->model();
-	m_pStatsLabel->setText(tr("Success: %1   Failure: %2   Accuracy: %3%")
+	m_pStatsLabel->setText(tr("Success: %1/%2   Failure: %3/%4   Accuracy: %5%")
 		.arg(model.successCount())
+		.arg(model.settings().targetSuccessCount)
 		.arg(model.failureCount())
+		.arg(model.settings().failureLimit)
 		.arg(model.accuracy(), 0, 'f', 1));
 }
 
@@ -265,7 +636,7 @@ void AppleView::updateControls()
 	const AppleGameState state = m_pController->model().state();
 	m_pStartButton->setEnabled(state == AppleGameState::Idle || state == AppleGameState::End);
 	m_pPauseButton->setEnabled(state == AppleGameState::Playing || state == AppleGameState::Paused);
-	m_pPauseButton->setText(state == AppleGameState::Paused ? tr("Resume") : tr("Pause"));
+	m_pPauseButton->setToolTip(state == AppleGameState::Paused ? tr("Resume") : tr("Pause"));
 	m_pEndButton->setEnabled(state == AppleGameState::Playing || state == AppleGameState::Paused);
 }
 
@@ -301,6 +672,60 @@ void AppleView::updateOverlay()
 
 	m_pOverlayLabel->setText(overlayText);
 	m_pOverlayLabel->setVisible(!overlayText.isEmpty());
+}
+
+void AppleView::updateAudioState()
+{
+	if (m_pBackgroundMusic == nullptr)
+	{
+		return;
+	}
+
+	const AppleModel &model = m_pController->model();
+	if (!model.settings().soundEnabled)
+	{
+		if (m_pBackgroundMusic->state() != QMediaPlayer::StoppedState)
+		{
+			m_pBackgroundMusic->stop();
+		}
+		return;
+	}
+
+	switch (model.state())
+	{
+	case AppleGameState::Playing:
+		if (m_pBackgroundMusic->state() != QMediaPlayer::PlayingState)
+		{
+			m_pBackgroundMusic->play();
+		}
+		break;
+	case AppleGameState::Paused:
+		if (m_pBackgroundMusic->state() == QMediaPlayer::PlayingState)
+		{
+			m_pBackgroundMusic->pause();
+		}
+		break;
+	case AppleGameState::Idle:
+	case AppleGameState::End:
+		if (m_pBackgroundMusic->state() != QMediaPlayer::StoppedState)
+		{
+			m_pBackgroundMusic->stop();
+		}
+		break;
+	}
+}
+
+void AppleView::playInputSound()
+{
+	if (!m_pController->model().settings().soundEnabled || m_pInputSound == nullptr)
+	{
+		return;
+	}
+
+	if (m_pInputSound->isLoaded())
+	{
+		m_pInputSound->play();
+	}
 }
 
 } // namespace typegame

@@ -13,13 +13,17 @@
 
 class QLabel;
 class QKeyEvent;
+class QMediaPlayer;
+class QMediaPlaylist;
 class QPaintEvent;
 class QResizeEvent;
+class QSoundEffect;
 class QToolButton;
 
 namespace typegame {
 
 class AppleController;
+enum class ResourceId;
 
 class AppleView : public QWidget
 {
@@ -42,14 +46,23 @@ protected:
 
 private:
 	void initUi();
-	QToolButton *createControlButton(const QString &text);
+	void initAudio();
+	QToolButton *createControlButton(ResourceId imageId, const QString &toolTip);
+	void showSettingsDialog();
+	void showResultDialog(bool passed);
+	void showExitConfirmation();
 	void layoutChildren();
 	void updateScene();
 	void updateStats();
 	void updateControls();
 	void updateOverlay();
+	void updateAudioState();
+	void playInputSound();
 
 	AppleController *m_pController;
+	QSoundEffect *m_pInputSound;
+	QMediaPlayer *m_pBackgroundMusic;
+	QMediaPlaylist *m_pBackgroundPlaylist;
 	QLabel *m_pStatsLabel;
 	QLabel *m_pOverlayLabel;
 	QToolButton *m_pStartButton;

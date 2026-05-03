@@ -13,6 +13,7 @@
 #include <QObject>
 #include <QSize>
 
+#include "apple/apple_letter_deck.h"
 #include "apple/apple_model.h"
 
 class QTimer;
@@ -33,8 +34,10 @@ public:
 	const AppleModel &model() const;
 	int appleDrawSize() const;
 	void setSceneSize(const QSize &sceneSize);
+	void setSettings(const AppleSettings &settings);
 
 	void startGame();
+	void resetGame();
 	void togglePause();
 	void pauseGame();
 	void resumeGame();
@@ -50,7 +53,9 @@ private:
 	void stopTimers();
 	void updateFrame();
 	void spawnApple();
+	QChar nextSpawnLetter();
 	double baseFallSpeed() const;
+	double randomFallSpeed() const;
 	int spawnIntervalMilliseconds() const;
 
 	AppleModel m_model;
@@ -58,6 +63,7 @@ private:
 	QTimer *m_pSpawnTimer;
 	QElapsedTimer m_elapsedTimer;
 	QSize m_sceneSize;
+	AppleLetterDeck m_letterDeck;
 	int m_spawnCount;
 };
 

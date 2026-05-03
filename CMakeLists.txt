@@ -26,7 +26,7 @@ elseif(NOT TYPEGAME_ALLOW_NON_WPS_QT5)
 		"-DTYPEGAME_ALLOW_NON_WPS_QT5=ON -DQt5_DIR=<path-to-Qt5Config.cmake>.")
 endif()
 
-find_package(Qt5 5 CONFIG REQUIRED COMPONENTS Widgets LinguistTools)
+find_package(Qt5 5 CONFIG REQUIRED COMPONENTS Widgets Multimedia Test LinguistTools)
 
 if(DEFINED CMAKE_SIZEOF_VOID_P AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 	message(FATAL_ERROR
@@ -49,6 +49,8 @@ set(TYPEGAME_SOURCES
 	src/main.cc
 	src/apple/apple_controller.h
 	src/apple/apple_controller.cc
+	src/apple/apple_letter_deck.h
+	src/apple/apple_letter_deck.cc
 	src/apple/apple_model.h
 	src/apple/apple_model.cc
 	src/apple/apple_view.h
@@ -88,6 +90,7 @@ target_include_directories(typegame
 
 target_link_libraries(typegame
 	PRIVATE
+		Qt5::Multimedia
 		Qt5::Widgets
 )
 
@@ -106,4 +109,40 @@ add_custom_command(TARGET typegame POST_BUILD
 		"$<TARGET_FILE_DIR:typegame>/translations"
 	VERBATIM
 )
+
+enable_testing()
+
+add_executable(apple_model_test
+	tests/unit/apple_model_test.cc
+	src/apple/apple_letter_deck.h
+	src/apple/apple_letter_deck.cc
+	src/apple/apple_model.h
+	src/apple/apple_model.cc
+)
+
+target_include_directories(apple_model_test
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(apple_model_test
+	PRIVATE
+		Qt5::Test
+)
+
+if(MSVC)
+	target_compile_options(apple_model_test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+if(WIN32)
+	add_custom_command(TARGET apple_model_test POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Test>
+			"$<TARGET_FILE_DIR:apple_model_test>"
+		VERBATIM
+	)
+endif()
+
+add_test(NAME apple_model_test COMMAND apple_model_test)
 

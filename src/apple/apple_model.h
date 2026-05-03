@@ -22,6 +22,12 @@ enum class AppleGameState
 	End
 };
 
+enum class AppleEntityState
+{
+	Falling,
+	Breaking
+};
+
 struct AppleSettings
 {
 	int level = 3;
@@ -32,6 +38,8 @@ struct AppleSettings
 
 	static AppleSettings defaults();
 	void normalize();
+	bool operator==(const AppleSettings &other) const;
+	bool operator!=(const AppleSettings &other) const;
 };
 
 struct AppleEntity
@@ -40,7 +48,9 @@ struct AppleEntity
 	double x = 0.0;
 	double y = 0.0;
 	double speed = 0.0;
+	double breakElapsedSeconds = 0.0;
 	QChar letter;
+	AppleEntityState state = AppleEntityState::Falling;
 };
 
 class AppleModel

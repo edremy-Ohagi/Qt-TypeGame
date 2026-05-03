@@ -20,6 +20,7 @@ AppleController::AppleController(QObject *pParent)
 	, m_pSpawnTimer(new QTimer(this))
 	, m_elapsedTimer()
 	, m_sceneSize()
+	, m_letterDeck()
 	, m_spawnCount(0)
 {
 	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
@@ -52,14 +53,29 @@ void AppleController::setSceneSize(const QSize &sceneSize)
 	m_sceneSize = sceneSize;
 }
 
+void AppleController::setSettings(const AppleSettings &settings)
+{
+	m_model.setSettings(settings);
+	emit sceneChanged();
+}
+
 void AppleController::startGame()
 {
 	stopTimers();
 	m_model.reset();
 	m_model.start();
+	m_letterDeck.reset();
 	m_spawnCount = 0;
 	startTimers();
 	spawnApple();
+	emit sceneChanged();
+}
+
+void AppleController::resetGame()
+{
+	stopTimers();
+	m_model.reset();
+	m_letterDeck.reset();
 	emit sceneChanged();
 }
 
@@ -112,7 +128,9 @@ bool AppleController::handleKey(QChar letter)
 	if (matched && m_model.state() == AppleGameState::End)
 	{
 		stopTimers();
+		emit sceneChanged();
 		emit gameFinished(true);
+		return matched;
 	}
 
 	if (matched)
@@ -157,7 +175,9 @@ void AppleController::updateFrame()
 	if (m_model.state() == AppleGameState::End)
 	{
 		stopTimers();
+		emit sceneChanged();
 		emit gameFinished(false);
+		return;
 	}
 
 	emit sceneChanged();
@@ -170,21 +190,17 @@ void AppleController::spawnApple()
 		return;
 	}
 
-	const QVector<QChar> availableLetters = m_model.availableLetters();
-	if (availableLetters.isEmpty())
+	const QChar letter = nextSpawnLetter();
+	if (letter.isNull())
 	{
 		return;
 	}
-
-	const int letterIndex = QRandomGenerator::global()->bounded(availableLetters.size());
-	const QChar letter = availableLetters.at(letterIndex);
 
 	const int minX = gs_minimumSpawnMargin;
 	const int maxX = qMax(minX, m_sceneSize.width() - gs_appleDrawSize - gs_minimumSpawnMargin);
 	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
 	const double y = -static_cast<double>(gs_appleDrawSize);
-	const double variation = static_cast<double>((m_spawnCount % 5) - 2) * 6.0;
-	const double speed = baseFallSpeed() + variation;
+	const double speed = randomFallSpeed();
 
 	if (m_model.spawnApple(static_cast<double>(x), y, speed, letter))
 	{
@@ -193,9 +209,20 @@ void AppleController::spawnApple()
 	}
 }
 
+QChar AppleController::nextSpawnLetter()
+{
+	return m_letterDeck.takeNext(m_model.availableLetters(), QRandomGenerator::global()->generate());
+}
+
 double AppleController::baseFallSpeed() const
 {
 	return 84.0 + static_cast<double>(m_model.settings().level) * 18.0;
+}
+
+double AppleController::randomFallSpeed() const
+{
+	const int randomPercent = QRandomGenerator::global()->bounded(75, 126);
+	return baseFallSpeed() * static_cast<double>(randomPercent) / 100.0;
 }
 
 int AppleController::spawnIntervalMilliseconds() const

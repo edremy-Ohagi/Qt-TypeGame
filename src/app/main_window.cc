@@ -16,6 +16,14 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QtGlobal>
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 #include "apple/apple_view.h"
 #include "common/resources/resource_service.h"
@@ -26,6 +34,70 @@ namespace {
 const int MAIN_MENU_PAGE_INDEX = 0;
 const int APPLE_PAGE_INDEX = 1;
 const int SPACE_PAGE_INDEX = 2;
+const double gs_windowAspectRatio = 4.0 / 3.0;
+
+#ifdef Q_OS_WIN
+bool IsLeftSizingEdge(WPARAM edge)
+{
+	return edge == WMSZ_LEFT || edge == WMSZ_TOPLEFT || edge == WMSZ_BOTTOMLEFT;
+}
+
+bool IsTopSizingEdge(WPARAM edge)
+{
+	return edge == WMSZ_TOP || edge == WMSZ_TOPLEFT || edge == WMSZ_TOPRIGHT;
+}
+
+bool IsHorizontalSizingEdge(WPARAM edge)
+{
+	return edge == WMSZ_LEFT || edge == WMSZ_RIGHT;
+}
+
+bool IsVerticalSizingEdge(WPARAM edge)
+{
+	return edge == WMSZ_TOP || edge == WMSZ_BOTTOM;
+}
+
+void ApplyAspectRatioToRect(RECT *pRect, WPARAM edge, int minWidth, int minHeight)
+{
+	int width = qMax(minWidth, static_cast<int>(pRect->right - pRect->left));
+	int height = qMax(minHeight, static_cast<int>(pRect->bottom - pRect->top));
+
+	if (IsHorizontalSizingEdge(edge))
+	{
+		height = qMax(minHeight, static_cast<int>(static_cast<double>(width) / gs_windowAspectRatio));
+	}
+	else if (IsVerticalSizingEdge(edge))
+	{
+		width = qMax(minWidth, static_cast<int>(static_cast<double>(height) * gs_windowAspectRatio));
+	}
+	else if (static_cast<double>(width) / static_cast<double>(height) > gs_windowAspectRatio)
+	{
+		width = qMax(minWidth, static_cast<int>(static_cast<double>(height) * gs_windowAspectRatio));
+	}
+	else
+	{
+		height = qMax(minHeight, static_cast<int>(static_cast<double>(width) / gs_windowAspectRatio));
+	}
+
+	if (IsLeftSizingEdge(edge))
+	{
+		pRect->left = pRect->right - width;
+	}
+	else
+	{
+		pRect->right = pRect->left + width;
+	}
+
+	if (IsTopSizingEdge(edge))
+	{
+		pRect->top = pRect->bottom - height;
+	}
+	else
+	{
+		pRect->bottom = pRect->top + height;
+	}
+}
+#endif
 
 class ResourceBackgroundFrame : public QFrame
 {
@@ -94,8 +166,8 @@ void MainWindow::initUi()
 
 	setWindowTitle(tr("Kingsoft Typewriting Qt"));
 	setWindowIcon(resourceService.icon(ResourceId::AppIcon));
-	setMinimumSize(960, 640);
-	resize(1160, 760);
+	setMinimumSize(800, 600);
+	resize(960, 720);
 
 	m_pStackedWidget = new QStackedWidget(this);
 	m_pMainMenuPage = createMainMenuPage();
@@ -113,6 +185,27 @@ void MainWindow::initUi()
 
 	setCentralWidget(m_pStackedWidget);
 }
+
+#ifdef Q_OS_WIN
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *pMessage, long *pResult)
+{
+	Q_UNUSED(eventType);
+
+	MSG *pMessageData = static_cast<MSG *>(pMessage);
+	if (pMessageData != nullptr && pMessageData->message == WM_SIZING)
+	{
+		RECT *pRect = reinterpret_cast<RECT *>(pMessageData->lParam);
+		if (pRect != nullptr)
+		{
+			ApplyAspectRatioToRect(pRect, pMessageData->wParam, minimumWidth(), minimumHeight());
+			*pResult = TRUE;
+			return true;
+		}
+	}
+
+	return QMainWindow::nativeEvent(eventType, pMessage, pResult);
+}
+#endif
 
 QWidget *MainWindow::createMainMenuPage()
 {
