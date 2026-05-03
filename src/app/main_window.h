@@ -12,9 +12,16 @@
 #include <QCoreApplication>
 #include <QMainWindow>
 
-class QLabel;
+class QStackedWidget;
+class QToolButton;
 class QString;
 class QWidget;
+
+namespace typegame {
+
+enum class ResourceId;
+
+} // namespace typegame
 
 namespace typegame {
 
@@ -32,9 +39,19 @@ public:
 
 private:
 	void initUi();
-	void setStatusMessage(const QString &message);
+	QWidget *createMainMenuPage();
+	QWidget *createHeader(QWidget *pParent);
+	QWidget *createScenePage(const QString &title, const QString &centerText, ResourceId backgroundId);
+	QToolButton *createGameCard(ResourceId imageId, const QString &title, QWidget *pParent);
+	QToolButton *createBackButton(QWidget *pParent);
+	void showMainMenuPage();
+	void showApplePage();
+	void showSpacePage();
 
-	QLabel *m_statusLabel;
+	QStackedWidget *m_pStackedWidget;
+	QWidget *m_pMainMenuPage;
+	QWidget *m_pApplePage;
+	QWidget *m_pSpacePage;
 };
 
 } // namespace typegame

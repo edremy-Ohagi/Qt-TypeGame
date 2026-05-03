@@ -8,28 +8,36 @@
 			<translation>TypeGame</translation>
 		</message>
 		<message>
-			<source>Choose a game module.</source>
-			<translation>请选择游戏模块。</translation>
+			<source>TypeGame 2026</source>
+			<translation>打字游戏 2026</translation>
+		</message>
+		<message>
+			<source>&gt; Classic Games</source>
+			<translation>&gt; 经典游戏</translation>
 		</message>
 		<message>
 			<source>Apple</source>
-			<translation>打苹果</translation>
+			<translation>拯救苹果</translation>
 		</message>
 		<message>
 			<source>Space</source>
 			<translation>太空大战</translation>
 		</message>
 		<message>
-			<source>Foundation shell</source>
-			<translation>基础工程壳</translation>
+			<source>ABC</source>
+			<translation>ABC</translation>
 		</message>
 		<message>
-			<source>Apple entry point placeholder.</source>
-			<translation>打苹果入口占位。</translation>
+			<source>Ready</source>
+			<translation>准备开始</translation>
 		</message>
 		<message>
-			<source>Space entry point placeholder.</source>
-			<translation>太空大战入口占位。</translation>
+			<source>Coming Soon</source>
+			<translation>开发中</translation>
+		</message>
+		<message>
+			<source>Back</source>
+			<translation>返回</translation>
 		</message>
 	</context>
 </TS>
