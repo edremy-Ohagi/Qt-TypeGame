@@ -207,8 +207,8 @@ void SpaceController::spawnEnemy()
 	const double centerX = static_cast<double>(m_sceneSize.width()) / 2.0;
 	const double horizontalSpeedCap = aircraftHorizontalSpeedCap();
 	const double initialHorizontalVelocity = (static_cast<double>(x) + static_cast<double>(enemyWidth) / 2.0 < centerX)
-		? horizontalSpeedCap * 0.45
-		: -horizontalSpeedCap * 0.45;
+		? horizontalSpeedCap * 0.70
+		: -horizontalSpeedCap * 0.70;
 	const double verticalSpeed = (type == SpaceEnemyType::Aircraft) ? aircraftVerticalSpeed() : meteorVerticalSpeed();
 	const double horizontalVelocity = (type == SpaceEnemyType::Aircraft) ? initialHorizontalVelocity : 0.0;
 	const double horizontalAcceleration = (type == SpaceEnemyType::Aircraft) ? aircraftHorizontalAcceleration() : 0.0;
@@ -256,12 +256,12 @@ double SpaceController::meteorVerticalSpeed() const
 
 double SpaceController::aircraftHorizontalSpeedCap() const
 {
-	return 74.0 + static_cast<double>(m_model.currentSpeedLevel()) * 12.0;
+	return 130.0 + static_cast<double>(m_model.currentSpeedLevel()) * 18.0;
 }
 
 double SpaceController::aircraftHorizontalAcceleration() const
 {
-	return 120.0 + static_cast<double>(m_model.currentSpeedLevel()) * 18.0;
+	return 60.0 + static_cast<double>(m_model.currentSpeedLevel()) * 8.0;
 }
 
 int SpaceController::spawnIntervalMilliseconds() const

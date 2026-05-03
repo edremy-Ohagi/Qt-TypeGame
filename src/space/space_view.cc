@@ -28,6 +28,13 @@ namespace {
 const int gs_backgroundWidth = 800;
 const int gs_backgroundHeight = 600;
 const int gs_hudMargin = 16;
+const int gs_spriteColumns = 3;
+const int gs_spriteRows = 4;
+const int gs_aircraftFrameCount = 11;
+const int gs_meteorFrameCount = 12;
+const int gs_shipFrameCount = 11;
+const int gs_animationTicksPerFrame = 5;
+const int gs_animationCycleTicks = gs_animationTicksPerFrame * gs_aircraftFrameCount * gs_meteorFrameCount;
 
 QRectF SceneRectForSize(const QSize &size)
 {
@@ -63,6 +70,26 @@ void DrawScaledPixmap(QPainter *pPainter, ResourceId resourceId, const QRectF &t
 	}
 }
 
+QPixmap SpriteFrame(const QPixmap &spriteSheet, int frameCount, int frameIndex)
+{
+	if (spriteSheet.isNull() || frameCount <= 0)
+	{
+		return QPixmap();
+	}
+
+	const int frameWidth = spriteSheet.width() / gs_spriteColumns;
+	const int frameHeight = spriteSheet.height() / gs_spriteRows;
+	if (frameWidth <= 0 || frameHeight <= 0)
+	{
+		return QPixmap();
+	}
+
+	const int normalizedFrameIndex = qBound(0, frameIndex % frameCount, frameCount - 1);
+	const int column = normalizedFrameIndex % gs_spriteColumns;
+	const int row = normalizedFrameIndex / gs_spriteColumns;
+	return spriteSheet.copy(column * frameWidth, row * frameHeight, frameWidth, frameHeight);
+}
+
 } // namespace
 
 SpaceView::SpaceView(QWidget *pParent)
@@ -74,6 +101,7 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pOverlayLabel(nullptr)
 	, m_pStartButton(nullptr)
 	, m_pExitButton(nullptr)
+	, m_animationFrame(0)
 {
 	initUi();
 }
@@ -110,6 +138,7 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	const QPixmap aircraftPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyAircraft);
 	const QPixmap meteorPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyMeteor);
 	const QPixmap shipPixmap = ResourceService::instance().pixmap(ResourceId::SpaceShip);
+	const int spriteFrameIndex = m_animationFrame / gs_animationTicksPerFrame;
 
 	QFont letterFont = font();
 	letterFont.setPointSize(qMax(12, static_cast<int>(18.0 * sceneScale)));
@@ -119,10 +148,13 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	for (const SpaceEnemy &enemy : model.enemies())
 	{
 		const QRectF enemyRect = ScaledSceneRect(sceneRect, sceneScale, enemy.x, enemy.y, enemy.width, enemy.height);
-		const QPixmap &enemyPixmap = (enemy.type == SpaceEnemyType::Aircraft) ? aircraftPixmap : meteorPixmap;
-		if (!enemyPixmap.isNull())
+		const bool isAircraft = enemy.type == SpaceEnemyType::Aircraft;
+		const QPixmap enemyFrame = isAircraft
+			? SpriteFrame(aircraftPixmap, gs_aircraftFrameCount, spriteFrameIndex + enemy.id)
+			: SpriteFrame(meteorPixmap, gs_meteorFrameCount, spriteFrameIndex + enemy.id);
+		if (!enemyFrame.isNull())
 		{
-			painter.drawPixmap(enemyRect.toRect(), enemyPixmap);
+			painter.drawPixmap(enemyRect.toRect(), enemyFrame);
 		}
 
 		const double labelSize = qMax(22.0, 26.0 * sceneScale);
@@ -142,9 +174,10 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 	const SpacePlayerShip &ship = model.playerShip();
 	const QRectF shipRect = ScaledSceneRect(sceneRect, sceneScale, ship.x, ship.y, ship.width, ship.height);
-	if (!shipPixmap.isNull())
+	const QPixmap shipFrame = SpriteFrame(shipPixmap, gs_shipFrameCount, spriteFrameIndex);
+	if (!shipFrame.isNull())
 	{
-		painter.drawPixmap(shipRect.toRect(), shipPixmap);
+		painter.drawPixmap(shipRect.toRect(), shipFrame);
 	}
 }
 
@@ -300,6 +333,15 @@ void SpaceView::layoutChildren()
 
 void SpaceView::updateScene()
 {
+	if (m_pController->model().state() == SpaceGameState::Playing)
+	{
+		m_animationFrame = (m_animationFrame + 1) % gs_animationCycleTicks;
+	}
+	else if (m_pController->model().state() == SpaceGameState::Initial)
+	{
+		m_animationFrame = 0;
+	}
+
 	updateHud();
 	updateControls();
 	layoutChildren();

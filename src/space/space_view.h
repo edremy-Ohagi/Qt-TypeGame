@@ -55,6 +55,7 @@ private:
 	QLabel *m_pOverlayLabel;
 	QToolButton *m_pStartButton;
 	QToolButton *m_pExitButton;
+	int m_animationFrame;
 };
 
 } // namespace typegame
