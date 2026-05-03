@@ -47,6 +47,12 @@ endif()
 
 set(TYPEGAME_SOURCES
 	src/main.cc
+	src/apple/apple_controller.h
+	src/apple/apple_controller.cc
+	src/apple/apple_model.h
+	src/apple/apple_model.cc
+	src/apple/apple_view.h
+	src/apple/apple_view.cc
 	src/app/application.h
 	src/app/application.cc
 	src/app/main_window.h

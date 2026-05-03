@@ -17,6 +17,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include "apple/apple_view.h"
 #include "common/resources/resource_service.h"
 
 namespace typegame {
@@ -98,8 +99,12 @@ void MainWindow::initUi()
 
 	m_pStackedWidget = new QStackedWidget(this);
 	m_pMainMenuPage = createMainMenuPage();
-	m_pApplePage = createScenePage(tr("Apple"), tr("Ready"), ResourceId::AppleBackground);
+	m_pApplePage = new AppleView(this);
 	m_pSpacePage = createScenePage(tr("Space"), tr("Coming Soon"), ResourceId::SpaceMainMenuBackground);
+	connect(m_pApplePage, &AppleView::exitRequested, this, [this]()
+	{
+		showMainMenuPage();
+	});
 
 	m_pStackedWidget->addWidget(m_pMainMenuPage);
 	m_pStackedWidget->addWidget(m_pApplePage);
@@ -298,6 +303,7 @@ void MainWindow::showMainMenuPage()
 void MainWindow::showApplePage()
 {
 	m_pStackedWidget->setCurrentIndex(APPLE_PAGE_INDEX);
+	m_pApplePage->setFocus();
 }
 
 void MainWindow::showSpacePage()

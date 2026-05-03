@@ -19,6 +19,12 @@ class QWidget;
 
 namespace typegame {
 
+class AppleView;
+
+} // namespace typegame
+
+namespace typegame {
+
 enum class ResourceId;
 
 } // namespace typegame
@@ -50,7 +56,7 @@ private:
 
 	QStackedWidget *m_pStackedWidget;
 	QWidget *m_pMainMenuPage;
-	QWidget *m_pApplePage;
+	AppleView *m_pApplePage;
 	QWidget *m_pSpacePage;
 };
 
