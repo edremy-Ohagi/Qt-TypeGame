@@ -11,6 +11,8 @@
 
 #include <QWidget>
 
+#include "apple/apple_model.h"
+
 class QLabel;
 class QKeyEvent;
 class QMediaPlayer;
@@ -48,6 +50,9 @@ private:
 	void initUi();
 	void initAudio();
 	QToolButton *createControlButton(ResourceId imageId, const QString &toolTip);
+	void startGameWithPendingSettings();
+	void applyPendingSettings();
+	AppleSettings settingsForDialog() const;
 	void showSettingsDialog();
 	void showResultDialog(bool passed);
 	void showExitConfirmation();
@@ -63,6 +68,8 @@ private:
 	QSoundEffect *m_pInputSound;
 	QMediaPlayer *m_pBackgroundMusic;
 	QMediaPlaylist *m_pBackgroundPlaylist;
+	AppleSettings m_pendingSettings;
+	bool m_hasPendingSettings;
 	QLabel *m_pStatsLabel;
 	QLabel *m_pOverlayLabel;
 	QToolButton *m_pStartButton;

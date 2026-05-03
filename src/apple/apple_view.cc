@@ -257,6 +257,8 @@ AppleView::AppleView(QWidget *pParent)
 	, m_pInputSound(nullptr)
 	, m_pBackgroundMusic(nullptr)
 	, m_pBackgroundPlaylist(nullptr)
+	, m_pendingSettings(AppleSettings::defaults())
+	, m_hasPendingSettings(false)
 	, m_pStatsLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
 	, m_pStartButton(nullptr)
@@ -412,7 +414,7 @@ void AppleView::initUi()
 
 	connect(m_pStartButton, &QToolButton::clicked, this, [this]()
 	{
-		m_pController->startGame();
+		startGameWithPendingSettings();
 		setFocus();
 	});
 	connect(m_pSettingsButton, &QToolButton::clicked, this, [this]()
@@ -472,17 +474,45 @@ QToolButton *AppleView::createControlButton(ResourceId imageId, const QString &t
 	return new ImageStateButton(imageId, toolTip, this);
 }
 
+void AppleView::startGameWithPendingSettings()
+{
+	applyPendingSettings();
+	m_pController->startGame();
+}
+
+void AppleView::applyPendingSettings()
+{
+	if (!m_hasPendingSettings)
+	{
+		return;
+	}
+
+	m_pController->setSettings(m_pendingSettings);
+	m_hasPendingSettings = false;
+}
+
+AppleSettings AppleView::settingsForDialog() const
+{
+	if (m_hasPendingSettings)
+	{
+		return m_pendingSettings;
+	}
+
+	return m_pController->model().settings();
+}
+
 void AppleView::showSettingsDialog()
 {
-	const AppleSettings oldSettings = m_pController->model().settings();
 	const AppleGameState previousState = m_pController->model().state();
 	const bool shouldResumeAfterDialog = previousState == AppleGameState::Playing;
+	const bool hasActiveRound = previousState == AppleGameState::Playing || previousState == AppleGameState::Paused;
 	if (shouldResumeAfterDialog)
 	{
 		m_pController->pauseGame();
 	}
 
-	AppleSettingsDialog dialog(oldSettings, this);
+	const AppleSettings dialogSettings = settingsForDialog();
+	AppleSettingsDialog dialog(dialogSettings, this);
 	if (dialog.exec() != QDialog::Accepted)
 	{
 		if (shouldResumeAfterDialog)
@@ -494,7 +524,7 @@ void AppleView::showSettingsDialog()
 	}
 
 	const AppleSettings newSettings = dialog.settings();
-	if (newSettings == oldSettings)
+	if (newSettings == dialogSettings)
 	{
 		if (shouldResumeAfterDialog)
 		{
@@ -504,22 +534,31 @@ void AppleView::showSettingsDialog()
 		return;
 	}
 
-	m_pController->setSettings(newSettings);
+	if (!hasActiveRound)
+	{
+		m_pendingSettings = newSettings;
+		m_hasPendingSettings = true;
+		applyPendingSettings();
+		setFocus();
+		return;
+	}
+
 	const QMessageBox::StandardButton reply = QMessageBox::question(this, tr("Restart Game"),
-		tr("Settings changed. Restart now?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+		tr("Settings changed. Restart now?\nChoose Cancel to apply these settings to the next game."),
+		QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Yes);
 	if (reply == QMessageBox::Yes)
 	{
-		m_pController->startGame();
+		m_pendingSettings = newSettings;
+		m_hasPendingSettings = true;
+		startGameWithPendingSettings();
 	}
 	else
 	{
+		m_pendingSettings = newSettings;
+		m_hasPendingSettings = true;
 		if (shouldResumeAfterDialog)
 		{
 			m_pController->resumeGame();
-		}
-		else if (previousState == AppleGameState::Idle || previousState == AppleGameState::End)
-		{
-			m_pController->resetGame();
 		}
 	}
 
@@ -551,14 +590,15 @@ void AppleView::showResultDialog(bool passed)
 	const QAbstractButton *pClickedButton = dialog.clickedButton();
 	if (pClickedButton == pNextLevelButton)
 	{
-		AppleSettings nextSettings = model.settings();
+		AppleSettings nextSettings = m_hasPendingSettings ? m_pendingSettings : model.settings();
 		nextSettings.level = qMin(10, nextSettings.level + 1);
 		m_pController->setSettings(nextSettings);
+		m_hasPendingSettings = false;
 		m_pController->startGame();
 	}
 	else if (pClickedButton == pReplayButton)
 	{
-		m_pController->startGame();
+		startGameWithPendingSettings();
 	}
 	else
 	{

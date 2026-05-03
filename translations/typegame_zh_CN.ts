@@ -87,8 +87,10 @@
 			<translation>重新开始</translation>
 		</message>
 		<message>
-			<source>Settings changed. Restart now?</source>
-			<translation>设置已更改，是否立即重新开始？</translation>
+			<source>Settings changed. Restart now?
+Choose Cancel to apply these settings to the next game.</source>
+			<translation>设置已更改，是否立即重新开始？
+选择取消则设置在下一局游戏生效。</translation>
 		</message>
 		<message>
 			<source>Apple Passed</source>

@@ -264,12 +264,12 @@ QWidget *MainWindow::createHeader(QWidget *pParent)
 	pHeaderFrame->setFixedHeight(132);
 	pHeaderFrame->setStyleSheet(QStringLiteral(
 		"QFrame#mainHeader {"
-		"  background-color: transparent;"
-		"  border: none;"
+		"  background-color: #2f89f4;"
+		"  border-bottom: 1px solid #2f77d6;"
 		"}"
 		"QLabel#brandTitle {"
 		"  background-color: transparent;"
-		"  color: #111111;"
+		"  color: #ffffff;"
 		"  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'DengXian';"
 		"  font-size: 34px;"
 		"  font-weight: 500;"
