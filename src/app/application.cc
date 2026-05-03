@@ -4,15 +4,85 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QLocale>
+#include <QStringList>
+#include <QTextStream>
+#include <QtGlobal>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+#include "apple/apple_test_runner.h"
 #include "app/main_window.h"
 #include "common/resources/resource_service.h"
 #include "common/resources/translation_service.h"
+#include "common/test/command_line_options.h"
+#include "common/test/test_console.h"
 
 namespace typegame {
+namespace {
+
+QStringList ArgumentsFromRaw(int argc, char *argv[])
+{
+	QStringList arguments;
+	for (int index = 0; index < argc; ++index)
+	{
+		arguments.append(QString::fromLocal8Bit(argv[index]));
+	}
+
+	return arguments;
+}
+
+int RunTestMode(int argc, char *argv[], const CommandLineOptions &options)
+{
+	EnsureTestConsole();
+	QCoreApplication coreApplication(argc, argv);
+	QCoreApplication::setApplicationName(QStringLiteral("Kingsoft Typewriting Qt"));
+	QCoreApplication::setOrganizationName(QStringLiteral("TypeGame"));
+
+	QTextStream out(stdout);
+	QTextStream err(stderr);
+	if (!options.error.isEmpty())
+	{
+		err << options.error << "\n";
+		err.flush();
+		return 2;
+	}
+
+	if (options.gameName == QStringLiteral("apple"))
+	{
+		AppleTestRunner runner;
+		return runner.run(options.inputFilePath, options.outputFilePath);
+	}
+
+	err << "Unsupported test game: " << options.gameName << "\n";
+	err.flush();
+	return 2;
+}
+
+void ReleaseConsoleForGuiMode()
+{
+#ifdef Q_OS_WIN
+	FreeConsole();
+#endif
+}
+
+} // namespace
 
 int Application::run(int argc, char *argv[])
 {
+	const CommandLineOptionsParser parser;
+	const CommandLineOptions options = parser.parse(ArgumentsFromRaw(argc, argv));
+	if (options.isTestMode)
+	{
+		return RunTestMode(argc, argv, options);
+	}
+
+	ReleaseConsoleForGuiMode();
+
 	QApplication qtApplication(argc, argv);
 	QCoreApplication::setApplicationName(QStringLiteral("Kingsoft Typewriting Qt"));
 	QCoreApplication::setOrganizationName(QStringLiteral("TypeGame"));

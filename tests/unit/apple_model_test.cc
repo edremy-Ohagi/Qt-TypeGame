@@ -1,7 +1,13 @@
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
 #include <QtTest/QtTest>
 
 #include "apple/apple_letter_deck.h"
 #include "apple/apple_model.h"
+#include "apple/apple_test_runner.h"
 
 namespace typegame {
 
@@ -16,6 +22,7 @@ private slots:
 	void keepsActiveLettersUnique();
 	void countsSuccessAndAccuracy();
 	void countsFailuresAtSeventyPercentHeight();
+	void writesAppleCommandLineResult();
 };
 
 void AppleModelTest::normalizesSettings()
@@ -169,6 +176,49 @@ void AppleModelTest::countsFailuresAtSeventyPercentHeight()
 	QVERIFY(model.advance(1.0, 1000));
 	QCOMPARE(model.state(), AppleGameState::End);
 	QVERIFY(model.apples().isEmpty());
+}
+
+void AppleModelTest::writesAppleCommandLineResult()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("apple_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("apple_output.json"));
+	QFile inputFile(inputFilePath);
+	QVERIFY(inputFile.open(QIODevice::WriteOnly | QIODevice::Text));
+	inputFile.write(R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"settings": {
+			"level": 3,
+			"maxVisibleApples": 3,
+			"targetSuccessCount": 20,
+			"failureLimit": 10,
+			"soundEnabled": false
+		},
+		"testGameDuration": 30,
+		"randomSeed": 7,
+		"testConfig": {
+			"correctRounds": 1,
+			"errorRounds": 0,
+			"allWrongRounds": 0,
+			"errorFrequency": 5,
+			"errorToleranceRatioForWithErrors": 0.05
+		}
+	})");
+	inputFile.close();
+
+	AppleTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 0);
+
+	QFile outputFile(outputFilePath);
+	QVERIFY(outputFile.open(QIODevice::ReadOnly | QIODevice::Text));
+	const QJsonDocument document = QJsonDocument::fromJson(outputFile.readAll());
+	QVERIFY(document.isObject());
+	const QJsonObject result = document.object();
+	QVERIFY(result.value(QStringLiteral("allPassed")).toBool());
+	QCOMPARE(result.value(QStringLiteral("gameName")).toString(), QStringLiteral("Apple"));
+	QCOMPARE(result.value(QStringLiteral("rounds")).toArray().size(), 1);
 }
 
 } // namespace typegame

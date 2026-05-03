@@ -260,14 +260,16 @@ QWidget *MainWindow::createMainMenuPage()
 QWidget *MainWindow::createHeader(QWidget *pParent)
 {
 	QFrame *pHeaderFrame = new QFrame(pParent);
+	pHeaderFrame->setObjectName(QStringLiteral("mainHeader"));
 	pHeaderFrame->setFixedHeight(132);
 	pHeaderFrame->setStyleSheet(QStringLiteral(
-		"QFrame {"
-		"  background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2f89f4, stop:1 #65b5ff);"
-		"  border-bottom: 1px solid #2f77d6;"
+		"QFrame#mainHeader {"
+		"  background-color: transparent;"
+		"  border: none;"
 		"}"
 		"QLabel#brandTitle {"
-		"  color: white;"
+		"  background-color: transparent;"
+		"  color: #111111;"
 		"  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'DengXian';"
 		"  font-size: 34px;"
 		"  font-weight: 500;"

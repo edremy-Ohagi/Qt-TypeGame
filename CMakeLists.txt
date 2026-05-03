@@ -53,6 +53,8 @@ set(TYPEGAME_SOURCES
 	src/apple/apple_letter_deck.cc
 	src/apple/apple_model.h
 	src/apple/apple_model.cc
+	src/apple/apple_test_runner.h
+	src/apple/apple_test_runner.cc
 	src/apple/apple_view.h
 	src/apple/apple_view.cc
 	src/app/application.h
@@ -63,6 +65,10 @@ set(TYPEGAME_SOURCES
 	src/common/resources/resource_service.cc
 	src/common/resources/translation_service.h
 	src/common/resources/translation_service.cc
+	src/common/test/command_line_options.h
+	src/common/test/command_line_options.cc
+	src/common/test/test_console.h
+	src/common/test/test_console.cc
 )
 
 set(TYPEGAME_TRANSLATION_SOURCES
@@ -77,7 +83,7 @@ qt5_add_translation(TYPEGAME_TRANSLATION_QM
 	${TYPEGAME_TRANSLATION_SOURCES}
 )
 
-add_executable(typegame WIN32
+add_executable(typegame
 	${TYPEGAME_SOURCES}
 	${TYPEGAME_RESOURCE_SOURCES}
 	${TYPEGAME_TRANSLATION_QM}
@@ -118,6 +124,8 @@ add_executable(apple_model_test
 	src/apple/apple_letter_deck.cc
 	src/apple/apple_model.h
 	src/apple/apple_model.cc
+	src/apple/apple_test_runner.h
+	src/apple/apple_test_runner.cc
 )
 
 target_include_directories(apple_model_test

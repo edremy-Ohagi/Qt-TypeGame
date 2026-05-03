@@ -1,0 +1,24 @@
+{
+	"letters": "sdhadalijdawjdoajdjvjdawjdkjwldaijdkaljsdlkajs",
+	"inputs": "",
+	"settings": {
+		"level": 3,
+		"maxVisibleApples": 3,
+		"targetSuccessCount": 20,
+		"failureLimit": 10,
+		"soundEnabled": false
+	},
+	"testGameDuration": 30,
+	"randomSeed": 7,
+	"spawnXs": [32, 148, 266, 384, 502, 620],
+	"speedFactors": [0.75, 0.95, 1.15, 1.25],
+	"tickMilliseconds": 50,
+	"inputIntervalMs": 250,
+	"testConfig": {
+		"correctRounds": 1,
+		"errorRounds": 1,
+		"allWrongRounds": 1,
+		"errorFrequency": 5,
+		"errorToleranceRatioForWithErrors": 0.05
+	}
+}
