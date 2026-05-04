@@ -71,6 +71,10 @@ set(TYPEGAME_SOURCES
 	src/common/test/test_console.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
+	src/space/space_high_score.h
+	src/space/space_high_score.cc
+	src/space/space_letter_deck.h
+	src/space/space_letter_deck.cc
 	src/space/space_model.h
 	src/space/space_model.cc
 	src/space/space_view.h
@@ -162,6 +166,10 @@ add_test(NAME apple_model_test COMMAND apple_model_test)
 
 add_executable(space_model_test
 	tests/unit/space_model_test.cc
+	src/space/space_high_score.h
+	src/space/space_high_score.cc
+	src/space/space_letter_deck.h
+	src/space/space_letter_deck.cc
 	src/space/space_model.h
 	src/space/space_model.cc
 )
@@ -198,6 +206,10 @@ add_executable(space_view_test
 	src/common/resources/resource_service.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
+	src/space/space_high_score.h
+	src/space/space_high_score.cc
+	src/space/space_letter_deck.h
+	src/space/space_letter_deck.cc
 	src/space/space_model.h
 	src/space/space_model.cc
 	src/space/space_view.h

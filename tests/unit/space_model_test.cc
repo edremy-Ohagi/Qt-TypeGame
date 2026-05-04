@@ -2,6 +2,10 @@
 
 #include <cmath>
 
+#include <QTemporaryDir>
+
+#include "space/space_high_score.h"
+#include "space/space_letter_deck.h"
 #include "space/space_model.h"
 
 namespace typegame {
@@ -17,6 +21,35 @@ double VectorLength(double x, double y)
 	return std::sqrt(x * x + y * y);
 }
 
+double MaximumAircraftCenterOffset(double horizontalSpeedCap)
+{
+	const double centerX = 400.0;
+	const double enemyWidth = 78.0;
+	const double centerRange = 208.0;
+	const double horizontalAcceleration = horizontalSpeedCap * horizontalSpeedCap / centerRange;
+	const double durationSeconds = 1.5707963267948966 * centerRange / horizontalSpeedCap;
+
+	SpaceModel model;
+	model.start();
+	if (!model.spawnEnemy(SpaceEnemyType::Aircraft, centerX - enemyWidth / 2.0, -120.0, enemyWidth, 58.0, 1.0,
+		horizontalSpeedCap * 0.70, horizontalSpeedCap, horizontalAcceleration, QChar('S')))
+	{
+		return 0.0;
+	}
+
+	double maximumOffset = 0.0;
+	double elapsedSeconds = 0.0;
+	while (elapsedSeconds < durationSeconds)
+	{
+		model.advance(0.05, 800, 600);
+		const SpaceEnemy enemy = model.enemies().first();
+		maximumOffset = qMax(maximumOffset, qAbs(enemy.x + enemy.width / 2.0 - centerX));
+		elapsedSeconds += 0.05;
+	}
+
+	return maximumOffset;
+}
+
 } // namespace
 
 class SpaceModelTest : public QObject
@@ -26,8 +59,10 @@ class SpaceModelTest : public QObject
 private slots:
 	void normalizesSettings();
 	void handlesStateTransitions();
+	void rotatesLettersThroughFairDeck();
 	void keepsEnemyLettersUnique();
 	void movesAircraftAroundCenterLine();
+	void keepsAircraftSwingAmplitudeSimilarAcrossSpeedLevels();
 	void keepsAircraftInsideCenterSwingRangeAtHighSpeed();
 	void keepsAircraftInsideCenterSwingRangeWithLargeElapsed();
 	void movesMeteorUniformlyDownward();
@@ -40,6 +75,7 @@ private slots:
 	void updatesUpgradeCountdownAndDifficulty();
 	void upgradesActiveEnemySpeedComponents();
 	void removesEnemyWithoutLifeOrScoreWhenEnemyEscapes();
+	void storesOnlyTopNineHighScores();
 };
 
 void SpaceModelTest::normalizesSettings()
@@ -96,6 +132,28 @@ void SpaceModelTest::handlesStateTransitions()
 	QCOMPARE(model.state(), SpaceGameState::Initial);
 }
 
+void SpaceModelTest::rotatesLettersThroughFairDeck()
+{
+	SpaceLetterDeck deck;
+	QVector<QChar> availableLetters;
+	for (ushort code = 'A'; code <= 'Z'; ++code)
+	{
+		availableLetters.append(QChar(code));
+	}
+
+	QCOMPARE(deck.takeNext(availableLetters, 0), QChar('A'));
+	QCOMPARE(deck.takeNext(availableLetters, 4), QChar('F'));
+	QVERIFY(deck.letters().indexOf(QChar('A')) > 20);
+	QVERIFY(deck.letters().indexOf(QChar('F')) > 20);
+
+	QVector<QChar> sparseAvailableLetters;
+	sparseAvailableLetters.append(QChar('A'));
+	QCOMPARE(deck.takeNext(sparseAvailableLetters, 0), QChar('A'));
+
+	QVector<QChar> noAvailableLetters;
+	QVERIFY(deck.takeNext(noAvailableLetters, 0).isNull());
+}
+
 void SpaceModelTest::keepsEnemyLettersUnique()
 {
 	SpaceSettings settings;
@@ -127,6 +185,16 @@ void SpaceModelTest::movesAircraftAroundCenterLine()
 	QVERIFY(enemy.x > 372.0);
 	QVERIFY(enemy.vx < 100.0);
 	QVERIFY(NearlyEqual(enemy.y, 5.0));
+}
+
+void SpaceModelTest::keepsAircraftSwingAmplitudeSimilarAcrossSpeedLevels()
+{
+	const double lowSpeedOffset = MaximumAircraftCenterOffset(150.0);
+	const double highSpeedOffset = MaximumAircraftCenterOffset(300.0);
+
+	QVERIFY(lowSpeedOffset > 120.0);
+	QVERIFY(highSpeedOffset > 120.0);
+	QVERIFY(qAbs(lowSpeedOffset - highSpeedOffset) < 18.0);
 }
 
 void SpaceModelTest::keepsAircraftInsideCenterSwingRangeAtHighSpeed()
@@ -378,6 +446,40 @@ void SpaceModelTest::removesEnemyWithoutLifeOrScoreWhenEnemyEscapes()
 	QCOMPARE(model.score(), 0);
 	QVERIFY(model.enemies().isEmpty());
 	QCOMPARE(model.state(), SpaceGameState::Playing);
+}
+
+void SpaceModelTest::storesOnlyTopNineHighScores()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	SpaceHighScoreBoard board(temporaryDir.filePath(QStringLiteral("space_high_scores.json")));
+	QVERIFY(!board.addEntry(QString(), 10));
+	QVERIFY(!board.addEntry(QStringLiteral("minus"), -1));
+	QVERIFY(!board.canRecord(-1));
+
+	for (int score = 0; score < 10; ++score)
+	{
+		QVERIFY(board.addEntry(QStringLiteral("p%1").arg(score), score));
+	}
+
+	QCOMPARE(board.entries().size(), SpaceHighScoreBoard::maximumEntryCount());
+	QCOMPARE(board.entries().first().score, 9);
+	QCOMPARE(board.entries().last().score, 1);
+	QVERIFY(!board.canRecord(0));
+
+	QVERIFY(board.addEntry(QStringLiteral("winner"), 30));
+	QCOMPARE(board.entries().size(), SpaceHighScoreBoard::maximumEntryCount());
+	QCOMPARE(board.entries().first().name, QStringLiteral("winner"));
+	QCOMPARE(board.entries().first().score, 30);
+	QCOMPARE(board.entries().last().score, 2);
+	QVERIFY(board.save());
+
+	SpaceHighScoreBoard loadedBoard(board.storageFilePath());
+	QVERIFY(loadedBoard.load());
+	QCOMPARE(loadedBoard.entries().size(), SpaceHighScoreBoard::maximumEntryCount());
+	QCOMPARE(loadedBoard.entries().first().name, QStringLiteral("winner"));
+	QCOMPARE(loadedBoard.entries().last().score, 2);
 }
 
 } // namespace typegame

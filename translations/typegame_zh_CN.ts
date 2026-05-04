@@ -187,6 +187,22 @@ Accuracy: %3%</source>
 			<translation>高分榜功能尚未开放。</translation>
 		</message>
 		<message>
+			<source>High Score Hero</source>
+			<translation>高分英雄</translation>
+		</message>
+		<message>
+			<source>Please enter your name</source>
+			<translation>请留下您的大名</translation>
+		</message>
+		<message>
+			<source>Player</source>
+			<translation>玩家</translation>
+		</message>
+		<message>
+			<source>No high scores yet</source>
+			<translation>暂无高分记录</translation>
+		</message>
+		<message>
 			<source>Exit</source>
 			<translation>退出</translation>
 		</message>

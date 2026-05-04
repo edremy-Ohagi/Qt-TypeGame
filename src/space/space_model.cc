@@ -23,7 +23,7 @@ const double gs_maximumAdvanceStepSeconds = 0.05;
 const double gs_aircraftCenterRangeRatio = 0.26;
 const double gs_aircraftMinimumCenterRange = 130.0;
 const double gs_aircraftMaximumCenterRange = 220.0;
-const double gs_aircraftDampingFactor = 1.65;
+const double gs_aircraftDampingRatio = 0.04;
 const double gs_verticalSpeedUpgradeRatio = 0.20;
 const double gs_horizontalSpeedUpgradeRatio = 0.17;
 const double gs_horizontalAccelerationUpgradeRatio = 0.22;
@@ -504,13 +504,17 @@ void SpaceModel::moveAircraft(SpaceEnemy *pEnemy, double elapsedSeconds, int sce
 
 	const double safeSceneWidth = static_cast<double>(qMax(1, sceneWidth));
 	const double centerX = safeSceneWidth / 2.0;
-	const double centerRange = qBound(gs_aircraftMinimumCenterRange,
+	const double boundedCenterRange = qBound(gs_aircraftMinimumCenterRange,
 		safeSceneWidth * gs_aircraftCenterRangeRatio, gs_aircraftMaximumCenterRange);
+	const double maximumRangeForScene = qMax(1.0, centerX - pEnemy->width / 2.0 - 8.0);
+	const double centerRange = qMin(boundedCenterRange, maximumRangeForScene);
 	const double enemyCenterX = pEnemy->x + pEnemy->width / 2.0;
-	const double normalizedOffset = (enemyCenterX - centerX) / centerRange;
-	const double damping = gs_aircraftDampingFactor * pEnemy->horizontalAcceleration
-		/ qMax(1.0, pEnemy->horizontalSpeedCap);
-	const double acceleration = -pEnemy->horizontalAcceleration * normalizedOffset - pEnemy->vx * damping;
+	const double offset = enemyCenterX - centerX;
+	const double naturalAcceleration = qMax(pEnemy->horizontalAcceleration,
+		pEnemy->horizontalSpeedCap * pEnemy->horizontalSpeedCap / centerRange);
+	const double angularVelocity = std::sqrt(naturalAcceleration / centerRange);
+	const double acceleration = -naturalAcceleration * offset / centerRange
+		- 2.0 * gs_aircraftDampingRatio * angularVelocity * pEnemy->vx;
 
 	pEnemy->vx = ClampSpeed(pEnemy->vx + acceleration * elapsedSeconds, pEnemy->horizontalSpeedCap);
 	pEnemy->x += pEnemy->vx * elapsedSeconds;

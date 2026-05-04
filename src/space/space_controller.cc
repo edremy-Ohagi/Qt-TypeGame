@@ -16,9 +16,12 @@ const int gs_meteorDrawSize = 64;
 const int gs_shipDrawWidth = 82;
 const int gs_shipDrawHeight = 62;
 const int gs_spawnMargin = 24;
-const double gs_aircraftSpawnCenterRangeRatio = 0.26;
-const double gs_aircraftSpawnMinimumCenterRange = 130.0;
-const double gs_aircraftSpawnMaximumCenterRange = 220.0;
+const double gs_aircraftSpawnCenterExclusionRatio = 0.32;
+const double gs_aircraftSpawnMinimumCenterExclusion = 116.0;
+const double gs_aircraftSpawnMaximumCenterExclusion = 170.0;
+const double gs_aircraftOscillationRangeRatio = 0.26;
+const double gs_aircraftMinimumOscillationRange = 130.0;
+const double gs_aircraftMaximumOscillationRange = 220.0;
 
 double SmoothSpeedFactor(int speedLevel)
 {
@@ -36,6 +39,7 @@ SpaceController::SpaceController(QObject *pParent)
 	, m_pSpawnTimer(new QTimer(this))
 	, m_elapsedTimer()
 	, m_sceneSize(800, 600)
+	, m_letterDeck()
 	, m_spawnCount(0)
 {
 	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
@@ -108,6 +112,7 @@ void SpaceController::startGame()
 	stopTimers();
 	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
 	m_model.start();
+	m_letterDeck.reset();
 	m_spawnCount = 0;
 	startTimers();
 
@@ -124,6 +129,7 @@ void SpaceController::resetGame()
 {
 	stopTimers();
 	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
+	m_letterDeck.reset();
 	m_spawnCount = 0;
 	emit sceneChanged();
 }
@@ -233,15 +239,27 @@ void SpaceController::spawnEnemy()
 	int maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
 	if (type == SpaceEnemyType::Aircraft)
 	{
-		const double centerRange = qBound(gs_aircraftSpawnMinimumCenterRange,
-			static_cast<double>(m_sceneSize.width()) * gs_aircraftSpawnCenterRangeRatio,
-			gs_aircraftSpawnMaximumCenterRange);
-		minX = qMax(minX, static_cast<int>(std::floor(centerX - centerRange - static_cast<double>(enemyWidth) / 2.0)));
-		maxX = qMin(maxX, static_cast<int>(std::ceil(centerX + centerRange - static_cast<double>(enemyWidth) / 2.0)));
-		if (minX > maxX)
+		const double centerExclusion = qBound(gs_aircraftSpawnMinimumCenterExclusion,
+			static_cast<double>(m_sceneSize.width()) * gs_aircraftSpawnCenterExclusionRatio,
+			gs_aircraftSpawnMaximumCenterExclusion);
+		const int baseMinX = minX;
+		const int baseMaxX = maxX;
+		const int leftMaxX = qMin(baseMaxX,
+			static_cast<int>(std::floor(centerX - centerExclusion - static_cast<double>(enemyWidth) / 2.0)));
+		const int rightMinX = qMax(baseMinX,
+			static_cast<int>(std::ceil(centerX + centerExclusion - static_cast<double>(enemyWidth) / 2.0)));
+		const bool canSpawnLeft = baseMinX <= leftMaxX;
+		const bool canSpawnRight = rightMinX <= baseMaxX;
+		const bool spawnLeft = canSpawnLeft && (!canSpawnRight || QRandomGenerator::global()->bounded(2) == 0);
+		if (spawnLeft)
 		{
-			minX = gs_spawnMargin;
-			maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
+			minX = baseMinX;
+			maxX = leftMaxX;
+		}
+		else if (canSpawnRight)
+		{
+			minX = rightMinX;
+			maxX = baseMaxX;
 		}
 	}
 	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
@@ -267,16 +285,9 @@ void SpaceController::spawnEnemy()
 	}
 }
 
-QChar SpaceController::nextSpawnLetter() const
+QChar SpaceController::nextSpawnLetter()
 {
-	const QVector<QChar> availableLetters = m_model.availableLetters();
-	if (availableLetters.isEmpty())
-	{
-		return QChar();
-	}
-
-	const int index = QRandomGenerator::global()->bounded(availableLetters.size());
-	return availableLetters.at(index);
+	return m_letterDeck.takeNext(m_model.availableLetters(), QRandomGenerator::global()->generate());
 }
 
 SpaceEnemyType SpaceController::nextEnemyType() const
@@ -304,8 +315,11 @@ double SpaceController::aircraftHorizontalSpeedCap() const
 
 double SpaceController::aircraftHorizontalAcceleration() const
 {
-	const double speedFactor = SmoothSpeedFactor(m_model.currentSpeedLevel());
-	return 60.0 + speedFactor * 10.0;
+	const double horizontalSpeedCap = aircraftHorizontalSpeedCap();
+	const double centerRange = qBound(gs_aircraftMinimumOscillationRange,
+		static_cast<double>(qMax(1, m_sceneSize.width())) * gs_aircraftOscillationRangeRatio,
+		gs_aircraftMaximumOscillationRange);
+	return horizontalSpeedCap * horizontalSpeedCap / centerRange;
 }
 
 int SpaceController::spawnIntervalMilliseconds() const

@@ -10,11 +10,14 @@
 
 #include <QWidget>
 
+#include "space/space_high_score.h"
 #include "space/space_model.h"
 
 class QLabel;
 class QKeyEvent;
 class QPaintEvent;
+class QPainter;
+class QRectF;
 class QResizeEvent;
 class QToolButton;
 
@@ -49,10 +52,14 @@ private:
 	void applyPendingSettings();
 	SpaceSettings settingsForDialog() const;
 	void showSettingsDialog();
+	void showHighScoreBoard();
+	void closeHighScoreBoard();
+	void maybePromptHighScore();
 	void layoutChildren();
 	void updateScene();
 	void updateHud();
 	void updateControls();
+	void paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect, double sceneScale);
 
 	SpaceController *m_pController;
 	QLabel *m_pScoreLabel;
@@ -61,6 +68,9 @@ private:
 	QLabel *m_pOverlayLabel;
 	SpaceSettings m_pendingSettings;
 	bool m_hasPendingSettings;
+	SpaceHighScoreBoard m_highScoreBoard;
+	bool m_showHighScore;
+	SpaceGameState m_highScoreReturnState;
 	QToolButton *m_pStartButton;
 	QToolButton *m_pReturnButton;
 	QToolButton *m_pHighScoreButton;

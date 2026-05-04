@@ -96,6 +96,8 @@ class SpaceViewTest : public QObject
 
 private slots:
 	void escapeRoutesThroughPauseMenu();
+	void aircraftSpawnStartsNearSideBands();
+	void highScoreButtonShowsBoardAndReturns();
 	void pausedSettingsCancelApplyNextGame();
 	void pausedSettingsYesRestartsImmediately();
 	void gameOverKeyReturnsToTitle();
@@ -154,6 +156,67 @@ void SpaceViewTest::escapeRoutesThroughPauseMenu()
 	QTest::keyClick(&view, Qt::Key_Escape);
 	QCoreApplication::processEvents();
 	QCOMPARE(exitSpy.count(), 1);
+}
+
+void SpaceViewTest::aircraftSpawnStartsNearSideBands()
+{
+	SpaceView view;
+	view.resize(800, 600);
+	view.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+	SpaceController *pController = FindController(&view);
+	QVERIFY(pController != nullptr);
+
+	QToolButton *pStartButton = FindMenuButton(&view, QStringLiteral("Start Game"));
+	QVERIFY(pStartButton != nullptr);
+	QTest::mouseClick(pStartButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+
+	int checkedAircraftCount = 0;
+	for (const SpaceEnemy &enemy : pController->model().enemies())
+	{
+		if (enemy.type != SpaceEnemyType::Aircraft)
+		{
+			continue;
+		}
+
+		const double centerOffset = qAbs(enemy.x + enemy.width / 2.0 - 400.0);
+		QVERIFY(centerOffset >= 150.0);
+		++checkedAircraftCount;
+	}
+
+	QVERIFY(checkedAircraftCount >= 1);
+}
+
+void SpaceViewTest::highScoreButtonShowsBoardAndReturns()
+{
+	SpaceView view;
+	view.resize(800, 600);
+	view.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+	QToolButton *pStartButton = FindMenuButton(&view, QStringLiteral("Start Game"));
+	QToolButton *pReturnButton = FindMenuButton(&view, QStringLiteral("Return"));
+	QToolButton *pHighScoreButton = FindMenuButton(&view, QStringLiteral("High Score"));
+	QVERIFY(pStartButton != nullptr);
+	QVERIFY(pReturnButton != nullptr);
+	QVERIFY(pHighScoreButton != nullptr);
+
+	QVERIFY(pStartButton->isVisible());
+	QVERIFY(!pReturnButton->isVisible());
+	QTest::mouseClick(pHighScoreButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+
+	QVERIFY(!pStartButton->isVisible());
+	QVERIFY(pReturnButton->isVisible());
+	QVERIFY(!pHighScoreButton->isVisible());
+
+	QTest::mouseClick(pReturnButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+	QVERIFY(pStartButton->isVisible());
+	QVERIFY(!pReturnButton->isVisible());
+	QVERIFY(pHighScoreButton->isVisible());
 }
 
 void SpaceViewTest::pausedSettingsCancelApplyNextGame()

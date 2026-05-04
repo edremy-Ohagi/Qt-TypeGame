@@ -10,8 +10,10 @@
 #include <QFormLayout>
 #include <QFont>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPaintEvent>
@@ -51,6 +53,9 @@ const int gs_explosionColumns = 3;
 const int gs_explosionRows = 3;
 const int gs_explosionFrameCount = 9;
 const double gs_explosionDurationSeconds = 0.56;
+const double gs_highScoreTextX = 250.0;
+const double gs_highScoreFirstRowY = 170.0;
+const double gs_highScoreRowHeight = 36.0;
 
 QRectF SceneRectForSize(const QSize &size)
 {
@@ -315,6 +320,9 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pOverlayLabel(nullptr)
 	, m_pendingSettings(SpaceSettings::defaults())
 	, m_hasPendingSettings(false)
+	, m_highScoreBoard()
+	, m_showHighScore(false)
+	, m_highScoreReturnState(SpaceGameState::Initial)
 	, m_pStartButton(nullptr)
 	, m_pReturnButton(nullptr)
 	, m_pHighScoreButton(nullptr)
@@ -322,6 +330,7 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pExitButton(nullptr)
 	, m_animationFrame(0)
 {
+	m_highScoreBoard.load();
 	initUi();
 }
 
@@ -339,6 +348,13 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	const QRectF sceneRect = SceneRectForSize(size());
 	const double sceneScale = SceneScaleForSize(size());
 	const SpaceModel &model = m_pController->model();
+	if (m_showHighScore)
+	{
+		DrawScaledPixmap(&painter, ResourceId::SpaceHighScoreBackground, sceneRect);
+		paintHighScoreBoard(&painter, sceneRect, sceneScale);
+		return;
+	}
+
 	const bool isMenuScene = model.state() == SpaceGameState::Initial || model.state() == SpaceGameState::Paused;
 	const bool isGameOverScene = model.state() == SpaceGameState::End;
 	DrawScaledPixmap(&painter, isMenuScene ? ResourceId::SpaceMainMenuBackground : ResourceId::SpaceBackground,
@@ -457,6 +473,18 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 void SpaceView::keyPressEvent(QKeyEvent *pEvent)
 {
+	if (m_showHighScore)
+	{
+		if (!pEvent->isAutoRepeat()
+			&& (pEvent->key() == Qt::Key_Escape || pEvent->key() == Qt::Key_Return
+				|| pEvent->key() == Qt::Key_Enter))
+		{
+			closeHighScoreBoard();
+		}
+		pEvent->accept();
+		return;
+	}
+
 	if (m_pController->model().state() == SpaceGameState::End && !pEvent->isAutoRepeat())
 	{
 		m_pController->resetGame();
@@ -578,12 +606,19 @@ void SpaceView::initUi()
 	});
 	connect(m_pReturnButton, &QToolButton::clicked, this, [this]()
 	{
+		if (m_showHighScore)
+		{
+			closeHighScoreBoard();
+			setFocus();
+			return;
+		}
+
 		m_pController->resumeGame();
 		setFocus();
 	});
 	connect(m_pHighScoreButton, &QToolButton::clicked, this, [this]()
 	{
-		QMessageBox::information(this, tr("High Score"), tr("High score board is not available yet."));
+		showHighScoreBoard();
 		setFocus();
 	});
 	connect(m_pSettingsButton, &QToolButton::clicked, this, [this]()
@@ -612,6 +647,7 @@ void SpaceView::initUi()
 	});
 	connect(m_pController, &SpaceController::gameFinished, this, [this]()
 	{
+		maybePromptHighScore();
 		updateScene();
 	});
 
@@ -719,6 +755,48 @@ void SpaceView::showSettingsDialog()
 	setFocus();
 }
 
+void SpaceView::showHighScoreBoard()
+{
+	m_highScoreBoard.load();
+	m_highScoreReturnState = m_pController->model().state();
+	m_showHighScore = true;
+	updateScene();
+}
+
+void SpaceView::closeHighScoreBoard()
+{
+	m_showHighScore = false;
+	if (m_highScoreReturnState == SpaceGameState::Initial && m_pController->model().state() == SpaceGameState::End)
+	{
+		m_pController->resetGame();
+	}
+	updateScene();
+}
+
+void SpaceView::maybePromptHighScore()
+{
+	m_highScoreBoard.load();
+	const int score = m_pController->model().score();
+	if (!m_highScoreBoard.canRecord(score))
+	{
+		return;
+	}
+
+	bool accepted = false;
+	const QString name = QInputDialog::getText(this, tr("High Score Hero"), tr("Please enter your name"),
+		QLineEdit::Normal, tr("Player"), &accepted);
+	if (!accepted)
+	{
+		return;
+	}
+
+	const QString recordedName = name.trimmed().isEmpty() ? tr("Player") : name;
+	if (m_highScoreBoard.addEntry(recordedName, score))
+	{
+		m_highScoreBoard.save();
+	}
+}
+
 void SpaceView::layoutChildren()
 {
 	const QRectF sceneRect = SceneRectForSize(size());
@@ -759,6 +837,12 @@ void SpaceView::layoutChildren()
 		pButton->setGeometry(static_cast<int>(sceneRect.left() + sceneX * sceneScale),
 			static_cast<int>(sceneRect.top() + sceneY * sceneScale), menuButtonWidth, menuButtonHeight);
 	};
+
+	if (m_showHighScore)
+	{
+		setMenuButtonGeometry(m_pReturnButton, 500.0, 521.0);
+		return;
+	}
 
 	if (state == SpaceGameState::Initial || state == SpaceGameState::Paused)
 	{
@@ -823,9 +907,55 @@ void SpaceView::updateHud()
 	}
 }
 
+void SpaceView::paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect, double sceneScale)
+{
+	if (pPainter == nullptr)
+	{
+		return;
+	}
+
+	QFont scoreFont = font();
+	scoreFont.setPointSize(qMax(13, static_cast<int>(20.0 * sceneScale)));
+	scoreFont.setBold(true);
+	pPainter->setFont(scoreFont);
+	pPainter->setPen(QColor(0, 255, 66));
+
+	const QVector<SpaceHighScoreEntry> entries = m_highScoreBoard.entries();
+	if (entries.isEmpty())
+	{
+		const QRectF emptyRect = ScaledSceneRect(sceneRect, sceneScale, gs_highScoreTextX,
+			gs_highScoreFirstRowY, 330.0, 30.0);
+		pPainter->drawText(emptyRect.toRect(), Qt::AlignLeft | Qt::AlignVCenter, tr("No high scores yet"));
+		return;
+	}
+
+	for (int index = 0; index < entries.size(); ++index)
+	{
+		const SpaceHighScoreEntry &entry = entries.at(index);
+		const QRectF rowRect = ScaledSceneRect(sceneRect, sceneScale, gs_highScoreTextX,
+			gs_highScoreFirstRowY + static_cast<double>(index) * gs_highScoreRowHeight, 330.0, 30.0);
+		pPainter->drawText(rowRect.toRect(), Qt::AlignLeft | Qt::AlignVCenter,
+			QStringLiteral("%1 : %2").arg(entry.name).arg(entry.score));
+	}
+}
+
 void SpaceView::updateControls()
 {
 	const SpaceGameState state = m_pController->model().state();
+	if (m_showHighScore)
+	{
+		m_pScoreLabel->setVisible(false);
+		m_pLifeLabel->setVisible(false);
+		m_pCountdownLabel->setVisible(false);
+		m_pOverlayLabel->setVisible(false);
+		m_pStartButton->setVisible(false);
+		m_pReturnButton->setVisible(true);
+		m_pHighScoreButton->setVisible(false);
+		m_pSettingsButton->setVisible(false);
+		m_pExitButton->setVisible(false);
+		return;
+	}
+
 	const bool showsBattleHud = state == SpaceGameState::Playing;
 	m_pScoreLabel->setVisible(showsBattleHud);
 	m_pLifeLabel->setVisible(showsBattleHud);

@@ -12,6 +12,7 @@
 #include <QObject>
 #include <QSize>
 
+#include "space/space_letter_deck.h"
 #include "space/space_model.h"
 
 class QTimer;
@@ -54,7 +55,7 @@ private:
 	void stopTimers();
 	void updateFrame();
 	void spawnEnemy();
-	QChar nextSpawnLetter() const;
+	QChar nextSpawnLetter();
 	SpaceEnemyType nextEnemyType() const;
 	double aircraftVerticalSpeed() const;
 	double meteorVerticalSpeed() const;
@@ -67,6 +68,7 @@ private:
 	QTimer *m_pSpawnTimer;
 	QElapsedTimer m_elapsedTimer;
 	QSize m_sceneSize;
+	SpaceLetterDeck m_letterDeck;
 	int m_spawnCount;
 };
 
