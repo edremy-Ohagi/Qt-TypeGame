@@ -226,6 +226,16 @@ Accuracy: %3%</source>
 			<source>Press any key to return to title</source>
 			<translation>按任意键返回主界面</translation>
 		</message>
+		<message>
+			<source>Restart Game</source>
+			<translation>重新开始</translation>
+		</message>
+		<message>
+			<source>Settings changed. Restart now?
+Choose Cancel to apply these settings to the next game.</source>
+			<translation>设置已修改。是否立刻重开？
+选择取消则这些设置会在下一局生效。</translation>
+		</message>
 	</context>
 	<context>
 		<name>typegame::SpaceSettingsDialog</name>

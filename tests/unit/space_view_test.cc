@@ -1,7 +1,13 @@
 #include <QtTest/QtTest>
 
+#include <QAbstractButton>
+#include <QApplication>
 #include <QCoreApplication>
+#include <QDialog>
+#include <QMessageBox>
 #include <QSignalSpy>
+#include <QSpinBox>
+#include <QTimer>
 #include <QToolButton>
 
 #include "space/space_controller.h"
@@ -39,6 +45,49 @@ SpaceController *FindController(SpaceView *pView)
 	return pView->findChild<SpaceController *>();
 }
 
+void AcceptSettingsDialogWithNumericValues(int numericValue, int intervalSeconds, QMessageBox::StandardButton answer)
+{
+	QDialog *pDialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+	if (pDialog == nullptr)
+	{
+		return;
+	}
+
+	const QList<QSpinBox *> spinBoxes = pDialog->findChildren<QSpinBox *>();
+	for (QSpinBox *pSpinBox : spinBoxes)
+	{
+		if (pSpinBox == nullptr)
+		{
+			continue;
+		}
+
+		if (pSpinBox->minimum() == 1 && pSpinBox->maximum() == 10)
+		{
+			pSpinBox->setValue(numericValue);
+		}
+		else if (pSpinBox->minimum() == 5 && pSpinBox->maximum() == 120)
+		{
+			pSpinBox->setValue(intervalSeconds);
+		}
+	}
+
+	QTimer::singleShot(0, [answer]()
+	{
+		QMessageBox *pMessageBox = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+		if (pMessageBox == nullptr)
+		{
+			return;
+		}
+
+		QAbstractButton *pButton = pMessageBox->button(answer);
+		if (pButton != nullptr)
+		{
+			QTest::mouseClick(pButton, Qt::LeftButton);
+		}
+	});
+	pDialog->accept();
+}
+
 } // namespace
 
 class SpaceViewTest : public QObject
@@ -47,6 +96,8 @@ class SpaceViewTest : public QObject
 
 private slots:
 	void escapeRoutesThroughPauseMenu();
+	void pausedSettingsCancelApplyNextGame();
+	void pausedSettingsYesRestartsImmediately();
 	void gameOverKeyReturnsToTitle();
 };
 
@@ -103,6 +154,94 @@ void SpaceViewTest::escapeRoutesThroughPauseMenu()
 	QTest::keyClick(&view, Qt::Key_Escape);
 	QCoreApplication::processEvents();
 	QCOMPARE(exitSpy.count(), 1);
+}
+
+void SpaceViewTest::pausedSettingsCancelApplyNextGame()
+{
+	SpaceView view;
+	view.resize(800, 600);
+	view.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+	SpaceController *pController = FindController(&view);
+	QVERIFY(pController != nullptr);
+
+	QToolButton *pStartButton = FindMenuButton(&view, QStringLiteral("Start Game"));
+	QToolButton *pOptionButton = FindMenuButton(&view, QStringLiteral("Option"));
+	QToolButton *pExitButton = FindMenuButton(&view, QStringLiteral("Exit"));
+	QVERIFY(pStartButton != nullptr);
+	QVERIFY(pOptionButton != nullptr);
+	QVERIFY(pExitButton != nullptr);
+
+	QTest::mouseClick(pStartButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+	QCOMPARE(pController->model().state(), SpaceGameState::Playing);
+	QTest::keyClick(&view, Qt::Key_Escape);
+	QCoreApplication::processEvents();
+	QCOMPARE(pController->model().state(), SpaceGameState::Paused);
+
+	QTimer::singleShot(0, []()
+	{
+		AcceptSettingsDialogWithNumericValues(5, 40, QMessageBox::Cancel);
+	});
+	QTest::mouseClick(pOptionButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+
+	QCOMPARE(pController->model().state(), SpaceGameState::Paused);
+	QCOMPARE(pController->model().settings().maxVisibleEnemies, 3);
+	QCOMPARE(pController->model().settings().speedLevel, 3);
+	QCOMPARE(pController->model().settings().upgradeIntervalSeconds, 30);
+
+	QTest::mouseClick(pExitButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+	QCOMPARE(pController->model().state(), SpaceGameState::Initial);
+	QCOMPARE(pController->model().settings().maxVisibleEnemies, 3);
+
+	QTest::mouseClick(pStartButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+	QCOMPARE(pController->model().state(), SpaceGameState::Playing);
+	QCOMPARE(pController->model().settings().maxVisibleEnemies, 5);
+	QCOMPARE(pController->model().settings().speedLevel, 5);
+	QCOMPARE(pController->model().settings().upgradeIntervalSeconds, 40);
+}
+
+void SpaceViewTest::pausedSettingsYesRestartsImmediately()
+{
+	SpaceView view;
+	view.resize(800, 600);
+	view.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+	SpaceController *pController = FindController(&view);
+	QVERIFY(pController != nullptr);
+
+	QToolButton *pStartButton = FindMenuButton(&view, QStringLiteral("Start Game"));
+	QToolButton *pOptionButton = FindMenuButton(&view, QStringLiteral("Option"));
+	QVERIFY(pStartButton != nullptr);
+	QVERIFY(pOptionButton != nullptr);
+
+	QTest::mouseClick(pStartButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+	QCOMPARE(pController->model().state(), SpaceGameState::Playing);
+	const QChar wrongLetter = pController->model().availableLetters().first();
+	pController->handleKey(wrongLetter);
+	QCOMPARE(pController->model().score(), -5);
+	QTest::keyClick(&view, Qt::Key_Escape);
+	QCoreApplication::processEvents();
+	QCOMPARE(pController->model().state(), SpaceGameState::Paused);
+
+	QTimer::singleShot(0, []()
+	{
+		AcceptSettingsDialogWithNumericValues(6, 45, QMessageBox::Yes);
+	});
+	QTest::mouseClick(pOptionButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+
+	QCOMPARE(pController->model().state(), SpaceGameState::Playing);
+	QCOMPARE(pController->model().settings().maxVisibleEnemies, 6);
+	QCOMPARE(pController->model().settings().speedLevel, 6);
+	QCOMPARE(pController->model().settings().upgradeIntervalSeconds, 45);
+	QCOMPARE(pController->model().score(), 0);
 }
 
 void SpaceViewTest::gameOverKeyReturnsToTitle()

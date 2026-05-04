@@ -10,6 +10,8 @@
 
 #include <QWidget>
 
+#include "space/space_model.h"
+
 class QLabel;
 class QKeyEvent;
 class QPaintEvent;
@@ -43,6 +45,9 @@ protected:
 private:
 	void initUi();
 	QToolButton *createMenuButton(ResourceId imageId, const QString &toolTip);
+	void startGameWithPendingSettings();
+	void applyPendingSettings();
+	SpaceSettings settingsForDialog() const;
 	void showSettingsDialog();
 	void layoutChildren();
 	void updateScene();
@@ -54,6 +59,8 @@ private:
 	QLabel *m_pLifeLabel;
 	QLabel *m_pCountdownLabel;
 	QLabel *m_pOverlayLabel;
+	SpaceSettings m_pendingSettings;
+	bool m_hasPendingSettings;
 	QToolButton *m_pStartButton;
 	QToolButton *m_pReturnButton;
 	QToolButton *m_pHighScoreButton;

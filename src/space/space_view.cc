@@ -313,6 +313,8 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pLifeLabel(nullptr)
 	, m_pCountdownLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
+	, m_pendingSettings(SpaceSettings::defaults())
+	, m_hasPendingSettings(false)
 	, m_pStartButton(nullptr)
 	, m_pReturnButton(nullptr)
 	, m_pHighScoreButton(nullptr)
@@ -571,7 +573,7 @@ void SpaceView::initUi()
 
 	connect(m_pStartButton, &QToolButton::clicked, this, [this]()
 	{
-		m_pController->startGame();
+		startGameWithPendingSettings();
 		setFocus();
 	});
 	connect(m_pReturnButton, &QToolButton::clicked, this, [this]()
@@ -626,25 +628,94 @@ QToolButton *SpaceView::createMenuButton(ResourceId imageId, const QString &tool
 	return pButton;
 }
 
+void SpaceView::startGameWithPendingSettings()
+{
+	applyPendingSettings();
+	m_pController->startGame();
+}
+
+void SpaceView::applyPendingSettings()
+{
+	if (!m_hasPendingSettings)
+	{
+		return;
+	}
+
+	m_pController->setSettings(m_pendingSettings);
+	m_hasPendingSettings = false;
+}
+
+SpaceSettings SpaceView::settingsForDialog() const
+{
+	if (m_hasPendingSettings)
+	{
+		return m_pendingSettings;
+	}
+
+	return m_pController->model().settings();
+}
+
 void SpaceView::showSettingsDialog()
 {
 	const SpaceGameState previousState = m_pController->model().state();
 	const bool shouldResumeAfterDialog = previousState == SpaceGameState::Playing;
+	const bool hasActiveRound = previousState == SpaceGameState::Playing || previousState == SpaceGameState::Paused;
 	if (shouldResumeAfterDialog)
 	{
 		m_pController->pauseGame();
 	}
 
-	SpaceSettingsDialog dialog(m_pController->model().settings(), this);
-	if (dialog.exec() == QDialog::Accepted)
+	const SpaceSettings dialogSettings = settingsForDialog();
+	SpaceSettingsDialog dialog(dialogSettings, this);
+	if (dialog.exec() != QDialog::Accepted)
 	{
-		m_pController->setSettings(dialog.settings());
+		if (shouldResumeAfterDialog)
+		{
+			m_pController->resumeGame();
+		}
+		setFocus();
+		return;
 	}
 
-	if (shouldResumeAfterDialog && m_pController->model().state() == SpaceGameState::Paused)
+	const SpaceSettings newSettings = dialog.settings();
+	if (newSettings == dialogSettings)
 	{
-		m_pController->resumeGame();
+		if (shouldResumeAfterDialog)
+		{
+			m_pController->resumeGame();
+		}
+		setFocus();
+		return;
 	}
+
+	if (!hasActiveRound)
+	{
+		m_pendingSettings = newSettings;
+		m_hasPendingSettings = true;
+		applyPendingSettings();
+		setFocus();
+		return;
+	}
+
+	const QMessageBox::StandardButton reply = QMessageBox::question(this, tr("Restart Game"),
+		tr("Settings changed. Restart now?\nChoose Cancel to apply these settings to the next game."),
+		QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Yes);
+	if (reply == QMessageBox::Yes)
+	{
+		m_pendingSettings = newSettings;
+		m_hasPendingSettings = true;
+		startGameWithPendingSettings();
+	}
+	else
+	{
+		m_pendingSettings = newSettings;
+		m_hasPendingSettings = true;
+		if (shouldResumeAfterDialog)
+		{
+			m_pController->resumeGame();
+		}
+	}
+
 	setFocus();
 }
 
