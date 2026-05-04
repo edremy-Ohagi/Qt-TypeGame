@@ -37,10 +37,14 @@ SpaceController::SpaceController(QObject *pParent)
 	, m_model()
 	, m_pFrameTimer(new QTimer(this))
 	, m_pSpawnTimer(new QTimer(this))
+	, m_pRewardTimer(new QTimer(this))
+	, m_pRemoteWordProvider(new SiliconFlowWordProvider(SiliconFlowConfig::fromDefaultLocations(), this))
+	, m_pLocalWordProvider(new LocalWordProvider(this))
 	, m_elapsedTimer()
 	, m_sceneSize(800, 600)
 	, m_letterDeck()
 	, m_spawnCount(0)
+	, m_wordRequestPending(false)
 {
 	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
 	m_pFrameTimer->setTimerType(Qt::PreciseTimer);
@@ -52,6 +56,28 @@ SpaceController::SpaceController(QObject *pParent)
 	connect(m_pSpawnTimer, &QTimer::timeout, this, [this]()
 	{
 		spawnEnemy();
+	});
+
+	m_pRewardTimer->setSingleShot(false);
+	connect(m_pRewardTimer, &QTimer::timeout, this, [this]()
+	{
+		requestRewardWord();
+	});
+	connect(m_pRemoteWordProvider, &WordProvider::wordReady, this, [this](const QString &word)
+	{
+		handleRemoteRewardWordReady(word);
+	});
+	connect(m_pRemoteWordProvider, &WordProvider::wordFailed, this, [this](const QString &reason)
+	{
+		handleRemoteRewardWordFailed(reason);
+	});
+	connect(m_pLocalWordProvider, &WordProvider::wordReady, this, [this](const QString &word)
+	{
+		handleLocalRewardWordReady(word);
+	});
+	connect(m_pLocalWordProvider, &WordProvider::wordFailed, this, [this](const QString &reason)
+	{
+		handleLocalRewardWordFailed(reason);
 	});
 }
 
@@ -104,6 +130,19 @@ void SpaceController::setSettings(const SpaceSettings &settings)
 	{
 		m_pSpawnTimer->setInterval(spawnIntervalMilliseconds());
 	}
+	if (m_pRewardTimer->isActive())
+	{
+		m_pRewardTimer->setInterval(m_model.settings().rewardIntervalSeconds * 1000);
+	}
+	if (!m_model.settings().rewardEnabled)
+	{
+		m_pRewardTimer->stop();
+		m_wordRequestPending = false;
+	}
+	else if (m_model.state() == SpaceGameState::Playing && m_pFrameTimer->isActive() && !m_pRewardTimer->isActive())
+	{
+		m_pRewardTimer->start(m_model.settings().rewardIntervalSeconds * 1000);
+	}
 	emit sceneChanged();
 }
 
@@ -114,6 +153,7 @@ void SpaceController::startGame()
 	m_model.start();
 	m_letterDeck.reset();
 	m_spawnCount = 0;
+	m_wordRequestPending = false;
 	startTimers();
 
 	const int initialEnemyCount = qMin(m_model.settings().maxVisibleEnemies, 3);
@@ -131,6 +171,7 @@ void SpaceController::resetGame()
 	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
 	m_letterDeck.reset();
 	m_spawnCount = 0;
+	m_wordRequestPending = false;
 	emit sceneChanged();
 }
 
@@ -168,7 +209,7 @@ void SpaceController::endGame()
 SpaceInputResult SpaceController::handleKey(QChar letter)
 {
 	const SpaceInputResult result = m_model.handleKey(letter);
-	if (result.matchedEnemy || result.wrongInput)
+	if (result.matchedEnemy || result.wrongInput || result.advancedRewardWord || result.completedRewardWord)
 	{
 		emit sceneChanged();
 	}
@@ -181,12 +222,17 @@ void SpaceController::startTimers()
 	m_elapsedTimer.restart();
 	m_pFrameTimer->start();
 	m_pSpawnTimer->start(spawnIntervalMilliseconds());
+	if (m_model.settings().rewardEnabled)
+	{
+		m_pRewardTimer->start(m_model.settings().rewardIntervalSeconds * 1000);
+	}
 }
 
 void SpaceController::stopTimers()
 {
 	m_pFrameTimer->stop();
 	m_pSpawnTimer->stop();
+	m_pRewardTimer->stop();
 }
 
 void SpaceController::updateFrame()
@@ -283,6 +329,109 @@ void SpaceController::spawnEnemy()
 		++m_spawnCount;
 		emit sceneChanged();
 	}
+}
+
+void SpaceController::requestRewardWord()
+{
+	if (m_model.state() != SpaceGameState::Playing || !m_model.settings().rewardEnabled
+		|| m_model.rewardWord().active || m_wordRequestPending)
+	{
+		return;
+	}
+
+	m_wordRequestPending = true;
+	if (m_pRemoteWordProvider != nullptr && m_pRemoteWordProvider->isConfigured())
+	{
+		m_pRemoteWordProvider->requestWord(rewardWordRequest());
+		return;
+	}
+
+	requestLocalRewardWord();
+}
+
+void SpaceController::requestLocalRewardWord()
+{
+	if (m_pLocalWordProvider == nullptr)
+	{
+		m_wordRequestPending = false;
+		return;
+	}
+
+	m_pLocalWordProvider->requestWord(rewardWordRequest());
+}
+
+void SpaceController::handleRemoteRewardWordReady(const QString &word)
+{
+	if (!m_wordRequestPending)
+	{
+		return;
+	}
+
+	if (m_model.state() != SpaceGameState::Playing || !m_model.settings().rewardEnabled)
+	{
+		m_wordRequestPending = false;
+		return;
+	}
+
+	if (m_model.spawnRewardWord(word, m_sceneSize.width(), m_sceneSize.height()))
+	{
+		m_wordRequestPending = false;
+		emit sceneChanged();
+	}
+	else
+	{
+		requestLocalRewardWord();
+	}
+}
+
+void SpaceController::handleRemoteRewardWordFailed(const QString &reason)
+{
+	Q_UNUSED(reason);
+
+	if (!m_wordRequestPending)
+	{
+		return;
+	}
+
+	requestLocalRewardWord();
+}
+
+void SpaceController::handleLocalRewardWordReady(const QString &word)
+{
+	if (!m_wordRequestPending)
+	{
+		return;
+	}
+
+	m_wordRequestPending = false;
+	if (m_model.state() != SpaceGameState::Playing || !m_model.settings().rewardEnabled)
+	{
+		return;
+	}
+
+	if (m_model.spawnRewardWord(word, m_sceneSize.width(), m_sceneSize.height()))
+	{
+		emit sceneChanged();
+	}
+}
+
+void SpaceController::handleLocalRewardWordFailed(const QString &reason)
+{
+	Q_UNUSED(reason);
+
+	m_wordRequestPending = false;
+}
+
+WordProviderRequest SpaceController::rewardWordRequest() const
+{
+	WordProviderRequest request;
+	request.maximumLength = m_model.settings().rewardWordMaximumLength;
+	if (m_model.rewardWord().active)
+	{
+		request.excludedWords.append(m_model.rewardWord().word);
+	}
+
+	return request;
 }
 
 QChar SpaceController::nextSpawnLetter()

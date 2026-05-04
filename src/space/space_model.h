@@ -9,6 +9,7 @@
 #define __TYPEGAME_SPACE_MODEL_H__
 
 #include <QChar>
+#include <QString>
 #include <QVector>
 
 namespace typegame {
@@ -42,6 +43,9 @@ struct SpaceSettings
 	int hitScoreBase = 10;
 	int hitScoreDifficultyBonus = 4;
 	int wrongInputPenalty = 5;
+	int rewardIntervalSeconds = 10;
+	int rewardWordMaximumLength = 8;
+	int rewardWordSpeed = 118;
 
 	static SpaceSettings defaults();
 	void normalize();
@@ -91,11 +95,26 @@ struct SpacePlayerShip
 	double vx = 120.0;
 };
 
+struct SpaceRewardWord
+{
+	QString word;
+	int typedLength = 0;
+	double x = 0.0;
+	double y = 0.0;
+	double width = 0.0;
+	double height = 34.0;
+	double vx = -118.0;
+	bool active = false;
+};
+
 struct SpaceInputResult
 {
 	bool matchedEnemy = false;
 	bool bulletFired = false;
+	bool advancedRewardWord = false;
+	bool completedRewardWord = false;
 	bool wrongInput = false;
+	bool suppressedWrongInput = false;
 	int scoreDelta = 0;
 };
 
@@ -118,6 +137,7 @@ public:
 	const QVector<SpaceEnemy> &enemies() const;
 	const QVector<SpaceBullet> &bullets() const;
 	const SpacePlayerShip &playerShip() const;
+	const SpaceRewardWord &rewardWord() const;
 	int score() const;
 	int life() const;
 	int maxLife() const;
@@ -129,6 +149,8 @@ public:
 	QVector<QChar> availableLetters() const;
 	bool spawnEnemy(SpaceEnemyType type, double x, double y, double width, double height, double verticalSpeed,
 		double horizontalVelocity, double horizontalSpeedCap, double horizontalAcceleration, QChar letter);
+	bool spawnRewardWord(const QString &word, int sceneWidth, int sceneHeight);
+	void clearRewardWord();
 	SpaceInputResult handleKey(QChar letter);
 	bool advance(double elapsedSeconds, int sceneWidth, int sceneHeight);
 
@@ -142,6 +164,7 @@ private:
 	void moveAircraft(SpaceEnemy *pEnemy, double elapsedSeconds, int sceneWidth) const;
 	void moveMeteor(SpaceEnemy *pEnemy, double elapsedSeconds) const;
 	void movePlayerShip(double elapsedSeconds, int sceneWidth, int sceneHeight);
+	bool moveRewardWord(double elapsedSeconds, int sceneWidth);
 	void launchBullet(const SpaceEnemy &targetEnemy);
 	void updateBullets(double elapsedSeconds, int sceneWidth, int sceneHeight);
 	void updateBulletVelocity(SpaceBullet *pBullet, const SpaceEnemy &targetEnemy, double elapsedSeconds) const;
@@ -153,6 +176,7 @@ private:
 	void applySpeedUpgradeToActiveEnemies(int previousSpeedLevel, int newSpeedLevel);
 	bool enemyEscaped(const SpaceEnemy &enemy, int sceneHeight) const;
 	void applyLifeDamage(int damage);
+	bool advanceRewardWord(QChar letter, bool *pCompleted);
 	void clearForGameOver();
 	int scoreForDestroyedEnemy() const;
 
@@ -161,6 +185,7 @@ private:
 	QVector<SpaceEnemy> m_enemies;
 	QVector<SpaceBullet> m_bullets;
 	SpacePlayerShip m_playerShip;
+	SpaceRewardWord m_rewardWord;
 	int m_score;
 	int m_life;
 	int m_difficultyLevel;

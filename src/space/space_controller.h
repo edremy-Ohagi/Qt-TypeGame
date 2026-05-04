@@ -14,6 +14,7 @@
 
 #include "common/core/letter_deck.h"
 #include "space/space_model.h"
+#include "space/word_provider.h"
 
 class QTimer;
 
@@ -55,6 +56,13 @@ private:
 	void stopTimers();
 	void updateFrame();
 	void spawnEnemy();
+	void requestRewardWord();
+	void requestLocalRewardWord();
+	void handleRemoteRewardWordReady(const QString &word);
+	void handleRemoteRewardWordFailed(const QString &reason);
+	void handleLocalRewardWordReady(const QString &word);
+	void handleLocalRewardWordFailed(const QString &reason);
+	WordProviderRequest rewardWordRequest() const;
 	QChar nextSpawnLetter();
 	SpaceEnemyType nextEnemyType() const;
 	double aircraftVerticalSpeed() const;
@@ -66,10 +74,14 @@ private:
 	SpaceModel m_model;
 	QTimer *m_pFrameTimer;
 	QTimer *m_pSpawnTimer;
+	QTimer *m_pRewardTimer;
+	SiliconFlowWordProvider *m_pRemoteWordProvider;
+	LocalWordProvider *m_pLocalWordProvider;
 	QElapsedTimer m_elapsedTimer;
 	QSize m_sceneSize;
 	LetterDeck m_letterDeck;
 	int m_spawnCount;
+	bool m_wordRequestPending;
 };
 
 } // namespace typegame

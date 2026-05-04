@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-05 No.3 - Space Polish And Shared Core Refinement
+
+已完成项：
+
+- 合并 Apple 与 Space 的字母公平随机机制：删除重复的 `AppleLetterDeck` 与 `SpaceLetterDeck`，新增共享 `LetterDeck` 到 `src/common/core/`。该牌堆内部维护 A-Z 队列，每次从队列前 5 个可用字母中按随机值选择一个，取出后放到队尾；Apple 和 Space 控制器均复用该实现，保持短期字母分布公平、O(26) 稳定开销和单一维护点。
+- 强化 Space 可见字母不重复规则：模型的可用字母计算会排除所有仍在屏幕中的可见敌人字母，包括正在爆炸动画中的敌人；`spawnEnemy()` 仍会再次校验字母合法性和可见唯一性，避免刚被击中但爆炸尚未结束的敌人与新出生敌人出现相同字母。
+- 调整普通敌机出生点范围：普通敌机不再从中心区域随机出生，而是在左/右两侧出生带中随机选择位置；生成后初始横向速度指向屏幕中心，让敌机更自然地切入中心摆动轨迹。陨石仍保持普通有效 X 范围生成和慢速竖直下落。
+- 重写普通敌机中心轴摆动参数逻辑：敌机运动继续围绕屏幕中心线做平滑振荡，但横向回拉加速度改为由 `horizontalSpeedCap^2 / centerRange` 推导，并叠加小阻尼。这样不同难度下的波幅基本由 `centerRange` 固定，难度主要改变沿波运动速度和摆动周期，而不是让低难度横向摆幅过小或高难度横向失控。
+- 保留并验证固定步长推进保护：`SpaceModel::advance()` 继续把较大的 elapsed 拆分为最大 0.05 秒的小步积分。中心轴摆动、子弹追尾、碰撞和爆炸生命周期都在小步内推进，避免暂停恢复或测试大步长导致敌机一次跳出预期轨迹。
+- 增强自机子弹追尾能力：子弹仍不是瞬间锁定目标，而是通过转向加速度逐步把速度方向转向目标；在此基础上提高默认速度、基础转向加速度和按当前速度等级增长的转向加成。高难度下高速横漂敌机也能被诱导子弹稳定追上，减少敌机漂移甩脱子弹的情况。
+- 实现 Space 高分榜功能：生命归零进入 GameOver 后，若分数非负且能进入前 9 名，会弹出名字输入框；确认后写入榜单，取消则不记录。若用户确认但不输入名字或只输入空白，则统一记录为 `anonymous`。
+- 实现本地高分榜持久化：高分榜通过 `SpaceHighScoreBoard` 管理，按分数降序排序并只保留前 9 条；记录以 JSON 写入 `QStandardPaths::AppDataLocation` 下的 `space_high_scores.json`，保存使用 `QSaveFile`，打开高分榜和构造视图时都会重新加载，因此下次启动程序仍能查看历史记录。
+- 实现 Space 高分榜页面：标题页和暂停页的 High Score 按钮进入榜单页，榜单页使用 `SPACE_HISCORE_BG.png` 参考背景并复用 Space Return 状态条按钮返回；记录文本按资源背景的表格行重新对齐，避免名字和分数贴到底部边框。
+- 完善高分榜翻译与 UI 文本：高分录入标题、输入提示、空榜提示和 `anonymous` 默认名均走 Qt `tr()` 和 `translations/typegame_zh_CN.ts`，没有新增硬编码中文字符串。
+- 补充 Space 相关测试：`space_model_test` 新增共享 `LetterDeck` 公平轮转测试、爆炸敌人字母保留测试、高分榜 top 9/本地路径/空名 anonymous/保存加载测试、低高速度摆幅一致测试，以及高速横漂敌机仍可被子弹命中的测试。
+- 补充 Space 视图级测试：`space_view_test` 覆盖普通敌机从左右侧带出生，以及 High Score 页面显示和 Return 返回流程。
+- 当前验证通过：`typegame`、`apple_model_test`、`space_model_test`、`space_view_test` 可在 VS2019 x64 Release 配置下构建；`ctest --test-dir .\build\vs2019-x64 -C Release --output-on-failure` 当前 3 个测试全部通过。
+
 ## 2026-05 No.2 - P0 Space Core Completion
 
 已完成项：

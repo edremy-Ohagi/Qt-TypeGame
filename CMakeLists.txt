@@ -26,7 +26,7 @@ elseif(NOT TYPEGAME_ALLOW_NON_WPS_QT5)
 		"-DTYPEGAME_ALLOW_NON_WPS_QT5=ON -DQt5_DIR=<path-to-Qt5Config.cmake>.")
 endif()
 
-find_package(Qt5 5 CONFIG REQUIRED COMPONENTS Widgets Multimedia Test LinguistTools)
+find_package(Qt5 5 CONFIG REQUIRED COMPONENTS Widgets Multimedia Network Test LinguistTools)
 
 if(DEFINED CMAKE_SIZEOF_VOID_P AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 	message(FATAL_ERROR
@@ -77,6 +77,8 @@ set(TYPEGAME_SOURCES
 	src/space/space_model.cc
 	src/space/space_view.h
 	src/space/space_view.cc
+	src/space/word_provider.h
+	src/space/word_provider.cc
 )
 
 set(TYPEGAME_TRANSLATION_SOURCES
@@ -105,6 +107,7 @@ target_include_directories(typegame
 target_link_libraries(typegame
 	PRIVATE
 		Qt5::Multimedia
+		Qt5::Network
 		Qt5::Widgets
 )
 
@@ -170,6 +173,8 @@ add_executable(space_model_test
 	src/space/space_high_score.cc
 	src/space/space_model.h
 	src/space/space_model.cc
+	src/space/word_provider.h
+	src/space/word_provider.cc
 )
 
 target_include_directories(space_model_test
@@ -179,6 +184,7 @@ target_include_directories(space_model_test
 
 target_link_libraries(space_model_test
 	PRIVATE
+		Qt5::Network
 		Qt5::Test
 )
 
@@ -190,6 +196,7 @@ if(WIN32)
 	add_custom_command(TARGET space_model_test POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
 			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Network>
 			$<TARGET_FILE:Qt5::Test>
 			"$<TARGET_FILE_DIR:space_model_test>"
 		VERBATIM
@@ -212,6 +219,8 @@ add_executable(space_view_test
 	src/space/space_model.cc
 	src/space/space_view.h
 	src/space/space_view.cc
+	src/space/word_provider.h
+	src/space/word_provider.cc
 	${TYPEGAME_RESOURCE_SOURCES}
 )
 
@@ -223,6 +232,7 @@ target_include_directories(space_view_test
 target_link_libraries(space_view_test
 	PRIVATE
 		Qt5::Test
+		Qt5::Network
 		Qt5::Widgets
 )
 
@@ -235,6 +245,7 @@ if(WIN32)
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
 			$<TARGET_FILE:Qt5::Core>
 			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Network>
 			$<TARGET_FILE:Qt5::Test>
 			$<TARGET_FILE:Qt5::Widgets>
 			"$<TARGET_FILE_DIR:space_view_test>"

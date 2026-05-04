@@ -6,6 +6,7 @@
 
 #include "space/space_high_score.h"
 #include "space/space_model.h"
+#include "space/word_provider.h"
 #include "common/core/letter_deck.h"
 
 namespace typegame {
@@ -69,6 +70,9 @@ private slots:
 	void movesMeteorUniformlyDownward();
 	void movesPlayerShipAndReversesAtBounds();
 	void wrongInputSubtractsScore();
+	void validatesRewardWordsAndLocalFallback();
+	void handlesRewardWordInputArbitration();
+	void movesRewardWordAndRestoresLifeOnCompletion();
 	void correctInputLaunchesBulletAndScoresAfterExplosion();
 	void highDifficultyBulletsGainSpeedAndTurning();
 	void turnsBulletGraduallyTowardMovingTarget();
@@ -90,6 +94,9 @@ void SpaceModelTest::normalizesSettings()
 	settings.hitScoreBase = -1;
 	settings.hitScoreDifficultyBonus = -1;
 	settings.wrongInputPenalty = -1;
+	settings.rewardIntervalSeconds = -1;
+	settings.rewardWordMaximumLength = 99;
+	settings.rewardWordSpeed = 999;
 
 	settings.normalize();
 
@@ -100,6 +107,9 @@ void SpaceModelTest::normalizesSettings()
 	QCOMPARE(settings.hitScoreBase, 1);
 	QCOMPARE(settings.hitScoreDifficultyBonus, 0);
 	QCOMPARE(settings.wrongInputPenalty, 0);
+	QCOMPARE(settings.rewardIntervalSeconds, 3);
+	QCOMPARE(settings.rewardWordMaximumLength, 12);
+	QCOMPARE(settings.rewardWordSpeed, 320);
 
 	const SpaceSettings defaults = SpaceSettings::defaults();
 	QCOMPARE(defaults.maxVisibleEnemies, 3);
@@ -109,6 +119,9 @@ void SpaceModelTest::normalizesSettings()
 	QCOMPARE(defaults.hitScoreBase, 10);
 	QCOMPARE(defaults.hitScoreDifficultyBonus, 4);
 	QCOMPARE(defaults.wrongInputPenalty, 5);
+	QCOMPARE(defaults.rewardIntervalSeconds, 10);
+	QCOMPARE(defaults.rewardWordMaximumLength, 8);
+	QCOMPARE(defaults.rewardWordSpeed, 118);
 }
 
 void SpaceModelTest::handlesStateTransitions()
@@ -295,6 +308,99 @@ void SpaceModelTest::wrongInputSubtractsScore()
 	QVERIFY(!result.matchedEnemy);
 	QCOMPARE(result.scoreDelta, -5);
 	QCOMPARE(model.score(), -5);
+}
+
+void SpaceModelTest::validatesRewardWordsAndLocalFallback()
+{
+	QCOMPARE(NormalizeRewardWord(QStringLiteral(" comet "), 8), QStringLiteral("COMET"));
+	QVERIFY(IsValidRewardWord(QStringLiteral("nova"), 8));
+	QVERIFY(NormalizeRewardWord(QStringLiteral("go"), 8).isEmpty());
+	QVERIFY(NormalizeRewardWord(QStringLiteral("rocket9"), 8).isEmpty());
+	QVERIFY(NormalizeRewardWord(QStringLiteral("longerword"), 8).isEmpty());
+	QCOMPARE(ExtractRewardWord(QStringLiteral("\"laser\""), 8), QStringLiteral("LASER"));
+	QVERIFY(ExtractRewardWord(QStringLiteral("word: laser"), 8).isEmpty());
+
+	LocalWordProvider provider(QStringList() << QStringLiteral("cat") << QStringLiteral("orbit"), nullptr);
+	WordProviderRequest request;
+	request.maximumLength = 5;
+	QSignalSpy readySpy(&provider, &WordProvider::wordReady);
+	QVERIFY(readySpy.isValid());
+	provider.requestWord(request);
+	QTRY_COMPARE(readySpy.count(), 1);
+	QCOMPARE(readySpy.takeFirst().at(0).toString(), QStringLiteral("CAT"));
+
+	request.excludedWords.append(QStringLiteral("CAT"));
+	provider.requestWord(request);
+	QTRY_COMPARE(readySpy.count(), 1);
+	QCOMPARE(readySpy.takeFirst().at(0).toString(), QStringLiteral("ORBIT"));
+}
+
+void SpaceModelTest::handlesRewardWordInputArbitration()
+{
+	SpaceSettings settings;
+	settings.maxVisibleEnemies = 2;
+	settings.rewardEnabled = true;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+	QVERIFY(model.spawnRewardWord(QStringLiteral("ACE"), 800, 600));
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 100.0, 120.0, 78.0, 58.0, 40.0, 20.0, 80.0, 100.0,
+		QChar('A')));
+
+	const SpaceInputResult enemyAndRewardResult = model.handleKey(QChar('a'));
+	QVERIFY(enemyAndRewardResult.advancedRewardWord);
+	QVERIFY(enemyAndRewardResult.matchedEnemy);
+	QVERIFY(enemyAndRewardResult.bulletFired);
+	QVERIFY(!enemyAndRewardResult.wrongInput);
+	QCOMPARE(model.rewardWord().typedLength, 1);
+
+	const SpaceInputResult rewardOnlyResult = model.handleKey(QChar('C'));
+	QVERIFY(rewardOnlyResult.advancedRewardWord);
+	QVERIFY(rewardOnlyResult.suppressedWrongInput);
+	QVERIFY(!rewardOnlyResult.matchedEnemy);
+	QVERIFY(!rewardOnlyResult.wrongInput);
+	QCOMPARE(model.score(), 0);
+
+	const SpaceInputResult wrongResult = model.handleKey(QChar('Z'));
+	QVERIFY(wrongResult.wrongInput);
+	QCOMPARE(model.score(), -5);
+}
+
+void SpaceModelTest::movesRewardWordAndRestoresLifeOnCompletion()
+{
+	SpaceSettings settings;
+	settings.maxVisibleEnemies = 1;
+	settings.rewardEnabled = true;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+	const SpacePlayerShip ship = model.playerShip();
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, ship.x, ship.y, 64.0, 64.0, 1.0, 0.0, 0.0, 0.0,
+		QChar('D')));
+	QVERIFY(model.advance(0.01, 800, 600));
+	QCOMPARE(model.life(), 17);
+	QVERIFY(model.advance(1.0, 800, 600));
+
+	QVERIFY(model.spawnRewardWord(QStringLiteral("BOOST"), 800, 600));
+	const double startX = model.rewardWord().x;
+	QVERIFY(model.advance(1.0, 800, 600));
+	QVERIFY(model.rewardWord().x < startX);
+
+	QVERIFY(model.handleKey(QChar('B')).advancedRewardWord);
+	QVERIFY(model.handleKey(QChar('O')).advancedRewardWord);
+	QVERIFY(model.handleKey(QChar('O')).advancedRewardWord);
+	QVERIFY(model.handleKey(QChar('S')).advancedRewardWord);
+	const SpaceInputResult completedResult = model.handleKey(QChar('T'));
+	QVERIFY(completedResult.advancedRewardWord);
+	QVERIFY(completedResult.completedRewardWord);
+	QCOMPARE(model.life(), 18);
+	QVERIFY(!model.rewardWord().active);
+
+	QVERIFY(model.spawnRewardWord(QStringLiteral("ORBIT"), 800, 600));
+	QVERIFY(model.advance(20.0, 800, 600));
+	QVERIFY(!model.rewardWord().active);
 }
 
 void SpaceModelTest::correctInputLaunchesBulletAndScoresAfterExplosion()

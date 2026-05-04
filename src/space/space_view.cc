@@ -9,6 +9,7 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QFont>
+#include <QFontMetricsF>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QKeyEvent>
@@ -397,6 +398,30 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	painter.setBrush(QColor(54, 198, 118, 215));
 	painter.drawRoundedRect(QRectF(lifeFillRect.left(), lifeFillRect.top(), lifeFillRect.width() * lifeRatio,
 		lifeFillRect.height()), 3.0 * sceneScale, 3.0 * sceneScale);
+
+	const SpaceRewardWord &rewardWord = model.rewardWord();
+	if (rewardWord.active)
+	{
+		const QRectF rewardRect = ScaledSceneRect(sceneRect, sceneScale, rewardWord.x, rewardWord.y,
+			rewardWord.width, rewardWord.height);
+		QFont rewardFont = font();
+		rewardFont.setPointSize(qMax(14, static_cast<int>(24.0 * sceneScale)));
+		rewardFont.setBold(true);
+		painter.setFont(rewardFont);
+		const QFontMetricsF rewardMetrics(rewardFont);
+		const QString typedText = rewardWord.word.left(rewardWord.typedLength);
+		const QString pendingText = rewardWord.word.mid(rewardWord.typedLength);
+		const QPointF textPoint(rewardRect.left(),
+			rewardRect.top() + (rewardRect.height() + rewardMetrics.ascent() - rewardMetrics.descent()) / 2.0);
+		const double typedWidth = rewardMetrics.horizontalAdvance(typedText);
+
+		painter.setPen(QColor(0, 0, 0, 180));
+		painter.drawText(textPoint + QPointF(2.0 * sceneScale, 2.0 * sceneScale), typedText + pendingText);
+		painter.setPen(QColor(244, 55, 62));
+		painter.drawText(textPoint, typedText);
+		painter.setPen(QColor(82, 166, 255));
+		painter.drawText(QPointF(textPoint.x() + typedWidth, textPoint.y()), pendingText);
+	}
 
 	const QPixmap aircraftPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyAircraft);
 	const QPixmap meteorPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyMeteor);

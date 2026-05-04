@@ -4,6 +4,8 @@
 
 #include <QtGlobal>
 
+#include "space/word_provider.h"
+
 namespace typegame {
 namespace {
 
@@ -27,6 +29,18 @@ const double gs_aircraftDampingRatio = 0.04;
 const double gs_verticalSpeedUpgradeRatio = 0.20;
 const double gs_horizontalSpeedUpgradeRatio = 0.17;
 const double gs_horizontalAccelerationUpgradeRatio = 0.22;
+const int gs_minimumRewardIntervalSeconds = 3;
+const int gs_maximumRewardIntervalSeconds = 120;
+const int gs_minimumRewardWordMaximumLength = 3;
+const int gs_maximumRewardWordMaximumLength = 12;
+const int gs_minimumRewardWordSpeed = 40;
+const int gs_maximumRewardWordSpeed = 320;
+const double gs_rewardWordHeight = 34.0;
+const double gs_rewardWordTopRatio = 0.17;
+const double gs_rewardWordMinimumY = 72.0;
+const double gs_rewardWordRightMargin = 18.0;
+const double gs_rewardWordCharacterWidth = 22.0;
+const double gs_rewardWordHorizontalPadding = 28.0;
 
 double ClampSpeed(double speed, double speedCap)
 {
@@ -79,6 +93,11 @@ void SpaceSettings::normalize()
 	hitScoreBase = qBound(1, hitScoreBase, 1000);
 	hitScoreDifficultyBonus = qBound(0, hitScoreDifficultyBonus, 1000);
 	wrongInputPenalty = qBound(0, wrongInputPenalty, 1000);
+	rewardIntervalSeconds = qBound(gs_minimumRewardIntervalSeconds, rewardIntervalSeconds,
+		gs_maximumRewardIntervalSeconds);
+	rewardWordMaximumLength = qBound(gs_minimumRewardWordMaximumLength, rewardWordMaximumLength,
+		gs_maximumRewardWordMaximumLength);
+	rewardWordSpeed = qBound(gs_minimumRewardWordSpeed, rewardWordSpeed, gs_maximumRewardWordSpeed);
 }
 
 bool SpaceSettings::operator==(const SpaceSettings &other) const
@@ -89,7 +108,10 @@ bool SpaceSettings::operator==(const SpaceSettings &other) const
 		&& rewardEnabled == other.rewardEnabled
 		&& hitScoreBase == other.hitScoreBase
 		&& hitScoreDifficultyBonus == other.hitScoreDifficultyBonus
-		&& wrongInputPenalty == other.wrongInputPenalty;
+		&& wrongInputPenalty == other.wrongInputPenalty
+		&& rewardIntervalSeconds == other.rewardIntervalSeconds
+		&& rewardWordMaximumLength == other.rewardWordMaximumLength
+		&& rewardWordSpeed == other.rewardWordSpeed;
 }
 
 bool SpaceSettings::operator!=(const SpaceSettings &other) const
@@ -108,6 +130,7 @@ SpaceModel::SpaceModel(const SpaceSettings &settings)
 	, m_enemies()
 	, m_bullets()
 	, m_playerShip()
+	, m_rewardWord()
 	, m_score(0)
 	, m_life(gs_initialLife)
 	, m_difficultyLevel(1)
@@ -127,6 +150,10 @@ void SpaceModel::setSettings(const SpaceSettings &settings)
 	{
 		m_upgradeCountdownSeconds = static_cast<double>(m_settings.upgradeIntervalSeconds);
 	}
+	if (!m_settings.rewardEnabled || m_rewardWord.word.size() > m_settings.rewardWordMaximumLength)
+	{
+		clearRewardWord();
+	}
 }
 
 const SpaceSettings &SpaceModel::settings() const
@@ -139,6 +166,7 @@ void SpaceModel::reset(int sceneWidth, int sceneHeight)
 	m_state = SpaceGameState::Initial;
 	m_enemies.clear();
 	m_bullets.clear();
+	clearRewardWord();
 	m_score = 0;
 	m_life = gs_initialLife;
 	m_difficultyLevel = 1;
@@ -177,6 +205,7 @@ void SpaceModel::end()
 	m_state = SpaceGameState::End;
 	m_enemies.clear();
 	m_bullets.clear();
+	clearRewardWord();
 }
 
 SpaceGameState SpaceModel::state() const
@@ -197,6 +226,11 @@ const QVector<SpaceBullet> &SpaceModel::bullets() const
 const SpacePlayerShip &SpaceModel::playerShip() const
 {
 	return m_playerShip;
+}
+
+const SpaceRewardWord &SpaceModel::rewardWord() const
+{
+	return m_rewardWord;
 }
 
 int SpaceModel::score() const
@@ -287,6 +321,38 @@ bool SpaceModel::spawnEnemy(SpaceEnemyType type, double x, double y, double widt
 	return true;
 }
 
+bool SpaceModel::spawnRewardWord(const QString &word, int sceneWidth, int sceneHeight)
+{
+	if (m_state != SpaceGameState::Playing || !m_settings.rewardEnabled || m_rewardWord.active)
+	{
+		return false;
+	}
+
+	const QString normalizedWord = NormalizeRewardWord(word, m_settings.rewardWordMaximumLength);
+	if (normalizedWord.isEmpty())
+	{
+		return false;
+	}
+
+	const int safeSceneWidth = qMax(1, sceneWidth);
+	const int safeSceneHeight = qMax(1, sceneHeight);
+	m_rewardWord.word = normalizedWord;
+	m_rewardWord.typedLength = 0;
+	m_rewardWord.height = gs_rewardWordHeight;
+	m_rewardWord.width = gs_rewardWordHorizontalPadding
+		+ static_cast<double>(normalizedWord.size()) * gs_rewardWordCharacterWidth;
+	m_rewardWord.x = static_cast<double>(safeSceneWidth) + gs_rewardWordRightMargin;
+	m_rewardWord.y = qMax(gs_rewardWordMinimumY, static_cast<double>(safeSceneHeight) * gs_rewardWordTopRatio);
+	m_rewardWord.vx = -static_cast<double>(m_settings.rewardWordSpeed);
+	m_rewardWord.active = true;
+	return true;
+}
+
+void SpaceModel::clearRewardWord()
+{
+	m_rewardWord = SpaceRewardWord();
+}
+
 SpaceInputResult SpaceModel::handleKey(QChar letter)
 {
 	SpaceInputResult result;
@@ -301,6 +367,10 @@ SpaceInputResult SpaceModel::handleKey(QChar letter)
 		return result;
 	}
 
+	bool completedRewardWord = false;
+	result.advancedRewardWord = advanceRewardWord(normalizedLetter, &completedRewardWord);
+	result.completedRewardWord = completedRewardWord;
+
 	const int enemyIndex = activeEnemyIndexByLetter(normalizedLetter);
 	if (enemyIndex >= 0)
 	{
@@ -311,6 +381,12 @@ SpaceInputResult SpaceModel::handleKey(QChar letter)
 			launchBullet(m_enemies.at(enemyIndex));
 			result.bulletFired = true;
 		}
+		return result;
+	}
+
+	if (result.advancedRewardWord)
+	{
+		result.suppressedWrongInput = true;
 		return result;
 	}
 
@@ -350,6 +426,7 @@ bool SpaceModel::advanceStep(double elapsedSeconds, int sceneWidth, int sceneHei
 {
 	bool changed = updateUpgradeCountdown(elapsedSeconds);
 	movePlayerShip(elapsedSeconds, sceneWidth, sceneHeight);
+	changed = moveRewardWord(elapsedSeconds, sceneWidth) || changed;
 	changed = true;
 
 	QVector<SpaceEnemy> activeEnemies;
@@ -548,6 +625,24 @@ void SpaceModel::movePlayerShip(double elapsedSeconds, int sceneWidth, int scene
 		m_playerShip.x = qMax(0.0, safeSceneWidth - m_playerShip.width);
 		m_playerShip.vx = -qAbs(m_playerShip.vx);
 	}
+}
+
+bool SpaceModel::moveRewardWord(double elapsedSeconds, int sceneWidth)
+{
+	Q_UNUSED(sceneWidth);
+
+	if (!m_rewardWord.active)
+	{
+		return false;
+	}
+
+	m_rewardWord.x += m_rewardWord.vx * elapsedSeconds;
+	if (m_rewardWord.x + m_rewardWord.width < 0.0)
+	{
+		clearRewardWord();
+	}
+
+	return true;
 }
 
 void SpaceModel::launchBullet(const SpaceEnemy &targetEnemy)
@@ -764,10 +859,43 @@ void SpaceModel::applyLifeDamage(int damage)
 	}
 }
 
+bool SpaceModel::advanceRewardWord(QChar letter, bool *pCompleted)
+{
+	if (pCompleted != nullptr)
+	{
+		*pCompleted = false;
+	}
+
+	if (!m_rewardWord.active || m_rewardWord.typedLength < 0 || m_rewardWord.typedLength >= m_rewardWord.word.size())
+	{
+		return false;
+	}
+
+	const QChar expectedLetter = m_rewardWord.word.at(m_rewardWord.typedLength).toUpper();
+	if (letter.toUpper() != expectedLetter)
+	{
+		return false;
+	}
+
+	++m_rewardWord.typedLength;
+	if (m_rewardWord.typedLength >= m_rewardWord.word.size())
+	{
+		m_life = gs_initialLife;
+		clearRewardWord();
+		if (pCompleted != nullptr)
+		{
+			*pCompleted = true;
+		}
+	}
+
+	return true;
+}
+
 void SpaceModel::clearForGameOver()
 {
 	m_enemies.clear();
 	m_bullets.clear();
+	clearRewardWord();
 }
 
 int SpaceModel::scoreForDestroyedEnemy() const
