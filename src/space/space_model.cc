@@ -22,8 +22,7 @@ const double gs_bulletTurnAccelerationLevelBonus = 130.0;
 const double gs_aircraftCenterRangeRatio = 0.26;
 const double gs_aircraftMinimumCenterRange = 130.0;
 const double gs_aircraftMaximumCenterRange = 220.0;
-const double gs_aircraftSideClearanceRatio = 0.08;
-const double gs_aircraftMinimumSideClearance = 48.0;
+const double gs_aircraftDampingFactor = 1.65;
 const double gs_verticalSpeedUpgradeRatio = 0.20;
 const double gs_horizontalSpeedUpgradeRatio = 0.17;
 const double gs_horizontalAccelerationUpgradeRatio = 0.22;
@@ -492,50 +491,15 @@ void SpaceModel::moveAircraft(SpaceEnemy *pEnemy, double elapsedSeconds, int sce
 	const double centerX = safeSceneWidth / 2.0;
 	const double centerRange = qBound(gs_aircraftMinimumCenterRange,
 		safeSceneWidth * gs_aircraftCenterRangeRatio, gs_aircraftMaximumCenterRange);
-	const double sideClearance = qMax(gs_aircraftMinimumSideClearance,
-		safeSceneWidth * gs_aircraftSideClearanceRatio);
-	double leftCenterBound = qMax(sideClearance + pEnemy->width / 2.0, centerX - centerRange);
-	double rightCenterBound = qMin(safeSceneWidth - sideClearance - pEnemy->width / 2.0, centerX + centerRange);
-	if (leftCenterBound > rightCenterBound)
-	{
-		leftCenterBound = pEnemy->width / 2.0;
-		rightCenterBound = qMax(leftCenterBound, safeSceneWidth - pEnemy->width / 2.0);
-	}
-
 	const double enemyCenterX = pEnemy->x + pEnemy->width / 2.0;
-	double acceleration = 0.0;
-	if (enemyCenterX <= leftCenterBound)
-	{
-		acceleration = qAbs(pEnemy->horizontalAcceleration);
-	}
-	else if (enemyCenterX >= rightCenterBound)
-	{
-		acceleration = -qAbs(pEnemy->horizontalAcceleration);
-	}
-	else if (enemyCenterX < centerX)
-	{
-		acceleration = pEnemy->horizontalAcceleration;
-	}
-	else
-	{
-		acceleration = -pEnemy->horizontalAcceleration;
-	}
+	const double normalizedOffset = (enemyCenterX - centerX) / centerRange;
+	const double damping = gs_aircraftDampingFactor * pEnemy->horizontalAcceleration
+		/ qMax(1.0, pEnemy->horizontalSpeedCap);
+	const double acceleration = -pEnemy->horizontalAcceleration * normalizedOffset - pEnemy->vx * damping;
 
 	pEnemy->vx = ClampSpeed(pEnemy->vx + acceleration * elapsedSeconds, pEnemy->horizontalSpeedCap);
 	pEnemy->x += pEnemy->vx * elapsedSeconds;
 	pEnemy->y += pEnemy->vy * elapsedSeconds;
-
-	const double updatedCenterX = pEnemy->x + pEnemy->width / 2.0;
-	if (updatedCenterX < leftCenterBound)
-	{
-		pEnemy->x = leftCenterBound - pEnemy->width / 2.0;
-		pEnemy->vx = qAbs(pEnemy->vx);
-	}
-	else if (updatedCenterX > rightCenterBound)
-	{
-		pEnemy->x = rightCenterBound - pEnemy->width / 2.0;
-		pEnemy->vx = -qAbs(pEnemy->vx);
-	}
 }
 
 void SpaceModel::moveMeteor(SpaceEnemy *pEnemy, double elapsedSeconds) const

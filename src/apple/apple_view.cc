@@ -94,8 +94,11 @@ public:
 		: QDialog(pParent)
 		, m_pLevelSlider(nullptr)
 		, m_pLevelSpinBox(nullptr)
+		, m_pMaxApplesSlider(nullptr)
 		, m_pMaxApplesSpinBox(nullptr)
+		, m_pTargetSlider(nullptr)
 		, m_pTargetSpinBox(nullptr)
+		, m_pFailureLimitSlider(nullptr)
 		, m_pFailureLimitSpinBox(nullptr)
 		, m_pSoundCheckBox(nullptr)
 	{
@@ -145,17 +148,44 @@ private:
 		pLevelWidget->setLayout(pLevelLayout);
 		pFormLayout->addRow(tr("Level"), pLevelWidget);
 
+		m_pMaxApplesSlider = new QSlider(Qt::Horizontal, this);
+		m_pMaxApplesSlider->setRange(1, 5);
 		m_pMaxApplesSpinBox = new QSpinBox(this);
 		m_pMaxApplesSpinBox->setRange(1, 5);
-		pFormLayout->addRow(tr("Max Visible Apples"), m_pMaxApplesSpinBox);
+		QHBoxLayout *pMaxApplesLayout = new QHBoxLayout();
+		pMaxApplesLayout->setContentsMargins(0, 0, 0, 0);
+		pMaxApplesLayout->setSpacing(8);
+		pMaxApplesLayout->addWidget(m_pMaxApplesSlider, 1);
+		pMaxApplesLayout->addWidget(m_pMaxApplesSpinBox);
+		QWidget *pMaxApplesWidget = new QWidget(this);
+		pMaxApplesWidget->setLayout(pMaxApplesLayout);
+		pFormLayout->addRow(tr("Max Visible Apples"), pMaxApplesWidget);
 
+		m_pTargetSlider = new QSlider(Qt::Horizontal, this);
+		m_pTargetSlider->setRange(10, 1000);
 		m_pTargetSpinBox = new QSpinBox(this);
 		m_pTargetSpinBox->setRange(10, 1000);
-		pFormLayout->addRow(tr("Target Success Count"), m_pTargetSpinBox);
+		QHBoxLayout *pTargetLayout = new QHBoxLayout();
+		pTargetLayout->setContentsMargins(0, 0, 0, 0);
+		pTargetLayout->setSpacing(8);
+		pTargetLayout->addWidget(m_pTargetSlider, 1);
+		pTargetLayout->addWidget(m_pTargetSpinBox);
+		QWidget *pTargetWidget = new QWidget(this);
+		pTargetWidget->setLayout(pTargetLayout);
+		pFormLayout->addRow(tr("Target Success Count"), pTargetWidget);
 
+		m_pFailureLimitSlider = new QSlider(Qt::Horizontal, this);
+		m_pFailureLimitSlider->setRange(5, 50);
 		m_pFailureLimitSpinBox = new QSpinBox(this);
 		m_pFailureLimitSpinBox->setRange(5, 50);
-		pFormLayout->addRow(tr("Failure Limit"), m_pFailureLimitSpinBox);
+		QHBoxLayout *pFailureLimitLayout = new QHBoxLayout();
+		pFailureLimitLayout->setContentsMargins(0, 0, 0, 0);
+		pFailureLimitLayout->setSpacing(8);
+		pFailureLimitLayout->addWidget(m_pFailureLimitSlider, 1);
+		pFailureLimitLayout->addWidget(m_pFailureLimitSpinBox);
+		QWidget *pFailureLimitWidget = new QWidget(this);
+		pFailureLimitWidget->setLayout(pFailureLimitLayout);
+		pFormLayout->addRow(tr("Failure Limit"), pFailureLimitWidget);
 
 		m_pSoundCheckBox = new QCheckBox(tr("Sound Enabled"), this);
 		pFormLayout->addRow(QString(), m_pSoundCheckBox);
@@ -168,6 +198,14 @@ private:
 
 		connect(m_pLevelSlider, &QSlider::valueChanged, m_pLevelSpinBox, &QSpinBox::setValue);
 		connect(m_pLevelSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pLevelSlider, &QSlider::setValue);
+		connect(m_pMaxApplesSlider, &QSlider::valueChanged, m_pMaxApplesSpinBox, &QSpinBox::setValue);
+		connect(m_pMaxApplesSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pMaxApplesSlider,
+			&QSlider::setValue);
+		connect(m_pTargetSlider, &QSlider::valueChanged, m_pTargetSpinBox, &QSpinBox::setValue);
+		connect(m_pTargetSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pTargetSlider, &QSlider::setValue);
+		connect(m_pFailureLimitSlider, &QSlider::valueChanged, m_pFailureLimitSpinBox, &QSpinBox::setValue);
+		connect(m_pFailureLimitSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pFailureLimitSlider,
+			&QSlider::setValue);
 		connect(pButtonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
 		connect(pButtonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 		connect(pDefaultButton, &QPushButton::clicked, this, [this]()
@@ -182,16 +220,22 @@ private:
 		normalizedSettings.normalize();
 		m_pLevelSlider->setValue(normalizedSettings.level);
 		m_pLevelSpinBox->setValue(normalizedSettings.level);
+		m_pMaxApplesSlider->setValue(normalizedSettings.maxVisibleApples);
 		m_pMaxApplesSpinBox->setValue(normalizedSettings.maxVisibleApples);
+		m_pTargetSlider->setValue(normalizedSettings.targetSuccessCount);
 		m_pTargetSpinBox->setValue(normalizedSettings.targetSuccessCount);
+		m_pFailureLimitSlider->setValue(normalizedSettings.failureLimit);
 		m_pFailureLimitSpinBox->setValue(normalizedSettings.failureLimit);
 		m_pSoundCheckBox->setChecked(normalizedSettings.soundEnabled);
 	}
 
 	QSlider *m_pLevelSlider;
 	QSpinBox *m_pLevelSpinBox;
+	QSlider *m_pMaxApplesSlider;
 	QSpinBox *m_pMaxApplesSpinBox;
+	QSlider *m_pTargetSlider;
 	QSpinBox *m_pTargetSpinBox;
+	QSlider *m_pFailureLimitSlider;
 	QSpinBox *m_pFailureLimitSpinBox;
 	QCheckBox *m_pSoundCheckBox;
 };

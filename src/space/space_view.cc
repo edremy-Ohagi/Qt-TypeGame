@@ -9,8 +9,10 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QFont>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPen>
@@ -19,10 +21,10 @@
 #include <QRect>
 #include <QRectF>
 #include <QResizeEvent>
-#include <QMessageBox>
 #include <QSize>
 #include <QSizeF>
 #include <QSizePolicy>
+#include <QSlider>
 #include <QSpinBox>
 #include <QString>
 #include <QToolButton>
@@ -125,8 +127,11 @@ public:
 	explicit SpaceSettingsDialog(const SpaceSettings &settings, QWidget *pParent = nullptr)
 		: QDialog(pParent)
 		, m_baseSettings(settings)
+		, m_pMaxEnemiesSlider(nullptr)
 		, m_pMaxEnemiesSpinBox(nullptr)
+		, m_pSpeedLevelSlider(nullptr)
 		, m_pSpeedLevelSpinBox(nullptr)
+		, m_pUpgradeIntervalSlider(nullptr)
 		, m_pUpgradeIntervalSpinBox(nullptr)
 		, m_pRewardModeCheckBox(nullptr)
 	{
@@ -162,18 +167,27 @@ private:
 		pFormLayout->setHorizontalSpacing(14);
 		pFormLayout->setVerticalSpacing(12);
 
+		m_pMaxEnemiesSlider = new QSlider(Qt::Horizontal, this);
+		m_pMaxEnemiesSlider->setRange(1, 10);
 		m_pMaxEnemiesSpinBox = new QSpinBox(this);
 		m_pMaxEnemiesSpinBox->setRange(1, 10);
-		pFormLayout->addRow(tr("Max Visible Enemies"), m_pMaxEnemiesSpinBox);
+		pFormLayout->addRow(tr("Max Visible Enemies"), createSliderSpinBoxRow(m_pMaxEnemiesSlider,
+			m_pMaxEnemiesSpinBox));
 
+		m_pSpeedLevelSlider = new QSlider(Qt::Horizontal, this);
+		m_pSpeedLevelSlider->setRange(1, 10);
 		m_pSpeedLevelSpinBox = new QSpinBox(this);
 		m_pSpeedLevelSpinBox->setRange(1, 10);
-		pFormLayout->addRow(tr("Enemy Speed Level"), m_pSpeedLevelSpinBox);
+		pFormLayout->addRow(tr("Enemy Speed Level"), createSliderSpinBoxRow(m_pSpeedLevelSlider,
+			m_pSpeedLevelSpinBox));
 
+		m_pUpgradeIntervalSlider = new QSlider(Qt::Horizontal, this);
+		m_pUpgradeIntervalSlider->setRange(5, 120);
 		m_pUpgradeIntervalSpinBox = new QSpinBox(this);
 		m_pUpgradeIntervalSpinBox->setRange(5, 120);
 		m_pUpgradeIntervalSpinBox->setSuffix(tr(" s"));
-		pFormLayout->addRow(tr("Upgrade Interval"), m_pUpgradeIntervalSpinBox);
+		pFormLayout->addRow(tr("Upgrade Interval"), createSliderSpinBoxRow(m_pUpgradeIntervalSlider,
+			m_pUpgradeIntervalSpinBox));
 
 		m_pRewardModeCheckBox = new QCheckBox(tr("Reward Mode Enabled"), this);
 		pFormLayout->addRow(QString(), m_pRewardModeCheckBox);
@@ -184,6 +198,15 @@ private:
 		pMainLayout->addLayout(pFormLayout);
 		pMainLayout->addWidget(pButtonBox);
 
+		connect(m_pMaxEnemiesSlider, &QSlider::valueChanged, m_pMaxEnemiesSpinBox, &QSpinBox::setValue);
+		connect(m_pMaxEnemiesSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pMaxEnemiesSlider,
+			&QSlider::setValue);
+		connect(m_pSpeedLevelSlider, &QSlider::valueChanged, m_pSpeedLevelSpinBox, &QSpinBox::setValue);
+		connect(m_pSpeedLevelSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pSpeedLevelSlider,
+			&QSlider::setValue);
+		connect(m_pUpgradeIntervalSlider, &QSlider::valueChanged, m_pUpgradeIntervalSpinBox, &QSpinBox::setValue);
+		connect(m_pUpgradeIntervalSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pUpgradeIntervalSlider,
+			&QSlider::setValue);
 		connect(pButtonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
 		connect(pButtonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 		connect(pDefaultButton, &QPushButton::clicked, this, [this]()
@@ -192,19 +215,38 @@ private:
 		});
 	}
 
+	QWidget *createSliderSpinBoxRow(QSlider *pSlider, QSpinBox *pSpinBox)
+	{
+		QHBoxLayout *pLayout = new QHBoxLayout();
+		pLayout->setContentsMargins(0, 0, 0, 0);
+		pLayout->setSpacing(8);
+		pLayout->addWidget(pSlider, 1);
+		pLayout->addWidget(pSpinBox);
+
+		QWidget *pWidget = new QWidget(this);
+		pWidget->setLayout(pLayout);
+		return pWidget;
+	}
+
 	void setControlsFromSettings(const SpaceSettings &settings)
 	{
 		SpaceSettings normalizedSettings = settings;
 		normalizedSettings.normalize();
+		m_pMaxEnemiesSlider->setValue(normalizedSettings.maxVisibleEnemies);
 		m_pMaxEnemiesSpinBox->setValue(normalizedSettings.maxVisibleEnemies);
+		m_pSpeedLevelSlider->setValue(normalizedSettings.speedLevel);
 		m_pSpeedLevelSpinBox->setValue(normalizedSettings.speedLevel);
+		m_pUpgradeIntervalSlider->setValue(normalizedSettings.upgradeIntervalSeconds);
 		m_pUpgradeIntervalSpinBox->setValue(normalizedSettings.upgradeIntervalSeconds);
 		m_pRewardModeCheckBox->setChecked(normalizedSettings.rewardEnabled);
 	}
 
 	SpaceSettings m_baseSettings;
+	QSlider *m_pMaxEnemiesSlider;
 	QSpinBox *m_pMaxEnemiesSpinBox;
+	QSlider *m_pSpeedLevelSlider;
 	QSpinBox *m_pSpeedLevelSpinBox;
+	QSlider *m_pUpgradeIntervalSlider;
 	QSpinBox *m_pUpgradeIntervalSpinBox;
 	QCheckBox *m_pRewardModeCheckBox;
 };
@@ -295,10 +337,31 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	const double sceneScale = SceneScaleForSize(size());
 	const SpaceModel &model = m_pController->model();
 	const bool isTitleScene = model.state() == SpaceGameState::Initial;
+	const bool isGameOverScene = model.state() == SpaceGameState::End;
 	DrawScaledPixmap(&painter, isTitleScene ? ResourceId::SpaceMainMenuBackground : ResourceId::SpaceBackground,
 		sceneRect);
 	if (isTitleScene)
 	{
+		return;
+	}
+	if (isGameOverScene)
+	{
+		QFont gameOverFont = font();
+		gameOverFont.setPointSize(qMax(28, static_cast<int>(40.0 * sceneScale)));
+		gameOverFont.setBold(true);
+		painter.setFont(gameOverFont);
+		painter.setPen(QColor(255, 28, 28));
+		const QRectF gameOverRect(sceneRect.left(), sceneRect.center().y() - 44.0 * sceneScale,
+			sceneRect.width(), 52.0 * sceneScale);
+		painter.drawText(gameOverRect.toRect(), Qt::AlignCenter, tr("GameOver"));
+
+		QFont hintFont = font();
+		hintFont.setPointSize(qMax(10, static_cast<int>(13.0 * sceneScale)));
+		painter.setFont(hintFont);
+		painter.setPen(QColor(255, 255, 255));
+		const QRectF hintRect(sceneRect.left(), gameOverRect.bottom() + 2.0 * sceneScale,
+			sceneRect.width(), 28.0 * sceneScale);
+		painter.drawText(hintRect.toRect(), Qt::AlignCenter, tr("Press any key to return to title"));
 		return;
 	}
 
@@ -391,10 +454,21 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 void SpaceView::keyPressEvent(QKeyEvent *pEvent)
 {
-	if (pEvent->key() == Qt::Key_Escape)
+	if (m_pController->model().state() == SpaceGameState::End && !pEvent->isAutoRepeat())
 	{
 		m_pController->resetGame();
-		emit exitRequested();
+		pEvent->accept();
+		return;
+	}
+
+	if (pEvent->key() == Qt::Key_Escape)
+	{
+		const SpaceGameState previousState = m_pController->model().state();
+		m_pController->resetGame();
+		if (previousState == SpaceGameState::Initial)
+		{
+			emit exitRequested();
+		}
 		pEvent->accept();
 		return;
 	}
@@ -644,7 +718,7 @@ void SpaceView::updateHud()
 		m_pOverlayLabel->setText(tr("Paused"));
 		break;
 	case SpaceGameState::End:
-		m_pOverlayLabel->setText(tr("Game Over"));
+		m_pOverlayLabel->clear();
 		break;
 	}
 }
@@ -652,15 +726,15 @@ void SpaceView::updateHud()
 void SpaceView::updateControls()
 {
 	const SpaceGameState state = m_pController->model().state();
-	const bool showsBattleHud = state != SpaceGameState::Initial;
+	const bool showsBattleHud = state == SpaceGameState::Playing || state == SpaceGameState::Paused;
 	m_pScoreLabel->setVisible(showsBattleHud);
 	m_pLifeLabel->setVisible(showsBattleHud);
 	m_pCountdownLabel->setVisible(showsBattleHud);
 	m_pOverlayLabel->setVisible(!m_pOverlayLabel->text().isEmpty());
-	m_pStartButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
+	m_pStartButton->setVisible(state == SpaceGameState::Initial);
 	m_pHighScoreButton->setVisible(state == SpaceGameState::Initial);
-	m_pSettingsButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
-	m_pExitButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
+	m_pSettingsButton->setVisible(state == SpaceGameState::Initial);
+	m_pExitButton->setVisible(state == SpaceGameState::Initial);
 }
 
 } // namespace typegame

@@ -214,6 +214,14 @@ Accuracy: %3%</source>
 			<source>Game Over</source>
 			<translation>游戏结束</translation>
 		</message>
+		<message>
+			<source>GameOver</source>
+			<translation>GameOver</translation>
+		</message>
+		<message>
+			<source>Press any key to return to title</source>
+			<translation>按任意键返回主界面</translation>
+		</message>
 	</context>
 	<context>
 		<name>typegame::SpaceSettingsDialog</name>
