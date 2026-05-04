@@ -1,5 +1,7 @@
 #include <QtTest/QtTest>
 
+#include <cmath>
+
 #include "space/space_model.h"
 
 namespace typegame {
@@ -8,6 +10,11 @@ namespace {
 bool NearlyEqual(double left, double right, double epsilon = 0.001)
 {
 	return qAbs(left - right) <= epsilon;
+}
+
+double VectorLength(double x, double y)
+{
+	return std::sqrt(x * x + y * y);
 }
 
 } // namespace
@@ -23,8 +30,13 @@ private slots:
 	void movesAircraftAroundCenterLine();
 	void movesMeteorUniformlyDownward();
 	void movesPlayerShipAndReversesAtBounds();
+	void wrongInputSubtractsScore();
+	void correctInputLaunchesBulletAndScoresAfterExplosion();
+	void turnsBulletGraduallyTowardMovingTarget();
+	void collisionCostsLifeAndCanEndGame();
 	void updatesUpgradeCountdownAndDifficulty();
-	void appliesLifeDamageWhenEnemyEscapes();
+	void upgradesActiveEnemySpeedComponents();
+	void removesEnemyWithoutLifeOrScoreWhenEnemyEscapes();
 };
 
 void SpaceModelTest::normalizesSettings()
@@ -34,6 +46,9 @@ void SpaceModelTest::normalizesSettings()
 	settings.speedLevel = 0;
 	settings.upgradeIntervalSeconds = 1;
 	settings.rewardEnabled = false;
+	settings.hitScoreBase = -1;
+	settings.hitScoreDifficultyBonus = -1;
+	settings.wrongInputPenalty = -1;
 
 	settings.normalize();
 
@@ -41,12 +56,18 @@ void SpaceModelTest::normalizesSettings()
 	QCOMPARE(settings.speedLevel, 1);
 	QCOMPARE(settings.upgradeIntervalSeconds, 5);
 	QVERIFY(!settings.rewardEnabled);
+	QCOMPARE(settings.hitScoreBase, 1);
+	QCOMPARE(settings.hitScoreDifficultyBonus, 0);
+	QCOMPARE(settings.wrongInputPenalty, 0);
 
 	const SpaceSettings defaults = SpaceSettings::defaults();
 	QCOMPARE(defaults.maxVisibleEnemies, 3);
 	QCOMPARE(defaults.speedLevel, 3);
 	QCOMPARE(defaults.upgradeIntervalSeconds, 30);
 	QVERIFY(defaults.rewardEnabled);
+	QCOMPARE(defaults.hitScoreBase, 10);
+	QCOMPARE(defaults.hitScoreDifficultyBonus, 4);
+	QCOMPARE(defaults.wrongInputPenalty, 5);
 }
 
 void SpaceModelTest::handlesStateTransitions()
@@ -134,6 +155,104 @@ void SpaceModelTest::movesPlayerShipAndReversesAtBounds()
 	QVERIFY(model.playerShip().vx < 0.0);
 }
 
+void SpaceModelTest::wrongInputSubtractsScore()
+{
+	SpaceModel model;
+	model.start();
+
+	const SpaceInputResult result = model.handleKey(QChar('X'));
+
+	QVERIFY(result.wrongInput);
+	QVERIFY(!result.matchedEnemy);
+	QCOMPARE(result.scoreDelta, -5);
+	QCOMPARE(model.score(), -5);
+}
+
+void SpaceModelTest::correctInputLaunchesBulletAndScoresAfterExplosion()
+{
+	SpaceModel model;
+	model.start();
+
+	const SpacePlayerShip ship = model.playerShip();
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, ship.x + ship.width / 2.0 - 30.0, 430.0, 60.0, 40.0, 1.0,
+		0.0, 0.0, 0.0, QChar('H')));
+
+	const SpaceInputResult result = model.handleKey(QChar('h'));
+	QVERIFY(result.matchedEnemy);
+	QVERIFY(result.bulletFired);
+	QVERIFY(!result.wrongInput);
+	QCOMPARE(model.bullets().size(), 1);
+	QCOMPARE(model.score(), 0);
+
+	for (int index = 0; index < 80 && model.score() == 0; ++index)
+	{
+		QVERIFY(model.advance(0.05, 800, 600));
+	}
+
+	QCOMPARE(model.score(), 10);
+	QVERIFY(model.bullets().isEmpty());
+}
+
+void SpaceModelTest::turnsBulletGraduallyTowardMovingTarget()
+{
+	SpaceModel model;
+	model.start();
+
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 50.0, 220.0, 60.0, 40.0, 1.0, 10000.0, 10000.0, 1.0,
+		QChar('T')));
+	QVERIFY(model.handleKey(QChar('T')).bulletFired);
+	const SpaceBullet initialBullet = model.bullets().first();
+
+	QVERIFY(model.advance(0.05, 800, 600));
+	QCOMPARE(model.bullets().size(), 1);
+
+	const SpaceBullet turnedBullet = model.bullets().first();
+	const SpaceEnemy targetEnemy = model.enemies().first();
+	double desiredX = targetEnemy.x + targetEnemy.width / 2.0 - (turnedBullet.x + turnedBullet.width / 2.0);
+	double desiredY = targetEnemy.y + targetEnemy.height / 2.0 - (turnedBullet.y + turnedBullet.height / 2.0);
+	const double desiredLength = VectorLength(desiredX, desiredY);
+	desiredX = desiredX / desiredLength * turnedBullet.speed;
+	desiredY = desiredY / desiredLength * turnedBullet.speed;
+
+	QVERIFY(!NearlyEqual(turnedBullet.vx, initialBullet.vx));
+	QVERIFY(VectorLength(turnedBullet.vx - desiredX, turnedBullet.vy - desiredY) > 0.5);
+	QVERIFY(NearlyEqual(VectorLength(turnedBullet.vx, turnedBullet.vy), turnedBullet.speed, 0.001));
+}
+
+void SpaceModelTest::collisionCostsLifeAndCanEndGame()
+{
+	SpaceSettings settings;
+	settings.maxVisibleEnemies = 1;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+
+	for (int index = 0; index < 18; ++index)
+	{
+		const SpacePlayerShip ship = model.playerShip();
+		const QChar letter(static_cast<ushort>('A' + index));
+		QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, ship.x + 8.0, ship.y + 8.0, 64.0, 64.0, 1.0, 0.0, 0.0,
+			0.0, letter));
+		QVERIFY(model.advance(0.01, 800, 600));
+
+		if (index < 17)
+		{
+			QCOMPARE(model.life(), 17 - index);
+			QCOMPARE(model.state(), SpaceGameState::Playing);
+			QVERIFY(!model.enemies().isEmpty());
+			QCOMPARE(model.enemies().first().state, SpaceEnemyState::Exploding);
+			QVERIFY(model.advance(1.0, 800, 600));
+			QVERIFY(model.enemies().isEmpty());
+		}
+	}
+
+	QCOMPARE(model.life(), 0);
+	QCOMPARE(model.state(), SpaceGameState::End);
+	QVERIFY(model.enemies().isEmpty());
+	QVERIFY(model.bullets().isEmpty());
+}
+
 void SpaceModelTest::updatesUpgradeCountdownAndDifficulty()
 {
 	SpaceSettings settings;
@@ -152,7 +271,40 @@ void SpaceModelTest::updatesUpgradeCountdownAndDifficulty()
 	QVERIFY(model.upgradeCountdownSeconds() <= 5.0);
 }
 
-void SpaceModelTest::appliesLifeDamageWhenEnemyEscapes()
+void SpaceModelTest::upgradesActiveEnemySpeedComponents()
+{
+	SpaceSettings settings;
+	settings.maxVisibleEnemies = 2;
+	settings.upgradeIntervalSeconds = 5;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 100.0, 0.0, 60.0, 40.0, 20.0, 40.0, 80.0, 100.0,
+		QChar('A')));
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, 220.0, 0.0, 64.0, 64.0, 18.0, 0.0, 0.0, 0.0, QChar('B')));
+
+	const SpaceEnemy oldAircraft = model.enemies().at(0);
+	const SpaceEnemy oldMeteor = model.enemies().at(1);
+
+	QVERIFY(model.advance(5.1, 800, 600));
+	QCOMPARE(model.difficultyLevel(), 2);
+	QCOMPARE(model.currentSpeedLevel(), 4);
+	QCOMPARE(model.enemies().size(), 2);
+
+	const SpaceEnemy upgradedAircraft = model.enemies().at(0);
+	const SpaceEnemy upgradedMeteor = model.enemies().at(1);
+	QVERIFY(upgradedAircraft.vy > oldAircraft.vy);
+	QVERIFY(qAbs(upgradedAircraft.vx) > qAbs(oldAircraft.vx));
+	QVERIFY(upgradedAircraft.horizontalSpeedCap > oldAircraft.horizontalSpeedCap);
+	QVERIFY(upgradedAircraft.horizontalAcceleration > oldAircraft.horizontalAcceleration);
+	QVERIFY(upgradedMeteor.vy > oldMeteor.vy);
+	QCOMPARE(upgradedMeteor.horizontalSpeedCap, 0.0);
+	QCOMPARE(upgradedMeteor.horizontalAcceleration, 0.0);
+}
+
+void SpaceModelTest::removesEnemyWithoutLifeOrScoreWhenEnemyEscapes()
 {
 	SpaceModel model;
 	model.start();
@@ -160,7 +312,8 @@ void SpaceModelTest::appliesLifeDamageWhenEnemyEscapes()
 	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, 120.0, 665.0, 64.0, 64.0, 30.0, 0.0, 0.0, 0.0, QChar('Z')));
 	QVERIFY(model.advance(0.1, 800, 600));
 
-	QCOMPARE(model.life(), 17);
+	QCOMPARE(model.life(), 18);
+	QCOMPARE(model.score(), 0);
 	QVERIFY(model.enemies().isEmpty());
 	QCOMPARE(model.state(), SpaceGameState::Playing);
 }

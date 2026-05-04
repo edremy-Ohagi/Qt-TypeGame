@@ -27,12 +27,21 @@ enum class SpaceEnemyType
 	Meteor
 };
 
+enum class SpaceEnemyState
+{
+	Active,
+	Exploding
+};
+
 struct SpaceSettings
 {
 	int maxVisibleEnemies = 3;
 	int speedLevel = 3;
 	int upgradeIntervalSeconds = 30;
 	bool rewardEnabled = true;
+	int hitScoreBase = 10;
+	int hitScoreDifficultyBonus = 4;
+	int wrongInputPenalty = 5;
 
 	static SpaceSettings defaults();
 	void normalize();
@@ -44,6 +53,7 @@ struct SpaceEnemy
 {
 	int id = 0;
 	SpaceEnemyType type = SpaceEnemyType::Aircraft;
+	SpaceEnemyState state = SpaceEnemyState::Active;
 	double x = 0.0;
 	double y = 0.0;
 	double width = 64.0;
@@ -52,6 +62,8 @@ struct SpaceEnemy
 	double vy = 0.0;
 	double horizontalSpeedCap = 0.0;
 	double horizontalAcceleration = 0.0;
+	double explosionElapsedSeconds = 0.0;
+	bool awardsScoreOnExplosion = false;
 	QChar letter;
 };
 
@@ -61,8 +73,12 @@ struct SpaceBullet
 	int targetEnemyId = 0;
 	double x = 0.0;
 	double y = 0.0;
+	double width = 14.0;
+	double height = 14.0;
 	double vx = 0.0;
 	double vy = 0.0;
+	double speed = 360.0;
+	double turnAcceleration = 680.0;
 	bool active = false;
 };
 
@@ -73,6 +89,14 @@ struct SpacePlayerShip
 	double width = 82.0;
 	double height = 62.0;
 	double vx = 120.0;
+};
+
+struct SpaceInputResult
+{
+	bool matchedEnemy = false;
+	bool bulletFired = false;
+	bool wrongInput = false;
+	int scoreDelta = 0;
 };
 
 class SpaceModel
@@ -105,17 +129,31 @@ public:
 	QVector<QChar> availableLetters() const;
 	bool spawnEnemy(SpaceEnemyType type, double x, double y, double width, double height, double verticalSpeed,
 		double horizontalVelocity, double horizontalSpeedCap, double horizontalAcceleration, QChar letter);
+	SpaceInputResult handleKey(QChar letter);
 	bool advance(double elapsedSeconds, int sceneWidth, int sceneHeight);
 
 private:
 	bool hasActiveEnemyLetter(QChar letter) const;
+	int activeEnemyIndexByLetter(QChar letter) const;
+	int activeEnemyIndexById(int enemyId) const;
+	bool hasActiveBulletForTarget(int enemyId) const;
 	void resetPlayerShip(int sceneWidth, int sceneHeight);
 	void moveAircraft(SpaceEnemy *pEnemy, double elapsedSeconds, int sceneWidth) const;
 	void moveMeteor(SpaceEnemy *pEnemy, double elapsedSeconds) const;
 	void movePlayerShip(double elapsedSeconds, int sceneWidth, int sceneHeight);
+	void launchBullet(const SpaceEnemy &targetEnemy);
+	void updateBullets(double elapsedSeconds, int sceneWidth, int sceneHeight);
+	void updateBulletVelocity(SpaceBullet *pBullet, const SpaceEnemy &targetEnemy, double elapsedSeconds) const;
+	bool bulletHitsEnemy(const SpaceBullet &bullet, const SpaceEnemy &enemy) const;
+	bool bulletEscaped(const SpaceBullet &bullet, int sceneWidth, int sceneHeight) const;
+	void startEnemyExplosion(int enemyIndex, bool awardsScore);
+	bool enemyCollidesWithPlayer(const SpaceEnemy &enemy) const;
 	bool updateUpgradeCountdown(double elapsedSeconds);
+	void applySpeedUpgradeToActiveEnemies(int previousSpeedLevel, int newSpeedLevel);
 	bool enemyEscaped(const SpaceEnemy &enemy, int sceneHeight) const;
-	void applyEnemyEscapeDamage(int escapedEnemyCount);
+	void applyLifeDamage(int damage);
+	void clearForGameOver();
+	int scoreForDestroyedEnemy() const;
 
 	SpaceSettings m_settings;
 	SpaceGameState m_state;

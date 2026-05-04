@@ -1,5 +1,7 @@
 #include "space/space_model.h"
 
+#include <cmath>
+
 #include <QtGlobal>
 
 namespace typegame {
@@ -10,11 +12,48 @@ const int gs_maximumUpgradeIntervalSeconds = 120;
 const int gs_initialLife = 18;
 const int gs_maximumDifficultyLevel = 10;
 const double gs_shipBottomMargin = 24.0;
+const double gs_explosionDurationSeconds = 0.56;
+const double gs_collisionInsetRatio = 0.18;
+const double gs_bulletSpawnShipHeightRatio = 0.18;
+const double gs_bulletHitRadius = 16.0;
+const double gs_bulletEscapeMargin = 80.0;
+const double gs_verticalSpeedUpgradeRatio = 0.16;
+const double gs_horizontalSpeedUpgradeRatio = 0.14;
+const double gs_horizontalAccelerationUpgradeRatio = 0.18;
 
 double ClampSpeed(double speed, double speedCap)
 {
 	const double safeSpeedCap = qMax(0.0, speedCap);
 	return qBound(-safeSpeedCap, speed, safeSpeedCap);
+}
+
+double VectorLength(double x, double y)
+{
+	return std::sqrt(x * x + y * y);
+}
+
+void NormalizeVector(double *pX, double *pY)
+{
+	if (pX == nullptr || pY == nullptr)
+	{
+		return;
+	}
+
+	const double length = VectorLength(*pX, *pY);
+	if (length <= 0.0001)
+	{
+		*pX = 0.0;
+		*pY = -1.0;
+		return;
+	}
+
+	*pX /= length;
+	*pY /= length;
+}
+
+bool RangesIntersect(double leftA, double rightA, double leftB, double rightB)
+{
+	return leftA <= rightB && rightA >= leftB;
 }
 
 } // namespace
@@ -30,6 +69,9 @@ void SpaceSettings::normalize()
 	speedLevel = qBound(1, speedLevel, 10);
 	upgradeIntervalSeconds = qBound(gs_minimumUpgradeIntervalSeconds, upgradeIntervalSeconds,
 		gs_maximumUpgradeIntervalSeconds);
+	hitScoreBase = qBound(1, hitScoreBase, 1000);
+	hitScoreDifficultyBonus = qBound(0, hitScoreDifficultyBonus, 1000);
+	wrongInputPenalty = qBound(0, wrongInputPenalty, 1000);
 }
 
 bool SpaceSettings::operator==(const SpaceSettings &other) const
@@ -37,7 +79,10 @@ bool SpaceSettings::operator==(const SpaceSettings &other) const
 	return maxVisibleEnemies == other.maxVisibleEnemies
 		&& speedLevel == other.speedLevel
 		&& upgradeIntervalSeconds == other.upgradeIntervalSeconds
-		&& rewardEnabled == other.rewardEnabled;
+		&& rewardEnabled == other.rewardEnabled
+		&& hitScoreBase == other.hitScoreBase
+		&& hitScoreDifficultyBonus == other.hitScoreDifficultyBonus
+		&& wrongInputPenalty == other.wrongInputPenalty;
 }
 
 bool SpaceSettings::operator!=(const SpaceSettings &other) const
@@ -235,6 +280,40 @@ bool SpaceModel::spawnEnemy(SpaceEnemyType type, double x, double y, double widt
 	return true;
 }
 
+SpaceInputResult SpaceModel::handleKey(QChar letter)
+{
+	SpaceInputResult result;
+	if (m_state != SpaceGameState::Playing)
+	{
+		return result;
+	}
+
+	const QChar normalizedLetter = letter.toUpper();
+	if (!normalizedLetter.isLetter())
+	{
+		return result;
+	}
+
+	const int enemyIndex = activeEnemyIndexByLetter(normalizedLetter);
+	if (enemyIndex >= 0)
+	{
+		result.matchedEnemy = true;
+		const int enemyId = m_enemies.at(enemyIndex).id;
+		if (!hasActiveBulletForTarget(enemyId))
+		{
+			launchBullet(m_enemies.at(enemyIndex));
+			result.bulletFired = true;
+		}
+		return result;
+	}
+
+	result.wrongInput = true;
+	const int previousScore = m_score;
+	m_score -= m_settings.wrongInputPenalty;
+	result.scoreDelta = m_score - previousScore;
+	return result;
+}
+
 bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 {
 	if (m_state != SpaceGameState::Playing)
@@ -249,12 +328,32 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 	}
 
 	bool changed = updateUpgradeCountdown(safeElapsedSeconds);
+	movePlayerShip(safeElapsedSeconds, sceneWidth, sceneHeight);
+	changed = true;
+
 	QVector<SpaceEnemy> activeEnemies;
 	activeEnemies.reserve(m_enemies.size());
 
-	int escapedEnemyCount = 0;
 	for (SpaceEnemy enemy : m_enemies)
 	{
+		if (enemy.state == SpaceEnemyState::Exploding)
+		{
+			enemy.explosionElapsedSeconds += safeElapsedSeconds;
+			if (enemy.explosionElapsedSeconds >= gs_explosionDurationSeconds)
+			{
+				if (enemy.awardsScoreOnExplosion)
+				{
+					m_score += scoreForDestroyedEnemy();
+				}
+				changed = true;
+				continue;
+			}
+
+			activeEnemies.append(enemy);
+			changed = true;
+			continue;
+		}
+
 		if (enemy.type == SpaceEnemyType::Aircraft)
 		{
 			moveAircraft(&enemy, safeElapsedSeconds, sceneWidth);
@@ -264,28 +363,47 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 			moveMeteor(&enemy, safeElapsedSeconds);
 		}
 
-		if (enemyEscaped(enemy, sceneHeight))
+		if (enemyCollidesWithPlayer(enemy))
 		{
-			++escapedEnemyCount;
+			applyLifeDamage(1);
+			if (m_state == SpaceGameState::End)
+			{
+				changed = true;
+				break;
+			}
+
+			enemy.state = SpaceEnemyState::Exploding;
+			enemy.vx = 0.0;
+			enemy.vy = 0.0;
+			enemy.explosionElapsedSeconds = 0.0;
+			enemy.awardsScoreOnExplosion = false;
+			activeEnemies.append(enemy);
+			changed = true;
+		}
+		else if (enemyEscaped(enemy, sceneHeight))
+		{
+			changed = true;
 		}
 		else
 		{
 			activeEnemies.append(enemy);
+			changed = true;
 		}
-		changed = true;
 	}
 
 	m_enemies = activeEnemies;
-	if (escapedEnemyCount > 0)
+
+	if (m_state == SpaceGameState::End)
 	{
-		applyEnemyEscapeDamage(escapedEnemyCount);
-		changed = true;
+		clearForGameOver();
+		return true;
 	}
 
-	if (m_state == SpaceGameState::Playing)
+	updateBullets(safeElapsedSeconds, sceneWidth, sceneHeight);
+	if (m_state == SpaceGameState::End)
 	{
-		movePlayerShip(safeElapsedSeconds, sceneWidth, sceneHeight);
-		changed = true;
+		clearForGameOver();
+		return true;
 	}
 
 	return changed;
@@ -296,7 +414,49 @@ bool SpaceModel::hasActiveEnemyLetter(QChar letter) const
 	const QChar normalizedLetter = letter.toUpper();
 	for (const SpaceEnemy &enemy : m_enemies)
 	{
-		if (enemy.letter == normalizedLetter)
+		if (enemy.state == SpaceEnemyState::Active && enemy.letter == normalizedLetter)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+int SpaceModel::activeEnemyIndexByLetter(QChar letter) const
+{
+	const QChar normalizedLetter = letter.toUpper();
+	for (int index = 0; index < m_enemies.size(); ++index)
+	{
+		const SpaceEnemy &enemy = m_enemies.at(index);
+		if (enemy.state == SpaceEnemyState::Active && enemy.letter == normalizedLetter)
+		{
+			return index;
+		}
+	}
+
+	return -1;
+}
+
+int SpaceModel::activeEnemyIndexById(int enemyId) const
+{
+	for (int index = 0; index < m_enemies.size(); ++index)
+	{
+		const SpaceEnemy &enemy = m_enemies.at(index);
+		if (enemy.state == SpaceEnemyState::Active && enemy.id == enemyId)
+		{
+			return index;
+		}
+	}
+
+	return -1;
+}
+
+bool SpaceModel::hasActiveBulletForTarget(int enemyId) const
+{
+	for (const SpaceBullet &bullet : m_bullets)
+	{
+		if (bullet.active && bullet.targetEnemyId == enemyId)
 		{
 			return true;
 		}
@@ -372,13 +532,163 @@ void SpaceModel::movePlayerShip(double elapsedSeconds, int sceneWidth, int scene
 	}
 }
 
+void SpaceModel::launchBullet(const SpaceEnemy &targetEnemy)
+{
+	SpaceBullet bullet;
+	bullet.id = m_nextBulletId++;
+	bullet.targetEnemyId = targetEnemy.id;
+	bullet.x = m_playerShip.x + m_playerShip.width / 2.0 - bullet.width / 2.0;
+	bullet.y = m_playerShip.y + m_playerShip.height * gs_bulletSpawnShipHeightRatio - bullet.height / 2.0;
+	bullet.active = true;
+
+	double directionX = targetEnemy.x + targetEnemy.width / 2.0 - (bullet.x + bullet.width / 2.0);
+	double directionY = targetEnemy.y + targetEnemy.height / 2.0 - (bullet.y + bullet.height / 2.0);
+	NormalizeVector(&directionX, &directionY);
+	bullet.vx = directionX * bullet.speed;
+	bullet.vy = directionY * bullet.speed;
+	m_bullets.append(bullet);
+}
+
+void SpaceModel::updateBullets(double elapsedSeconds, int sceneWidth, int sceneHeight)
+{
+	QVector<SpaceBullet> activeBullets;
+	activeBullets.reserve(m_bullets.size());
+
+	for (SpaceBullet bullet : m_bullets)
+	{
+		if (!bullet.active)
+		{
+			continue;
+		}
+
+		const int enemyIndex = activeEnemyIndexById(bullet.targetEnemyId);
+		if (enemyIndex < 0)
+		{
+			continue;
+		}
+
+		updateBulletVelocity(&bullet, m_enemies.at(enemyIndex), elapsedSeconds);
+		bullet.x += bullet.vx * elapsedSeconds;
+		bullet.y += bullet.vy * elapsedSeconds;
+
+		if (bulletHitsEnemy(bullet, m_enemies.at(enemyIndex)))
+		{
+			startEnemyExplosion(enemyIndex, true);
+			continue;
+		}
+
+		if (!bulletEscaped(bullet, sceneWidth, sceneHeight))
+		{
+			activeBullets.append(bullet);
+		}
+	}
+
+	m_bullets = activeBullets;
+}
+
+void SpaceModel::updateBulletVelocity(SpaceBullet *pBullet, const SpaceEnemy &targetEnemy, double elapsedSeconds) const
+{
+	if (pBullet == nullptr)
+	{
+		return;
+	}
+
+	double directionX = targetEnemy.x + targetEnemy.width / 2.0 - (pBullet->x + pBullet->width / 2.0);
+	double directionY = targetEnemy.y + targetEnemy.height / 2.0 - (pBullet->y + pBullet->height / 2.0);
+	NormalizeVector(&directionX, &directionY);
+
+	const double desiredVx = directionX * pBullet->speed;
+	const double desiredVy = directionY * pBullet->speed;
+	const double maxVelocityChange = pBullet->turnAcceleration * elapsedSeconds;
+	const double deltaVx = desiredVx - pBullet->vx;
+	const double deltaVy = desiredVy - pBullet->vy;
+	const double deltaLength = VectorLength(deltaVx, deltaVy);
+	if (deltaLength <= maxVelocityChange || deltaLength <= 0.0001)
+	{
+		pBullet->vx = desiredVx;
+		pBullet->vy = desiredVy;
+	}
+	else
+	{
+		pBullet->vx += deltaVx / deltaLength * maxVelocityChange;
+		pBullet->vy += deltaVy / deltaLength * maxVelocityChange;
+	}
+
+	double normalizedVx = pBullet->vx;
+	double normalizedVy = pBullet->vy;
+	NormalizeVector(&normalizedVx, &normalizedVy);
+	pBullet->vx = normalizedVx * pBullet->speed;
+	pBullet->vy = normalizedVy * pBullet->speed;
+}
+
+bool SpaceModel::bulletHitsEnemy(const SpaceBullet &bullet, const SpaceEnemy &enemy) const
+{
+	const double bulletCenterX = bullet.x + bullet.width / 2.0;
+	const double bulletCenterY = bullet.y + bullet.height / 2.0;
+	const double enemyCenterX = enemy.x + enemy.width / 2.0;
+	const double enemyCenterY = enemy.y + enemy.height / 2.0;
+	const double distance = VectorLength(bulletCenterX - enemyCenterX, bulletCenterY - enemyCenterY);
+	const double enemyRadius = qMin(enemy.width, enemy.height) * 0.42;
+	return distance <= qMax(gs_bulletHitRadius, enemyRadius);
+}
+
+bool SpaceModel::bulletEscaped(const SpaceBullet &bullet, int sceneWidth, int sceneHeight) const
+{
+	return bullet.x + bullet.width < -gs_bulletEscapeMargin
+		|| bullet.x > static_cast<double>(sceneWidth) + gs_bulletEscapeMargin
+		|| bullet.y + bullet.height < -gs_bulletEscapeMargin
+		|| bullet.y > static_cast<double>(sceneHeight) + gs_bulletEscapeMargin;
+}
+
+void SpaceModel::startEnemyExplosion(int enemyIndex, bool awardsScore)
+{
+	if (enemyIndex < 0 || enemyIndex >= m_enemies.size())
+	{
+		return;
+	}
+
+	SpaceEnemy &enemy = m_enemies[enemyIndex];
+	if (enemy.state != SpaceEnemyState::Active)
+	{
+		return;
+	}
+
+	enemy.state = SpaceEnemyState::Exploding;
+	enemy.vx = 0.0;
+	enemy.vy = 0.0;
+	enemy.explosionElapsedSeconds = 0.0;
+	enemy.awardsScoreOnExplosion = awardsScore;
+}
+
+bool SpaceModel::enemyCollidesWithPlayer(const SpaceEnemy &enemy) const
+{
+	const double enemyInsetX = enemy.width * gs_collisionInsetRatio;
+	const double enemyInsetY = enemy.height * gs_collisionInsetRatio;
+	const double shipInsetX = m_playerShip.width * gs_collisionInsetRatio;
+	const double shipInsetY = m_playerShip.height * gs_collisionInsetRatio;
+
+	const double enemyLeft = enemy.x + enemyInsetX;
+	const double enemyRight = enemy.x + enemy.width - enemyInsetX;
+	const double enemyTop = enemy.y + enemyInsetY;
+	const double enemyBottom = enemy.y + enemy.height - enemyInsetY;
+	const double shipLeft = m_playerShip.x + shipInsetX;
+	const double shipRight = m_playerShip.x + m_playerShip.width - shipInsetX;
+	const double shipTop = m_playerShip.y + shipInsetY;
+	const double shipBottom = m_playerShip.y + m_playerShip.height - shipInsetY;
+
+	return RangesIntersect(enemyLeft, enemyRight, shipLeft, shipRight)
+		&& RangesIntersect(enemyTop, enemyBottom, shipTop, shipBottom);
+}
+
 bool SpaceModel::updateUpgradeCountdown(double elapsedSeconds)
 {
 	m_upgradeCountdownSeconds -= elapsedSeconds;
 	bool upgraded = false;
 	while (m_upgradeCountdownSeconds <= 0.0 && m_life > 0)
 	{
+		const int previousSpeedLevel = currentSpeedLevel();
 		m_difficultyLevel = qMin(gs_maximumDifficultyLevel, m_difficultyLevel + 1);
+		applySpeedUpgradeToActiveEnemies(previousSpeedLevel, currentSpeedLevel());
 		m_upgradeCountdownSeconds += static_cast<double>(m_settings.upgradeIntervalSeconds);
 		upgraded = true;
 	}
@@ -386,19 +696,62 @@ bool SpaceModel::updateUpgradeCountdown(double elapsedSeconds)
 	return upgraded;
 }
 
+void SpaceModel::applySpeedUpgradeToActiveEnemies(int previousSpeedLevel, int newSpeedLevel)
+{
+	const int speedLevelDelta = qMax(0, newSpeedLevel - previousSpeedLevel);
+	if (speedLevelDelta <= 0)
+	{
+		return;
+	}
+
+	const double verticalRatio = 1.0 + gs_verticalSpeedUpgradeRatio * static_cast<double>(speedLevelDelta);
+	const double horizontalRatio = 1.0 + gs_horizontalSpeedUpgradeRatio * static_cast<double>(speedLevelDelta);
+	const double accelerationRatio = 1.0 + gs_horizontalAccelerationUpgradeRatio * static_cast<double>(speedLevelDelta);
+	for (SpaceEnemy &enemy : m_enemies)
+	{
+		if (enemy.state != SpaceEnemyState::Active)
+		{
+			continue;
+		}
+
+		enemy.vy *= verticalRatio;
+		if (enemy.type == SpaceEnemyType::Aircraft)
+		{
+			enemy.horizontalSpeedCap *= horizontalRatio;
+			enemy.horizontalAcceleration *= accelerationRatio;
+			enemy.vx = ClampSpeed(enemy.vx * horizontalRatio, enemy.horizontalSpeedCap);
+		}
+	}
+}
+
 bool SpaceModel::enemyEscaped(const SpaceEnemy &enemy, int sceneHeight) const
 {
 	return enemy.y > static_cast<double>(sceneHeight) + enemy.height;
 }
 
-void SpaceModel::applyEnemyEscapeDamage(int escapedEnemyCount)
+void SpaceModel::applyLifeDamage(int damage)
 {
-	m_life = qMax(0, m_life - escapedEnemyCount);
+	if (damage <= 0 || m_state == SpaceGameState::End)
+	{
+		return;
+	}
+
+	m_life = qMax(0, m_life - damage);
 	if (m_life <= 0)
 	{
-		m_life = 0;
-		end();
+		m_state = SpaceGameState::End;
 	}
+}
+
+void SpaceModel::clearForGameOver()
+{
+	m_enemies.clear();
+	m_bullets.clear();
+}
+
+int SpaceModel::scoreForDestroyedEnemy() const
+{
+	return m_settings.hitScoreBase + (m_difficultyLevel - 1) * m_settings.hitScoreDifficultyBonus;
 }
 
 } // namespace typegame

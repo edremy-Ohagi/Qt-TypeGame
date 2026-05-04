@@ -171,6 +171,10 @@ Accuracy: %3%</source>
 			<translation>开始游戏</translation>
 		</message>
 		<message>
+			<source>Option</source>
+			<translation>设置</translation>
+		</message>
+		<message>
 			<source>Exit</source>
 			<translation>退出</translation>
 		</message>
@@ -197,6 +201,37 @@ Accuracy: %3%</source>
 		<message>
 			<source>Game Over</source>
 			<translation>游戏结束</translation>
+		</message>
+	</context>
+	<context>
+		<name>typegame::SpaceSettingsDialog</name>
+		<message>
+			<source>Space Settings</source>
+			<translation>太空大战设置</translation>
+		</message>
+		<message>
+			<source>Max Visible Enemies</source>
+			<translation>最大敌机数量</translation>
+		</message>
+		<message>
+			<source>Enemy Speed Level</source>
+			<translation>敌机速度等级</translation>
+		</message>
+		<message>
+			<source>Upgrade Interval</source>
+			<translation>升级间隔</translation>
+		</message>
+		<message>
+			<source> s</source>
+			<translation> 秒</translation>
+		</message>
+		<message>
+			<source>Reward Mode Enabled</source>
+			<translation>开启奖励模式</translation>
+		</message>
+		<message>
+			<source>Default</source>
+			<translation>默认</translation>
 		</message>
 	</context>
 </TS>

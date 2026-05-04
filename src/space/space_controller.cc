@@ -84,6 +84,10 @@ void SpaceController::setSceneSize(const QSize &sceneSize)
 void SpaceController::setSettings(const SpaceSettings &settings)
 {
 	m_model.setSettings(settings);
+	if (m_pSpawnTimer->isActive())
+	{
+		m_pSpawnTimer->setInterval(spawnIntervalMilliseconds());
+	}
 	emit sceneChanged();
 }
 
@@ -141,6 +145,17 @@ void SpaceController::endGame()
 	stopTimers();
 	m_model.end();
 	emit sceneChanged();
+}
+
+SpaceInputResult SpaceController::handleKey(QChar letter)
+{
+	const SpaceInputResult result = m_model.handleKey(letter);
+	if (result.matchedEnemy || result.wrongInput)
+	{
+		emit sceneChanged();
+	}
+
+	return result;
 }
 
 void SpaceController::startTimers()

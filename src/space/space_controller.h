@@ -43,6 +43,7 @@ public:
 	void pauseGame();
 	void resumeGame();
 	void endGame();
+	SpaceInputResult handleKey(QChar letter);
 
 signals:
 	void sceneChanged();

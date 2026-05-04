@@ -2,7 +2,12 @@
 
 #include <cmath>
 
+#include <QCheckBox>
 #include <QColor>
+#include <QCoreApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QFont>
 #include <QKeyEvent>
 #include <QLabel>
@@ -10,13 +15,16 @@
 #include <QPaintEvent>
 #include <QPen>
 #include <QPixmap>
+#include <QPushButton>
 #include <QRect>
 #include <QRectF>
 #include <QResizeEvent>
 #include <QSize>
 #include <QSizeF>
+#include <QSpinBox>
 #include <QString>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <QtGlobal>
 
 #include "common/resources/resource_service.h"
@@ -35,6 +43,10 @@ const int gs_meteorFrameCount = 12;
 const int gs_shipFrameCount = 11;
 const int gs_animationTicksPerFrame = 5;
 const int gs_animationCycleTicks = gs_animationTicksPerFrame * gs_aircraftFrameCount * gs_meteorFrameCount;
+const int gs_explosionColumns = 3;
+const int gs_explosionRows = 3;
+const int gs_explosionFrameCount = 9;
+const double gs_explosionDurationSeconds = 0.56;
 
 QRectF SceneRectForSize(const QSize &size)
 {
@@ -70,25 +82,130 @@ void DrawScaledPixmap(QPainter *pPainter, ResourceId resourceId, const QRectF &t
 	}
 }
 
-QPixmap SpriteFrame(const QPixmap &spriteSheet, int frameCount, int frameIndex)
+QPixmap SpriteFrame(const QPixmap &spriteSheet, int frameCount, int frameIndex, int columns, int rows)
 {
 	if (spriteSheet.isNull() || frameCount <= 0)
 	{
 		return QPixmap();
 	}
 
-	const int frameWidth = spriteSheet.width() / gs_spriteColumns;
-	const int frameHeight = spriteSheet.height() / gs_spriteRows;
+	const int frameWidth = spriteSheet.width() / columns;
+	const int frameHeight = spriteSheet.height() / rows;
 	if (frameWidth <= 0 || frameHeight <= 0)
 	{
 		return QPixmap();
 	}
 
 	const int normalizedFrameIndex = qBound(0, frameIndex % frameCount, frameCount - 1);
-	const int column = normalizedFrameIndex % gs_spriteColumns;
-	const int row = normalizedFrameIndex / gs_spriteColumns;
+	const int column = normalizedFrameIndex % columns;
+	const int row = normalizedFrameIndex / columns;
 	return spriteSheet.copy(column * frameWidth, row * frameHeight, frameWidth, frameHeight);
 }
+
+QPixmap SpaceSpriteFrame(const QPixmap &spriteSheet, int frameCount, int frameIndex)
+{
+	return SpriteFrame(spriteSheet, frameCount, frameIndex, gs_spriteColumns, gs_spriteRows);
+}
+
+QPixmap ExplosionFrame(const QPixmap &spriteSheet, double elapsedSeconds)
+{
+	const double progress = qBound(0.0, elapsedSeconds / gs_explosionDurationSeconds, 1.0);
+	const int frameIndex = qMin(gs_explosionFrameCount - 1, static_cast<int>(progress * gs_explosionFrameCount));
+	return SpriteFrame(spriteSheet, gs_explosionFrameCount, frameIndex, gs_explosionColumns, gs_explosionRows);
+}
+
+class SpaceSettingsDialog : public QDialog
+{
+public:
+	Q_DECLARE_TR_FUNCTIONS(typegame::SpaceSettingsDialog)
+
+public:
+	explicit SpaceSettingsDialog(const SpaceSettings &settings, QWidget *pParent = nullptr)
+		: QDialog(pParent)
+		, m_baseSettings(settings)
+		, m_pMaxEnemiesSpinBox(nullptr)
+		, m_pSpeedLevelSpinBox(nullptr)
+		, m_pUpgradeIntervalSpinBox(nullptr)
+		, m_pRewardModeCheckBox(nullptr)
+	{
+		initUi();
+		setControlsFromSettings(settings);
+	}
+
+	SpaceSettings settings() const
+	{
+		SpaceSettings settings = m_baseSettings;
+		settings.maxVisibleEnemies = m_pMaxEnemiesSpinBox->value();
+		settings.speedLevel = m_pSpeedLevelSpinBox->value();
+		settings.upgradeIntervalSeconds = m_pUpgradeIntervalSpinBox->value();
+		settings.rewardEnabled = m_pRewardModeCheckBox->isChecked();
+		settings.normalize();
+		return settings;
+	}
+
+private:
+	void initUi()
+	{
+		setWindowTitle(tr("Space Settings"));
+		setModal(true);
+		setMinimumWidth(420);
+
+		QVBoxLayout *pMainLayout = new QVBoxLayout(this);
+		pMainLayout->setContentsMargins(18, 18, 18, 18);
+		pMainLayout->setSpacing(14);
+
+		QFormLayout *pFormLayout = new QFormLayout();
+		pFormLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pFormLayout->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
+		pFormLayout->setHorizontalSpacing(14);
+		pFormLayout->setVerticalSpacing(12);
+
+		m_pMaxEnemiesSpinBox = new QSpinBox(this);
+		m_pMaxEnemiesSpinBox->setRange(1, 10);
+		pFormLayout->addRow(tr("Max Visible Enemies"), m_pMaxEnemiesSpinBox);
+
+		m_pSpeedLevelSpinBox = new QSpinBox(this);
+		m_pSpeedLevelSpinBox->setRange(1, 10);
+		pFormLayout->addRow(tr("Enemy Speed Level"), m_pSpeedLevelSpinBox);
+
+		m_pUpgradeIntervalSpinBox = new QSpinBox(this);
+		m_pUpgradeIntervalSpinBox->setRange(5, 120);
+		m_pUpgradeIntervalSpinBox->setSuffix(tr(" s"));
+		pFormLayout->addRow(tr("Upgrade Interval"), m_pUpgradeIntervalSpinBox);
+
+		m_pRewardModeCheckBox = new QCheckBox(tr("Reward Mode Enabled"), this);
+		pFormLayout->addRow(QString(), m_pRewardModeCheckBox);
+
+		QDialogButtonBox *pButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+		QPushButton *pDefaultButton = pButtonBox->addButton(tr("Default"), QDialogButtonBox::ResetRole);
+
+		pMainLayout->addLayout(pFormLayout);
+		pMainLayout->addWidget(pButtonBox);
+
+		connect(pButtonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
+		connect(pButtonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
+		connect(pDefaultButton, &QPushButton::clicked, this, [this]()
+		{
+			setControlsFromSettings(SpaceSettings::defaults());
+		});
+	}
+
+	void setControlsFromSettings(const SpaceSettings &settings)
+	{
+		SpaceSettings normalizedSettings = settings;
+		normalizedSettings.normalize();
+		m_pMaxEnemiesSpinBox->setValue(normalizedSettings.maxVisibleEnemies);
+		m_pSpeedLevelSpinBox->setValue(normalizedSettings.speedLevel);
+		m_pUpgradeIntervalSpinBox->setValue(normalizedSettings.upgradeIntervalSeconds);
+		m_pRewardModeCheckBox->setChecked(normalizedSettings.rewardEnabled);
+	}
+
+	SpaceSettings m_baseSettings;
+	QSpinBox *m_pMaxEnemiesSpinBox;
+	QSpinBox *m_pSpeedLevelSpinBox;
+	QSpinBox *m_pUpgradeIntervalSpinBox;
+	QCheckBox *m_pRewardModeCheckBox;
+};
 
 } // namespace
 
@@ -100,6 +217,7 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pCountdownLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
 	, m_pStartButton(nullptr)
+	, m_pSettingsButton(nullptr)
 	, m_pExitButton(nullptr)
 	, m_animationFrame(0)
 {
@@ -138,6 +256,8 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	const QPixmap aircraftPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyAircraft);
 	const QPixmap meteorPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyMeteor);
 	const QPixmap shipPixmap = ResourceService::instance().pixmap(ResourceId::SpaceShip);
+	const QPixmap bulletPixmap = ResourceService::instance().pixmap(ResourceId::SpaceBomb);
+	const QPixmap explosionPixmap = ResourceService::instance().pixmap(ResourceId::SpaceExplosion);
 	const int spriteFrameIndex = m_animationFrame / gs_animationTicksPerFrame;
 
 	QFont letterFont = font();
@@ -148,10 +268,22 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	for (const SpaceEnemy &enemy : model.enemies())
 	{
 		const QRectF enemyRect = ScaledSceneRect(sceneRect, sceneScale, enemy.x, enemy.y, enemy.width, enemy.height);
+		if (enemy.state == SpaceEnemyState::Exploding)
+		{
+			const QPixmap explosionFrame = ExplosionFrame(explosionPixmap, enemy.explosionElapsedSeconds);
+			const QRectF explosionRect = enemyRect.adjusted(-enemyRect.width() * 0.22, -enemyRect.height() * 0.22,
+				enemyRect.width() * 0.22, enemyRect.height() * 0.22);
+			if (!explosionFrame.isNull())
+			{
+				painter.drawPixmap(explosionRect.toRect(), explosionFrame);
+			}
+			continue;
+		}
+
 		const bool isAircraft = enemy.type == SpaceEnemyType::Aircraft;
 		const QPixmap enemyFrame = isAircraft
-			? SpriteFrame(aircraftPixmap, gs_aircraftFrameCount, spriteFrameIndex + enemy.id)
-			: SpriteFrame(meteorPixmap, gs_meteorFrameCount, spriteFrameIndex + enemy.id);
+			? SpaceSpriteFrame(aircraftPixmap, gs_aircraftFrameCount, spriteFrameIndex + enemy.id)
+			: SpaceSpriteFrame(meteorPixmap, gs_meteorFrameCount, spriteFrameIndex + enemy.id);
 		if (!enemyFrame.isNull())
 		{
 			painter.drawPixmap(enemyRect.toRect(), enemyFrame);
@@ -172,9 +304,23 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 		painter.drawText(letterRect.toRect(), Qt::AlignCenter, QString(enemy.letter));
 	}
 
+	for (const SpaceBullet &bullet : model.bullets())
+	{
+		if (!bullet.active)
+		{
+			continue;
+		}
+
+		const QRectF bulletRect = ScaledSceneRect(sceneRect, sceneScale, bullet.x, bullet.y, bullet.width, bullet.height);
+		if (!bulletPixmap.isNull())
+		{
+			painter.drawPixmap(bulletRect.toRect(), bulletPixmap);
+		}
+	}
+
 	const SpacePlayerShip &ship = model.playerShip();
 	const QRectF shipRect = ScaledSceneRect(sceneRect, sceneScale, ship.x, ship.y, ship.width, ship.height);
-	const QPixmap shipFrame = SpriteFrame(shipPixmap, gs_shipFrameCount, spriteFrameIndex);
+	const QPixmap shipFrame = SpaceSpriteFrame(shipPixmap, gs_shipFrameCount, spriteFrameIndex);
 	if (!shipFrame.isNull())
 	{
 		painter.drawPixmap(shipRect.toRect(), shipFrame);
@@ -189,6 +335,17 @@ void SpaceView::keyPressEvent(QKeyEvent *pEvent)
 		emit exitRequested();
 		pEvent->accept();
 		return;
+	}
+
+	if (!pEvent->isAutoRepeat())
+	{
+		const QString text = pEvent->text();
+		if (text.size() == 1 && text.at(0).isLetter())
+		{
+			m_pController->handleKey(text.at(0));
+			pEvent->accept();
+			return;
+		}
 	}
 
 	QWidget::keyPressEvent(pEvent);
@@ -258,11 +415,17 @@ void SpaceView::initUi()
 	m_pOverlayLabel->setAlignment(Qt::AlignCenter);
 
 	m_pStartButton = createMenuButton(tr("Start Game"));
+	m_pSettingsButton = createMenuButton(tr("Option"));
 	m_pExitButton = createMenuButton(tr("Exit"));
 
 	connect(m_pStartButton, &QToolButton::clicked, this, [this]()
 	{
 		m_pController->startGame();
+		setFocus();
+	});
+	connect(m_pSettingsButton, &QToolButton::clicked, this, [this]()
+	{
+		showSettingsDialog();
 		setFocus();
 	});
 	connect(m_pExitButton, &QToolButton::clicked, this, [this]()
@@ -291,6 +454,28 @@ QToolButton *SpaceView::createMenuButton(const QString &text)
 	pButton->setFocusPolicy(Qt::NoFocus);
 	pButton->setMinimumSize(150, 42);
 	return pButton;
+}
+
+void SpaceView::showSettingsDialog()
+{
+	const SpaceGameState previousState = m_pController->model().state();
+	const bool shouldResumeAfterDialog = previousState == SpaceGameState::Playing;
+	if (shouldResumeAfterDialog)
+	{
+		m_pController->pauseGame();
+	}
+
+	SpaceSettingsDialog dialog(m_pController->model().settings(), this);
+	if (dialog.exec() == QDialog::Accepted)
+	{
+		m_pController->setSettings(dialog.settings());
+	}
+
+	if (shouldResumeAfterDialog && m_pController->model().state() == SpaceGameState::Paused)
+	{
+		m_pController->resumeGame();
+	}
+	setFocus();
 }
 
 void SpaceView::layoutChildren()
@@ -324,6 +509,13 @@ void SpaceView::layoutChildren()
 	const QSize startSize(qMax(160, m_pStartButton->sizeHint().width()), qMax(42, m_pStartButton->sizeHint().height()));
 	m_pStartButton->setGeometry(static_cast<int>(sceneRect.center().x() - static_cast<double>(startSize.width()) / 2.0),
 		static_cast<int>(sceneRect.center().y()) + 12, startSize.width(), startSize.height());
+
+	m_pSettingsButton->adjustSize();
+	const QSize settingsSize(qMax(160, m_pSettingsButton->sizeHint().width()),
+		qMax(42, m_pSettingsButton->sizeHint().height()));
+	m_pSettingsButton->setGeometry(
+		static_cast<int>(sceneRect.center().x() - static_cast<double>(settingsSize.width()) / 2.0),
+		static_cast<int>(sceneRect.center().y()) + 64, settingsSize.width(), settingsSize.height());
 
 	m_pExitButton->adjustSize();
 	const QSize exitSize(qMax(120, m_pExitButton->sizeHint().width()), qMax(38, m_pExitButton->sizeHint().height()));
@@ -378,6 +570,7 @@ void SpaceView::updateControls()
 	const SpaceGameState state = m_pController->model().state();
 	m_pOverlayLabel->setVisible(!m_pOverlayLabel->text().isEmpty());
 	m_pStartButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
+	m_pSettingsButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
 	m_pExitButton->setVisible(true);
 }
 
