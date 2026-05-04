@@ -11,7 +11,6 @@
 #include <QVector>
 #include <QtGlobal>
 
-#include "apple/apple_letter_deck.h"
 #include "apple/apple_model.h"
 
 namespace typegame {

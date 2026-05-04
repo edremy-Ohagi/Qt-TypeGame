@@ -16,6 +16,7 @@ namespace {
 
 const int gs_maximumHighScoreEntries = 9;
 const int gs_maximumPlayerNameLength = 18;
+const char *const gs_anonymousPlayerName = "anonymous";
 
 } // namespace
 
@@ -145,8 +146,13 @@ bool SpaceHighScoreBoard::canRecord(int score) const
 
 bool SpaceHighScoreBoard::addEntry(const QString &name, int score)
 {
-	const QString safeName = normalizedName(name);
-	if (safeName.isEmpty() || !canRecord(score))
+	QString safeName = normalizedName(name);
+	if (safeName.isEmpty())
+	{
+		safeName = QLatin1String(gs_anonymousPlayerName);
+	}
+
+	if (!canRecord(score))
 	{
 		return false;
 	}

@@ -54,8 +54,9 @@ const int gs_explosionRows = 3;
 const int gs_explosionFrameCount = 9;
 const double gs_explosionDurationSeconds = 0.56;
 const double gs_highScoreTextX = 250.0;
-const double gs_highScoreFirstRowY = 170.0;
+const double gs_highScoreFirstRowY = 153.0;
 const double gs_highScoreRowHeight = 36.0;
+const double gs_highScoreRowTextHeight = 34.0;
 
 QRectF SceneRectForSize(const QSize &size)
 {
@@ -784,13 +785,13 @@ void SpaceView::maybePromptHighScore()
 
 	bool accepted = false;
 	const QString name = QInputDialog::getText(this, tr("High Score Hero"), tr("Please enter your name"),
-		QLineEdit::Normal, tr("Player"), &accepted);
+		QLineEdit::Normal, tr("anonymous"), &accepted);
 	if (!accepted)
 	{
 		return;
 	}
 
-	const QString recordedName = name.trimmed().isEmpty() ? tr("Player") : name;
+	const QString recordedName = name.trimmed().isEmpty() ? tr("anonymous") : name;
 	if (m_highScoreBoard.addEntry(recordedName, score))
 	{
 		m_highScoreBoard.save();
@@ -924,7 +925,7 @@ void SpaceView::paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect,
 	if (entries.isEmpty())
 	{
 		const QRectF emptyRect = ScaledSceneRect(sceneRect, sceneScale, gs_highScoreTextX,
-			gs_highScoreFirstRowY, 330.0, 30.0);
+			gs_highScoreFirstRowY, 330.0, gs_highScoreRowTextHeight);
 		pPainter->drawText(emptyRect.toRect(), Qt::AlignLeft | Qt::AlignVCenter, tr("No high scores yet"));
 		return;
 	}
@@ -933,7 +934,8 @@ void SpaceView::paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect,
 	{
 		const SpaceHighScoreEntry &entry = entries.at(index);
 		const QRectF rowRect = ScaledSceneRect(sceneRect, sceneScale, gs_highScoreTextX,
-			gs_highScoreFirstRowY + static_cast<double>(index) * gs_highScoreRowHeight, 330.0, 30.0);
+			gs_highScoreFirstRowY + static_cast<double>(index) * gs_highScoreRowHeight, 330.0,
+			gs_highScoreRowTextHeight);
 		pPainter->drawText(rowRect.toRect(), Qt::AlignLeft | Qt::AlignVCenter,
 			QStringLiteral("%1 : %2").arg(entry.name).arg(entry.score));
 	}

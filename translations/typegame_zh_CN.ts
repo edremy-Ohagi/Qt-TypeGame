@@ -195,8 +195,8 @@ Accuracy: %3%</source>
 			<translation>请留下您的大名</translation>
 		</message>
 		<message>
-			<source>Player</source>
-			<translation>玩家</translation>
+			<source>anonymous</source>
+			<translation>anonymous</translation>
 		</message>
 		<message>
 			<source>No high scores yet</source>

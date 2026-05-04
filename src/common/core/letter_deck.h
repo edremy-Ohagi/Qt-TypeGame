@@ -1,12 +1,12 @@
 /* -------------------------------------------------------------------------
-//    文件名      ：    apple_letter_deck.h
+//    文件名      ：    letter_deck.h
 //    创建者      ：    edremy <1104615494@qq.com>
-//    创建时间    ：    2026-05-03
-//    功能描述    ：    拯救苹果游戏字母公平轮转牌堆
+//    创建时间    ：    2026-05-04
+//    功能描述    ：    游戏通用字母公平轮转牌堆
 // -------------------------------------------------------------------------*/
 
-#ifndef __TYPEGAME_APPLE_LETTER_DECK_H__
-#define __TYPEGAME_APPLE_LETTER_DECK_H__
+#ifndef __TYPEGAME_LETTER_DECK_H__
+#define __TYPEGAME_LETTER_DECK_H__
 
 #include <QChar>
 #include <QVector>
@@ -14,10 +14,10 @@
 
 namespace typegame {
 
-class AppleLetterDeck
+class LetterDeck
 {
 public:
-	AppleLetterDeck();
+	LetterDeck();
 
 	void reset();
 	const QVector<QChar> &letters() const;
@@ -31,4 +31,4 @@ private:
 
 } // namespace typegame
 
-#endif // __TYPEGAME_APPLE_LETTER_DECK_H__
+#endif // __TYPEGAME_LETTER_DECK_H__

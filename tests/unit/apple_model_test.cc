@@ -7,9 +7,9 @@
 #include <QTemporaryDir>
 #include <QtTest/QtTest>
 
-#include "apple/apple_letter_deck.h"
 #include "apple/apple_model.h"
 #include "apple/apple_test_runner.h"
+#include "common/core/letter_deck.h"
 
 namespace typegame {
 namespace {
@@ -106,7 +106,7 @@ void AppleModelTest::handlesStateTransitions()
 
 void AppleModelTest::rotatesLettersThroughFairDeck()
 {
-	AppleLetterDeck deck;
+	LetterDeck deck;
 	QVector<QChar> availableLetters;
 	for (ushort code = 'A'; code <= 'Z'; ++code)
 	{

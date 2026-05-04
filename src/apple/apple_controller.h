@@ -12,8 +12,8 @@
 #include <QObject>
 #include <QSize>
 
-#include "apple/apple_letter_deck.h"
 #include "apple/apple_model.h"
+#include "common/core/letter_deck.h"
 
 class QTimer;
 
@@ -62,7 +62,7 @@ private:
 	QTimer *m_pSpawnTimer;
 	QElapsedTimer m_elapsedTimer;
 	QSize m_sceneSize;
-	AppleLetterDeck m_letterDeck;
+	LetterDeck m_letterDeck;
 	int m_spawnCount;
 };
 

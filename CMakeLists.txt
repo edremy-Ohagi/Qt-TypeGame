@@ -49,8 +49,6 @@ set(TYPEGAME_SOURCES
 	src/main.cc
 	src/apple/apple_controller.h
 	src/apple/apple_controller.cc
-	src/apple/apple_letter_deck.h
-	src/apple/apple_letter_deck.cc
 	src/apple/apple_model.h
 	src/apple/apple_model.cc
 	src/apple/apple_test_runner.h
@@ -61,6 +59,8 @@ set(TYPEGAME_SOURCES
 	src/app/application.cc
 	src/app/main_window.h
 	src/app/main_window.cc
+	src/common/core/letter_deck.h
+	src/common/core/letter_deck.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
 	src/common/resources/translation_service.h
@@ -73,8 +73,6 @@ set(TYPEGAME_SOURCES
 	src/space/space_controller.cc
 	src/space/space_high_score.h
 	src/space/space_high_score.cc
-	src/space/space_letter_deck.h
-	src/space/space_letter_deck.cc
 	src/space/space_model.h
 	src/space/space_model.cc
 	src/space/space_view.h
@@ -130,12 +128,12 @@ enable_testing()
 
 add_executable(apple_model_test
 	tests/unit/apple_model_test.cc
-	src/apple/apple_letter_deck.h
-	src/apple/apple_letter_deck.cc
 	src/apple/apple_model.h
 	src/apple/apple_model.cc
 	src/apple/apple_test_runner.h
 	src/apple/apple_test_runner.cc
+	src/common/core/letter_deck.h
+	src/common/core/letter_deck.cc
 )
 
 target_include_directories(apple_model_test
@@ -166,10 +164,10 @@ add_test(NAME apple_model_test COMMAND apple_model_test)
 
 add_executable(space_model_test
 	tests/unit/space_model_test.cc
+	src/common/core/letter_deck.h
+	src/common/core/letter_deck.cc
 	src/space/space_high_score.h
 	src/space/space_high_score.cc
-	src/space/space_letter_deck.h
-	src/space/space_letter_deck.cc
 	src/space/space_model.h
 	src/space/space_model.cc
 )
@@ -204,12 +202,12 @@ add_executable(space_view_test
 	tests/unit/space_view_test.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/core/letter_deck.h
+	src/common/core/letter_deck.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
 	src/space/space_high_score.h
 	src/space/space_high_score.cc
-	src/space/space_letter_deck.h
-	src/space/space_letter_deck.cc
 	src/space/space_model.h
 	src/space/space_model.cc
 	src/space/space_view.h

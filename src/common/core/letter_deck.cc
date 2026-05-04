@@ -1,4 +1,4 @@
-#include "apple/apple_letter_deck.h"
+#include "common/core/letter_deck.h"
 
 namespace typegame {
 namespace {
@@ -7,13 +7,13 @@ const int gs_letterCandidateCount = 5;
 
 } // namespace
 
-AppleLetterDeck::AppleLetterDeck()
+LetterDeck::LetterDeck()
 	: m_letters()
 {
 	reset();
 }
 
-void AppleLetterDeck::reset()
+void LetterDeck::reset()
 {
 	m_letters.clear();
 	for (ushort code = 'A'; code <= 'Z'; ++code)
@@ -22,12 +22,12 @@ void AppleLetterDeck::reset()
 	}
 }
 
-const QVector<QChar> &AppleLetterDeck::letters() const
+const QVector<QChar> &LetterDeck::letters() const
 {
 	return m_letters;
 }
 
-QChar AppleLetterDeck::takeNext(const QVector<QChar> &availableLetters, quint32 randomValue)
+QChar LetterDeck::takeNext(const QVector<QChar> &availableLetters, quint32 randomValue)
 {
 	if (m_letters.isEmpty())
 	{
@@ -46,7 +46,7 @@ QChar AppleLetterDeck::takeNext(const QVector<QChar> &availableLetters, quint32 
 	return letter;
 }
 
-QVector<int> AppleLetterDeck::candidateIndexes(const QVector<QChar> &availableLetters) const
+QVector<int> LetterDeck::candidateIndexes(const QVector<QChar> &availableLetters) const
 {
 	QVector<int> indexes;
 	for (int index = 0; index < m_letters.size() && indexes.size() < gs_letterCandidateCount; ++index)

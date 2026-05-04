@@ -12,7 +12,7 @@
 #include <QObject>
 #include <QSize>
 
-#include "space/space_letter_deck.h"
+#include "common/core/letter_deck.h"
 #include "space/space_model.h"
 
 class QTimer;
@@ -68,7 +68,7 @@ private:
 	QTimer *m_pSpawnTimer;
 	QElapsedTimer m_elapsedTimer;
 	QSize m_sceneSize;
-	SpaceLetterDeck m_letterDeck;
+	LetterDeck m_letterDeck;
 	int m_spawnCount;
 };
 

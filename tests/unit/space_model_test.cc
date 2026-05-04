@@ -5,8 +5,8 @@
 #include <QTemporaryDir>
 
 #include "space/space_high_score.h"
-#include "space/space_letter_deck.h"
 #include "space/space_model.h"
+#include "common/core/letter_deck.h"
 
 namespace typegame {
 namespace {
@@ -71,6 +71,7 @@ private slots:
 	void correctInputLaunchesBulletAndScoresAfterExplosion();
 	void highDifficultyBulletsGainSpeedAndTurning();
 	void turnsBulletGraduallyTowardMovingTarget();
+	void guidedBulletHitsFastDriftingAircraft();
 	void collisionCostsLifeAndCanEndGame();
 	void updatesUpgradeCountdownAndDifficulty();
 	void upgradesActiveEnemySpeedComponents();
@@ -134,7 +135,7 @@ void SpaceModelTest::handlesStateTransitions()
 
 void SpaceModelTest::rotatesLettersThroughFairDeck()
 {
-	SpaceLetterDeck deck;
+	LetterDeck deck;
 	QVector<QChar> availableLetters;
 	for (ushort code = 'A'; code <= 'Z'; ++code)
 	{
@@ -287,8 +288,8 @@ void SpaceModelTest::correctInputLaunchesBulletAndScoresAfterExplosion()
 	QVERIFY(result.bulletFired);
 	QVERIFY(!result.wrongInput);
 	QCOMPARE(model.bullets().size(), 1);
-	QVERIFY(model.bullets().first().speed >= 740.0);
-	QVERIFY(model.bullets().first().turnAcceleration >= 2000.0);
+	QVERIFY(model.bullets().first().speed >= 790.0);
+	QVERIFY(model.bullets().first().turnAcceleration >= 5600.0);
 	QCOMPARE(model.score(), 0);
 
 	for (int index = 0; index < 80 && model.score() == 0; ++index)
@@ -315,8 +316,8 @@ void SpaceModelTest::highDifficultyBulletsGainSpeedAndTurning()
 
 	QVERIFY(model.handleKey(QChar('F')).bulletFired);
 	QCOMPARE(model.bullets().size(), 1);
-	QVERIFY(model.bullets().first().speed >= 960.0);
-	QVERIFY(model.bullets().first().turnAcceleration >= 2950.0);
+	QVERIFY(model.bullets().first().speed >= 1040.0);
+	QVERIFY(model.bullets().first().turnAcceleration >= 8600.0);
 }
 
 void SpaceModelTest::turnsBulletGraduallyTowardMovingTarget()
@@ -343,6 +344,33 @@ void SpaceModelTest::turnsBulletGraduallyTowardMovingTarget()
 	QVERIFY(!NearlyEqual(turnedBullet.vx, initialBullet.vx));
 	QVERIFY(VectorLength(turnedBullet.vx - desiredX, turnedBullet.vy - desiredY) > 0.5);
 	QVERIFY(NearlyEqual(VectorLength(turnedBullet.vx, turnedBullet.vy), turnedBullet.speed, 0.001));
+}
+
+void SpaceModelTest::guidedBulletHitsFastDriftingAircraft()
+{
+	SpaceSettings settings;
+	settings.speedLevel = 10;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+
+	const SpacePlayerShip ship = model.playerShip();
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, ship.x + ship.width / 2.0 - 180.0, 310.0, 78.0, 58.0, 1.0,
+		720.0, 720.0, 2400.0, QChar('G')));
+	QVERIFY(model.handleKey(QChar('G')).bulletFired);
+
+	bool hit = false;
+	for (int index = 0; index < 120 && !hit; ++index)
+	{
+		QVERIFY(model.advance(0.05, 800, 600));
+		if (!model.enemies().isEmpty() && model.enemies().first().state == SpaceEnemyState::Exploding)
+		{
+			hit = true;
+		}
+	}
+
+	QVERIFY(hit);
 }
 
 void SpaceModelTest::collisionCostsLifeAndCanEndGame()
@@ -453,8 +481,20 @@ void SpaceModelTest::storesOnlyTopNineHighScores()
 	QTemporaryDir temporaryDir;
 	QVERIFY(temporaryDir.isValid());
 
+	SpaceHighScoreBoard defaultBoard;
+	QVERIFY(!defaultBoard.storageFilePath().isEmpty());
+	QVERIFY(defaultBoard.storageFilePath().contains(QStringLiteral("space_high_scores.json")));
+
 	SpaceHighScoreBoard board(temporaryDir.filePath(QStringLiteral("space_high_scores.json")));
-	QVERIFY(!board.addEntry(QString(), 10));
+	QVERIFY(board.addEntry(QString(), 10));
+	QCOMPARE(board.entries().first().name, QStringLiteral("anonymous"));
+	QCOMPARE(board.entries().first().score, 10);
+	board.clear();
+
+	QVERIFY(board.addEntry(QStringLiteral("   "), 10));
+	QCOMPARE(board.entries().first().name, QStringLiteral("anonymous"));
+	board.clear();
+
 	QVERIFY(!board.addEntry(QStringLiteral("minus"), -1));
 	QVERIFY(!board.canRecord(-1));
 
