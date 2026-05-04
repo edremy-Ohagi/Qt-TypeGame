@@ -16,6 +16,9 @@ const int gs_meteorDrawSize = 64;
 const int gs_shipDrawWidth = 82;
 const int gs_shipDrawHeight = 62;
 const int gs_spawnMargin = 24;
+const double gs_aircraftSpawnCenterRangeRatio = 0.26;
+const double gs_aircraftSpawnMinimumCenterRange = 130.0;
+const double gs_aircraftSpawnMaximumCenterRange = 220.0;
 
 double SmoothSpeedFactor(int speedLevel)
 {
@@ -225,10 +228,23 @@ void SpaceController::spawnEnemy()
 	const SpaceEnemyType type = nextEnemyType();
 	const int enemyWidth = (type == SpaceEnemyType::Aircraft) ? gs_aircraftDrawWidth : gs_meteorDrawSize;
 	const int enemyHeight = (type == SpaceEnemyType::Aircraft) ? gs_aircraftDrawHeight : gs_meteorDrawSize;
-	const int minX = gs_spawnMargin;
-	const int maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
-	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
 	const double centerX = static_cast<double>(m_sceneSize.width()) / 2.0;
+	int minX = gs_spawnMargin;
+	int maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
+	if (type == SpaceEnemyType::Aircraft)
+	{
+		const double centerRange = qBound(gs_aircraftSpawnMinimumCenterRange,
+			static_cast<double>(m_sceneSize.width()) * gs_aircraftSpawnCenterRangeRatio,
+			gs_aircraftSpawnMaximumCenterRange);
+		minX = qMax(minX, static_cast<int>(std::floor(centerX - centerRange - static_cast<double>(enemyWidth) / 2.0)));
+		maxX = qMin(maxX, static_cast<int>(std::ceil(centerX + centerRange - static_cast<double>(enemyWidth) / 2.0)));
+		if (minX > maxX)
+		{
+			minX = gs_spawnMargin;
+			maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
+		}
+	}
+	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
 	const double horizontalSpeedCap = aircraftHorizontalSpeedCap();
 	const double initialHorizontalVelocity = (static_cast<double>(x) + static_cast<double>(enemyWidth) / 2.0 < centerX)
 		? horizontalSpeedCap * 0.70

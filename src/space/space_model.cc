@@ -16,7 +16,14 @@ const double gs_explosionDurationSeconds = 0.56;
 const double gs_collisionInsetRatio = 0.18;
 const double gs_bulletSpawnShipHeightRatio = 0.18;
 const double gs_bulletHitRadius = 16.0;
-const double gs_bulletEscapeMargin = 80.0;
+const double gs_bulletEscapeMargin = 160.0;
+const double gs_bulletSpeedLevelBonus = 32.0;
+const double gs_bulletTurnAccelerationLevelBonus = 130.0;
+const double gs_aircraftCenterRangeRatio = 0.26;
+const double gs_aircraftMinimumCenterRange = 130.0;
+const double gs_aircraftMaximumCenterRange = 220.0;
+const double gs_aircraftSideClearanceRatio = 0.08;
+const double gs_aircraftMinimumSideClearance = 48.0;
 const double gs_verticalSpeedUpgradeRatio = 0.20;
 const double gs_horizontalSpeedUpgradeRatio = 0.17;
 const double gs_horizontalAccelerationUpgradeRatio = 0.22;
@@ -481,24 +488,52 @@ void SpaceModel::moveAircraft(SpaceEnemy *pEnemy, double elapsedSeconds, int sce
 		return;
 	}
 
-	const double centerX = static_cast<double>(qMax(1, sceneWidth)) / 2.0;
+	const double safeSceneWidth = static_cast<double>(qMax(1, sceneWidth));
+	const double centerX = safeSceneWidth / 2.0;
+	const double centerRange = qBound(gs_aircraftMinimumCenterRange,
+		safeSceneWidth * gs_aircraftCenterRangeRatio, gs_aircraftMaximumCenterRange);
+	const double sideClearance = qMax(gs_aircraftMinimumSideClearance,
+		safeSceneWidth * gs_aircraftSideClearanceRatio);
+	double leftCenterBound = qMax(sideClearance + pEnemy->width / 2.0, centerX - centerRange);
+	double rightCenterBound = qMin(safeSceneWidth - sideClearance - pEnemy->width / 2.0, centerX + centerRange);
+	if (leftCenterBound > rightCenterBound)
+	{
+		leftCenterBound = pEnemy->width / 2.0;
+		rightCenterBound = qMax(leftCenterBound, safeSceneWidth - pEnemy->width / 2.0);
+	}
+
 	const double enemyCenterX = pEnemy->x + pEnemy->width / 2.0;
-	const double acceleration = (enemyCenterX < centerX)
-		? pEnemy->horizontalAcceleration
-		: -pEnemy->horizontalAcceleration;
+	double acceleration = 0.0;
+	if (enemyCenterX <= leftCenterBound)
+	{
+		acceleration = qAbs(pEnemy->horizontalAcceleration);
+	}
+	else if (enemyCenterX >= rightCenterBound)
+	{
+		acceleration = -qAbs(pEnemy->horizontalAcceleration);
+	}
+	else if (enemyCenterX < centerX)
+	{
+		acceleration = pEnemy->horizontalAcceleration;
+	}
+	else
+	{
+		acceleration = -pEnemy->horizontalAcceleration;
+	}
 
 	pEnemy->vx = ClampSpeed(pEnemy->vx + acceleration * elapsedSeconds, pEnemy->horizontalSpeedCap);
 	pEnemy->x += pEnemy->vx * elapsedSeconds;
 	pEnemy->y += pEnemy->vy * elapsedSeconds;
 
-	if (pEnemy->x < 0.0)
+	const double updatedCenterX = pEnemy->x + pEnemy->width / 2.0;
+	if (updatedCenterX < leftCenterBound)
 	{
-		pEnemy->x = 0.0;
+		pEnemy->x = leftCenterBound - pEnemy->width / 2.0;
 		pEnemy->vx = qAbs(pEnemy->vx);
 	}
-	else if (pEnemy->x + pEnemy->width > static_cast<double>(sceneWidth))
+	else if (updatedCenterX > rightCenterBound)
 	{
-		pEnemy->x = qMax(0.0, static_cast<double>(sceneWidth) - pEnemy->width);
+		pEnemy->x = rightCenterBound - pEnemy->width / 2.0;
 		pEnemy->vx = -qAbs(pEnemy->vx);
 	}
 }
@@ -539,6 +574,9 @@ void SpaceModel::launchBullet(const SpaceEnemy &targetEnemy)
 	bullet.targetEnemyId = targetEnemy.id;
 	bullet.x = m_playerShip.x + m_playerShip.width / 2.0 - bullet.width / 2.0;
 	bullet.y = m_playerShip.y + m_playerShip.height * gs_bulletSpawnShipHeightRatio - bullet.height / 2.0;
+	const double speedBonus = static_cast<double>(qMax(0, currentSpeedLevel() - 1));
+	bullet.speed += speedBonus * gs_bulletSpeedLevelBonus;
+	bullet.turnAcceleration += speedBonus * gs_bulletTurnAccelerationLevelBonus;
 	bullet.active = true;
 
 	double directionX = targetEnemy.x + targetEnemy.width / 2.0 - (bullet.x + bullet.width / 2.0);

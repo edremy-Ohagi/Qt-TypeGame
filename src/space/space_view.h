@@ -42,7 +42,7 @@ protected:
 
 private:
 	void initUi();
-	QToolButton *createMenuButton(const QString &text);
+	QToolButton *createMenuButton(ResourceId imageId, const QString &toolTip);
 	void showSettingsDialog();
 	void layoutChildren();
 	void updateScene();
@@ -54,8 +54,8 @@ private:
 	QLabel *m_pLifeLabel;
 	QLabel *m_pCountdownLabel;
 	QLabel *m_pOverlayLabel;
-	QLabel *m_pSettingsSummaryLabel;
 	QToolButton *m_pStartButton;
+	QToolButton *m_pHighScoreButton;
 	QToolButton *m_pSettingsButton;
 	QToolButton *m_pExitButton;
 	int m_animationFrame;

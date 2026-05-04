@@ -175,6 +175,14 @@ Accuracy: %3%</source>
 			<translation>设置</translation>
 		</message>
 		<message>
+			<source>High Score</source>
+			<translation>高分榜</translation>
+		</message>
+		<message>
+			<source>High score board is not available yet.</source>
+			<translation>高分榜功能尚未开放。</translation>
+		</message>
+		<message>
 			<source>Exit</source>
 			<translation>退出</translation>
 		</message>
@@ -193,18 +201,6 @@ Accuracy: %3%</source>
 		<message>
 			<source>Level: %1  Upgrade: %2s</source>
 			<translation>等级：%1  升级：%2 秒</translation>
-		</message>
-		<message>
-			<source>Enemies: %1  Speed: %2  Upgrade: %3s  Reward: %4</source>
-			<translation>敌机：%1  速度：%2  升级：%3 秒  奖励：%4</translation>
-		</message>
-		<message>
-			<source>On</source>
-			<translation>开</translation>
-		</message>
-		<message>
-			<source>Off</source>
-			<translation>关</translation>
 		</message>
 		<message>
 			<source>Press Start to play</source>

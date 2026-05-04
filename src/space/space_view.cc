@@ -19,8 +19,10 @@
 #include <QRect>
 #include <QRectF>
 #include <QResizeEvent>
+#include <QMessageBox>
 #include <QSize>
 #include <QSizeF>
+#include <QSizePolicy>
 #include <QSpinBox>
 #include <QString>
 #include <QToolButton>
@@ -207,6 +209,59 @@ private:
 	QCheckBox *m_pRewardModeCheckBox;
 };
 
+class SpaceMenuImageButton : public QToolButton
+{
+public:
+	explicit SpaceMenuImageButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
+		: QToolButton(pParent)
+		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
+		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
+		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
+	{
+		setToolTip(toolTip);
+		setText(toolTip);
+		setCursor(Qt::PointingHandCursor);
+		setFocusPolicy(Qt::NoFocus);
+		setMouseTracking(true);
+		setAttribute(Qt::WA_TranslucentBackground, true);
+		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+	}
+
+	QSize naturalSize() const
+	{
+		return m_normalPixmap.size();
+	}
+
+protected:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPixmap pixmap = m_normalPixmap;
+		if (isDown() && !m_pressedPixmap.isNull())
+		{
+			pixmap = m_pressedPixmap;
+		}
+		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
+		{
+			pixmap = m_hoverPixmap;
+		}
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		if (!isEnabled())
+		{
+			painter.setOpacity(0.45);
+		}
+		painter.drawPixmap(rect(), pixmap);
+	}
+
+private:
+	QPixmap m_normalPixmap;
+	QPixmap m_hoverPixmap;
+	QPixmap m_pressedPixmap;
+};
+
 } // namespace
 
 SpaceView::SpaceView(QWidget *pParent)
@@ -216,8 +271,8 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pLifeLabel(nullptr)
 	, m_pCountdownLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
-	, m_pSettingsSummaryLabel(nullptr)
 	, m_pStartButton(nullptr)
+	, m_pHighScoreButton(nullptr)
 	, m_pSettingsButton(nullptr)
 	, m_pExitButton(nullptr)
 	, m_animationFrame(0)
@@ -238,9 +293,15 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 	const QRectF sceneRect = SceneRectForSize(size());
 	const double sceneScale = SceneScaleForSize(size());
-	DrawScaledPixmap(&painter, ResourceId::SpaceBackground, sceneRect);
-
 	const SpaceModel &model = m_pController->model();
+	const bool isTitleScene = model.state() == SpaceGameState::Initial;
+	DrawScaledPixmap(&painter, isTitleScene ? ResourceId::SpaceMainMenuBackground : ResourceId::SpaceBackground,
+		sceneRect);
+	if (isTitleScene)
+	{
+		return;
+	}
+
 	const QRectF lifeBarRect(sceneRect.center().x() - 106.0 * sceneScale,
 		sceneRect.top() + 18.0 * sceneScale, 212.0 * sceneScale, 18.0 * sceneScale);
 	painter.setPen(QPen(QColor(190, 216, 255, 180), 1));
@@ -385,15 +446,6 @@ void SpaceView::initUi()
 		"  font-size: 24px;"
 		"  font-weight: 700;"
 		"}"
-		"QLabel#spaceSettingsSummaryLabel {"
-		"  color: #d8e9ff;"
-		"  background-color: rgba(8, 18, 42, 150);"
-		"  border: 1px solid rgba(142, 190, 255, 110);"
-		"  border-radius: 4px;"
-		"  padding: 6px 12px;"
-		"  font-size: 13px;"
-		"  font-weight: 600;"
-		"}"
 		"QToolButton#spaceMenuButton {"
 		"  color: #ffffff;"
 		"  background-color: rgba(39, 107, 215, 210);"
@@ -424,17 +476,19 @@ void SpaceView::initUi()
 	m_pOverlayLabel->setObjectName(QStringLiteral("spaceOverlayLabel"));
 	m_pOverlayLabel->setAlignment(Qt::AlignCenter);
 
-	m_pSettingsSummaryLabel = new QLabel(this);
-	m_pSettingsSummaryLabel->setObjectName(QStringLiteral("spaceSettingsSummaryLabel"));
-	m_pSettingsSummaryLabel->setAlignment(Qt::AlignCenter);
-
-	m_pStartButton = createMenuButton(tr("Start Game"));
-	m_pSettingsButton = createMenuButton(tr("Option"));
-	m_pExitButton = createMenuButton(tr("Exit"));
+	m_pStartButton = createMenuButton(ResourceId::SpaceStart, tr("Start Game"));
+	m_pHighScoreButton = createMenuButton(ResourceId::SpaceHighScore, tr("High Score"));
+	m_pSettingsButton = createMenuButton(ResourceId::SpaceOption, tr("Option"));
+	m_pExitButton = createMenuButton(ResourceId::SpaceExit, tr("Exit"));
 
 	connect(m_pStartButton, &QToolButton::clicked, this, [this]()
 	{
 		m_pController->startGame();
+		setFocus();
+	});
+	connect(m_pHighScoreButton, &QToolButton::clicked, this, [this]()
+	{
+		QMessageBox::information(this, tr("High Score"), tr("High score board is not available yet."));
 		setFocus();
 	});
 	connect(m_pSettingsButton, &QToolButton::clicked, this, [this]()
@@ -459,14 +513,13 @@ void SpaceView::initUi()
 	updateScene();
 }
 
-QToolButton *SpaceView::createMenuButton(const QString &text)
+QToolButton *SpaceView::createMenuButton(ResourceId imageId, const QString &toolTip)
 {
-	QToolButton *pButton = new QToolButton(this);
+	SpaceMenuImageButton *pButton = new SpaceMenuImageButton(imageId, toolTip, this);
 	pButton->setObjectName(QStringLiteral("spaceMenuButton"));
-	pButton->setText(text);
-	pButton->setCursor(Qt::PointingHandCursor);
-	pButton->setFocusPolicy(Qt::NoFocus);
-	pButton->setMinimumSize(150, 42);
+	const QSize naturalSize = pButton->naturalSize();
+	pButton->setMinimumSize(naturalSize);
+	pButton->resize(naturalSize);
 	return pButton;
 }
 
@@ -497,6 +550,7 @@ void SpaceView::layoutChildren()
 	const QRectF sceneRect = SceneRectForSize(size());
 	const double sceneScale = SceneScaleForSize(size());
 	const int margin = static_cast<int>(gs_hudMargin * sceneScale);
+	const SpaceGameState state = m_pController->model().state();
 
 	m_pScoreLabel->adjustSize();
 	m_pScoreLabel->setGeometry(static_cast<int>(sceneRect.left()) + margin, static_cast<int>(sceneRect.top()) + margin,
@@ -519,29 +573,37 @@ void SpaceView::layoutChildren()
 		static_cast<int>(sceneRect.center().y() - static_cast<double>(overlaySize.height()) / 2.0) - 46,
 		overlaySize.width(), overlaySize.height());
 
-	m_pStartButton->adjustSize();
-	const QSize startSize(qMax(160, m_pStartButton->sizeHint().width()), qMax(42, m_pStartButton->sizeHint().height()));
-	m_pStartButton->setGeometry(static_cast<int>(sceneRect.center().x() - static_cast<double>(startSize.width()) / 2.0),
-		static_cast<int>(sceneRect.center().y()) + 12, startSize.width(), startSize.height());
+	const QSize menuButtonSize = m_pStartButton->minimumSize();
+	const int menuButtonWidth = qMax(1, static_cast<int>(static_cast<double>(menuButtonSize.width()) * sceneScale));
+	const int menuButtonHeight = qMax(1, static_cast<int>(static_cast<double>(menuButtonSize.height()) * sceneScale));
+	auto setMenuButtonGeometry = [&](QToolButton *pButton, double sceneX, double sceneY)
+	{
+		if (pButton == nullptr)
+		{
+			return;
+		}
+		pButton->setGeometry(static_cast<int>(sceneRect.left() + sceneX * sceneScale),
+			static_cast<int>(sceneRect.top() + sceneY * sceneScale), menuButtonWidth, menuButtonHeight);
+	};
 
-	m_pSettingsButton->adjustSize();
-	const QSize settingsSize(qMax(160, m_pSettingsButton->sizeHint().width()),
-		qMax(42, m_pSettingsButton->sizeHint().height()));
-	m_pSettingsButton->setGeometry(
-		static_cast<int>(sceneRect.center().x() - static_cast<double>(settingsSize.width()) / 2.0),
-		static_cast<int>(sceneRect.center().y()) + 64, settingsSize.width(), settingsSize.height());
+	if (state == SpaceGameState::Initial)
+	{
+		const double menuX = 256.0;
+		const double firstMenuY = 287.0;
+		const double menuGapY = 45.0;
+		setMenuButtonGeometry(m_pStartButton, menuX, firstMenuY);
+		setMenuButtonGeometry(m_pHighScoreButton, menuX, firstMenuY + menuGapY);
+		setMenuButtonGeometry(m_pSettingsButton, menuX, firstMenuY + menuGapY * 2.0);
+		setMenuButtonGeometry(m_pExitButton, menuX, firstMenuY + menuGapY * 3.0);
+		return;
+	}
 
-	m_pSettingsSummaryLabel->setMaximumWidth(qMax(260, static_cast<int>(sceneRect.width() - 120.0 * sceneScale)));
-	m_pSettingsSummaryLabel->adjustSize();
-	const QSize summarySize = m_pSettingsSummaryLabel->sizeHint();
-	m_pSettingsSummaryLabel->setGeometry(
-		static_cast<int>(sceneRect.center().x() - static_cast<double>(summarySize.width()) / 2.0),
-		static_cast<int>(sceneRect.center().y()) + 116, summarySize.width(), summarySize.height());
-
-	m_pExitButton->adjustSize();
-	const QSize exitSize(qMax(120, m_pExitButton->sizeHint().width()), qMax(38, m_pExitButton->sizeHint().height()));
-	m_pExitButton->setGeometry(static_cast<int>(sceneRect.right()) - margin - exitSize.width(),
-		static_cast<int>(sceneRect.bottom()) - margin - exitSize.height(), exitSize.width(), exitSize.height());
+	const double menuX = (static_cast<double>(gs_backgroundWidth) - static_cast<double>(menuButtonSize.width())) / 2.0;
+	const double firstMenuY = static_cast<double>(gs_backgroundHeight) / 2.0 + 16.0;
+	const double menuGapY = 52.0;
+	setMenuButtonGeometry(m_pStartButton, menuX, firstMenuY);
+	setMenuButtonGeometry(m_pSettingsButton, menuX, firstMenuY + menuGapY);
+	setMenuButtonGeometry(m_pExitButton, menuX, firstMenuY + menuGapY * 2.0);
 }
 
 void SpaceView::updateScene()
@@ -570,17 +632,10 @@ void SpaceView::updateHud()
 		.arg(model.currentSpeedLevel())
 		.arg(qMax(0, static_cast<int>(std::ceil(model.upgradeCountdownSeconds())))));
 
-	const SpaceSettings &settings = model.settings();
-	m_pSettingsSummaryLabel->setText(tr("Enemies: %1  Speed: %2  Upgrade: %3s  Reward: %4")
-		.arg(settings.maxVisibleEnemies)
-		.arg(settings.speedLevel)
-		.arg(settings.upgradeIntervalSeconds)
-		.arg(settings.rewardEnabled ? tr("On") : tr("Off")));
-
 	switch (model.state())
 	{
 	case SpaceGameState::Initial:
-		m_pOverlayLabel->setText(tr("Press Start to play"));
+		m_pOverlayLabel->clear();
 		break;
 	case SpaceGameState::Playing:
 		m_pOverlayLabel->clear();
@@ -597,11 +652,15 @@ void SpaceView::updateHud()
 void SpaceView::updateControls()
 {
 	const SpaceGameState state = m_pController->model().state();
+	const bool showsBattleHud = state != SpaceGameState::Initial;
+	m_pScoreLabel->setVisible(showsBattleHud);
+	m_pLifeLabel->setVisible(showsBattleHud);
+	m_pCountdownLabel->setVisible(showsBattleHud);
 	m_pOverlayLabel->setVisible(!m_pOverlayLabel->text().isEmpty());
 	m_pStartButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
+	m_pHighScoreButton->setVisible(state == SpaceGameState::Initial);
 	m_pSettingsButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
-	m_pSettingsSummaryLabel->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
-	m_pExitButton->setVisible(true);
+	m_pExitButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
 }
 
 } // namespace typegame

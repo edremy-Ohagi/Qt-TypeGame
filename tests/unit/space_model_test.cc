@@ -28,10 +28,12 @@ private slots:
 	void handlesStateTransitions();
 	void keepsEnemyLettersUnique();
 	void movesAircraftAroundCenterLine();
+	void keepsAircraftInsideCenterSwingRangeAtHighSpeed();
 	void movesMeteorUniformlyDownward();
 	void movesPlayerShipAndReversesAtBounds();
 	void wrongInputSubtractsScore();
 	void correctInputLaunchesBulletAndScoresAfterExplosion();
+	void highDifficultyBulletsGainSpeedAndTurning();
 	void turnsBulletGraduallyTowardMovingTarget();
 	void collisionCostsLifeAndCanEndGame();
 	void updatesUpgradeCountdownAndDifficulty();
@@ -126,6 +128,25 @@ void SpaceModelTest::movesAircraftAroundCenterLine()
 	QVERIFY(NearlyEqual(enemy.y, 5.0));
 }
 
+void SpaceModelTest::keepsAircraftInsideCenterSwingRangeAtHighSpeed()
+{
+	SpaceModel model;
+	model.start();
+
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 372.0, -120.0, 78.0, 58.0, 1.0, 900.0, 900.0, 1800.0,
+		QChar('R')));
+
+	for (int index = 0; index < 240; ++index)
+	{
+		QVERIFY(model.advance(0.05, 800, 600));
+		QCOMPARE(model.enemies().size(), 1);
+
+		const SpaceEnemy enemy = model.enemies().first();
+		QVERIFY(enemy.x >= 128.0);
+		QVERIFY(enemy.x + enemy.width <= 672.0);
+	}
+}
+
 void SpaceModelTest::movesMeteorUniformlyDownward()
 {
 	SpaceModel model;
@@ -182,8 +203,8 @@ void SpaceModelTest::correctInputLaunchesBulletAndScoresAfterExplosion()
 	QVERIFY(result.bulletFired);
 	QVERIFY(!result.wrongInput);
 	QCOMPARE(model.bullets().size(), 1);
-	QVERIFY(model.bullets().first().speed >= 500.0);
-	QVERIFY(model.bullets().first().turnAcceleration >= 1000.0);
+	QVERIFY(model.bullets().first().speed >= 740.0);
+	QVERIFY(model.bullets().first().turnAcceleration >= 2000.0);
 	QCOMPARE(model.score(), 0);
 
 	for (int index = 0; index < 80 && model.score() == 0; ++index)
@@ -193,6 +214,25 @@ void SpaceModelTest::correctInputLaunchesBulletAndScoresAfterExplosion()
 
 	QCOMPARE(model.score(), 10);
 	QVERIFY(model.bullets().isEmpty());
+}
+
+void SpaceModelTest::highDifficultyBulletsGainSpeedAndTurning()
+{
+	SpaceSettings settings;
+	settings.speedLevel = 10;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+
+	const SpacePlayerShip ship = model.playerShip();
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, ship.x + ship.width / 2.0 - 30.0, 260.0, 78.0, 58.0, 1.0,
+		120.0, 260.0, 160.0, QChar('F')));
+
+	QVERIFY(model.handleKey(QChar('F')).bulletFired);
+	QCOMPARE(model.bullets().size(), 1);
+	QVERIFY(model.bullets().first().speed >= 960.0);
+	QVERIFY(model.bullets().first().turnAcceleration >= 2950.0);
 }
 
 void SpaceModelTest::turnsBulletGraduallyTowardMovingTarget()
