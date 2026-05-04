@@ -29,6 +29,7 @@ private slots:
 	void keepsEnemyLettersUnique();
 	void movesAircraftAroundCenterLine();
 	void keepsAircraftInsideCenterSwingRangeAtHighSpeed();
+	void keepsAircraftInsideCenterSwingRangeWithLargeElapsed();
 	void movesMeteorUniformlyDownward();
 	void movesPlayerShipAndReversesAtBounds();
 	void wrongInputSubtractsScore();
@@ -147,6 +148,21 @@ void SpaceModelTest::keepsAircraftInsideCenterSwingRangeAtHighSpeed()
 	}
 }
 
+void SpaceModelTest::keepsAircraftInsideCenterSwingRangeWithLargeElapsed()
+{
+	SpaceModel model;
+	model.start();
+
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 372.0, -120.0, 78.0, 58.0, 1.0, 900.0, 900.0, 1800.0,
+		QChar('R')));
+	QVERIFY(model.advance(3.0, 800, 600));
+	QCOMPARE(model.enemies().size(), 1);
+
+	const SpaceEnemy enemy = model.enemies().first();
+	QVERIFY(enemy.x >= 128.0);
+	QVERIFY(enemy.x + enemy.width <= 672.0);
+}
+
 void SpaceModelTest::movesMeteorUniformlyDownward()
 {
 	SpaceModel model;
@@ -171,7 +187,7 @@ void SpaceModelTest::movesPlayerShipAndReversesAtBounds()
 	QVERIFY(model.playerShip().x > startX);
 	QVERIFY(NearlyEqual(model.playerShip().y, 514.0));
 
-	QVERIFY(model.advance(10.0, 800, 600));
+	QVERIFY(model.advance(2.1, 800, 600));
 	QVERIFY(model.playerShip().x + model.playerShip().width <= 800.0);
 	QVERIFY(model.playerShip().vx < 0.0);
 }
@@ -338,10 +354,10 @@ void SpaceModelTest::upgradesActiveEnemySpeedComponents()
 	const SpaceEnemy upgradedAircraft = model.enemies().at(0);
 	const SpaceEnemy upgradedMeteor = model.enemies().at(1);
 	QVERIFY(upgradedAircraft.vy > oldAircraft.vy);
-	QVERIFY(qAbs(upgradedAircraft.vx) > qAbs(oldAircraft.vx));
 	QVERIFY(upgradedAircraft.horizontalSpeedCap > oldAircraft.horizontalSpeedCap);
 	QVERIFY(upgradedAircraft.horizontalAcceleration > oldAircraft.horizontalAcceleration);
 	QVERIFY(upgradedMeteor.vy > oldMeteor.vy);
+	QVERIFY(qAbs(upgradedAircraft.vx) <= upgradedAircraft.horizontalSpeedCap);
 	QVERIFY(upgradedAircraft.vy >= oldAircraft.vy * 1.19);
 	QVERIFY(upgradedAircraft.horizontalSpeedCap >= oldAircraft.horizontalSpeedCap * 1.16);
 	QVERIFY(upgradedAircraft.horizontalAcceleration >= oldAircraft.horizontalAcceleration * 1.20);

@@ -171,6 +171,10 @@ Accuracy: %3%</source>
 			<translation>开始游戏</translation>
 		</message>
 		<message>
+			<source>Return</source>
+			<translation>返回</translation>
+		</message>
+		<message>
 			<source>Option</source>
 			<translation>设置</translation>
 		</message>

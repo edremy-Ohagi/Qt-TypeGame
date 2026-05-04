@@ -19,6 +19,7 @@ const double gs_bulletHitRadius = 16.0;
 const double gs_bulletEscapeMargin = 160.0;
 const double gs_bulletSpeedLevelBonus = 32.0;
 const double gs_bulletTurnAccelerationLevelBonus = 130.0;
+const double gs_maximumAdvanceStepSeconds = 0.05;
 const double gs_aircraftCenterRangeRatio = 0.26;
 const double gs_aircraftMinimumCenterRange = 130.0;
 const double gs_aircraftMaximumCenterRange = 220.0;
@@ -333,8 +334,22 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 		return false;
 	}
 
-	bool changed = updateUpgradeCountdown(safeElapsedSeconds);
-	movePlayerShip(safeElapsedSeconds, sceneWidth, sceneHeight);
+	bool changed = false;
+	double remainingSeconds = safeElapsedSeconds;
+	while (remainingSeconds > 0.0001 && m_state == SpaceGameState::Playing)
+	{
+		const double stepSeconds = qMin(gs_maximumAdvanceStepSeconds, remainingSeconds);
+		changed = advanceStep(stepSeconds, sceneWidth, sceneHeight) || changed;
+		remainingSeconds -= stepSeconds;
+	}
+
+	return changed;
+}
+
+bool SpaceModel::advanceStep(double elapsedSeconds, int sceneWidth, int sceneHeight)
+{
+	bool changed = updateUpgradeCountdown(elapsedSeconds);
+	movePlayerShip(elapsedSeconds, sceneWidth, sceneHeight);
 	changed = true;
 
 	QVector<SpaceEnemy> activeEnemies;
@@ -344,7 +359,7 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 	{
 		if (enemy.state == SpaceEnemyState::Exploding)
 		{
-			enemy.explosionElapsedSeconds += safeElapsedSeconds;
+			enemy.explosionElapsedSeconds += elapsedSeconds;
 			if (enemy.explosionElapsedSeconds >= gs_explosionDurationSeconds)
 			{
 				if (enemy.awardsScoreOnExplosion)
@@ -362,11 +377,11 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 
 		if (enemy.type == SpaceEnemyType::Aircraft)
 		{
-			moveAircraft(&enemy, safeElapsedSeconds, sceneWidth);
+			moveAircraft(&enemy, elapsedSeconds, sceneWidth);
 		}
 		else
 		{
-			moveMeteor(&enemy, safeElapsedSeconds);
+			moveMeteor(&enemy, elapsedSeconds);
 		}
 
 		if (enemyCollidesWithPlayer(enemy))
@@ -405,7 +420,7 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 		return true;
 	}
 
-	updateBullets(safeElapsedSeconds, sceneWidth, sceneHeight);
+	updateBullets(elapsedSeconds, sceneWidth, sceneHeight);
 	if (m_state == SpaceGameState::End)
 	{
 		clearForGameOver();

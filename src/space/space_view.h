@@ -55,6 +55,7 @@ private:
 	QLabel *m_pCountdownLabel;
 	QLabel *m_pOverlayLabel;
 	QToolButton *m_pStartButton;
+	QToolButton *m_pReturnButton;
 	QToolButton *m_pHighScoreButton;
 	QToolButton *m_pSettingsButton;
 	QToolButton *m_pExitButton;

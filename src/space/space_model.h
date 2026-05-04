@@ -133,6 +133,7 @@ public:
 	bool advance(double elapsedSeconds, int sceneWidth, int sceneHeight);
 
 private:
+	bool advanceStep(double elapsedSeconds, int sceneWidth, int sceneHeight);
 	bool hasActiveEnemyLetter(QChar letter) const;
 	int activeEnemyIndexByLetter(QChar letter) const;
 	int activeEnemyIndexById(int enemyId) const;

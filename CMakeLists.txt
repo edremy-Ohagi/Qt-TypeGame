@@ -192,3 +192,45 @@ endif()
 
 add_test(NAME space_model_test COMMAND space_model_test)
 
+add_executable(space_view_test
+	tests/unit/space_view_test.cc
+	src/common/resources/resource_service.h
+	src/common/resources/resource_service.cc
+	src/space/space_controller.h
+	src/space/space_controller.cc
+	src/space/space_model.h
+	src/space/space_model.cc
+	src/space/space_view.h
+	src/space/space_view.cc
+	${TYPEGAME_RESOURCE_SOURCES}
+)
+
+target_include_directories(space_view_test
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(space_view_test
+	PRIVATE
+		Qt5::Test
+		Qt5::Widgets
+)
+
+if(MSVC)
+	target_compile_options(space_view_test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+if(WIN32)
+	add_custom_command(TARGET space_view_test POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Test>
+			$<TARGET_FILE:Qt5::Widgets>
+			"$<TARGET_FILE_DIR:space_view_test>"
+		VERBATIM
+	)
+endif()
+
+add_test(NAME space_view_test COMMAND space_view_test)
+

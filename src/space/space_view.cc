@@ -314,6 +314,7 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pCountdownLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
 	, m_pStartButton(nullptr)
+	, m_pReturnButton(nullptr)
 	, m_pHighScoreButton(nullptr)
 	, m_pSettingsButton(nullptr)
 	, m_pExitButton(nullptr)
@@ -336,11 +337,11 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	const QRectF sceneRect = SceneRectForSize(size());
 	const double sceneScale = SceneScaleForSize(size());
 	const SpaceModel &model = m_pController->model();
-	const bool isTitleScene = model.state() == SpaceGameState::Initial;
+	const bool isMenuScene = model.state() == SpaceGameState::Initial || model.state() == SpaceGameState::Paused;
 	const bool isGameOverScene = model.state() == SpaceGameState::End;
-	DrawScaledPixmap(&painter, isTitleScene ? ResourceId::SpaceMainMenuBackground : ResourceId::SpaceBackground,
+	DrawScaledPixmap(&painter, isMenuScene ? ResourceId::SpaceMainMenuBackground : ResourceId::SpaceBackground,
 		sceneRect);
-	if (isTitleScene)
+	if (isMenuScene)
 	{
 		return;
 	}
@@ -463,11 +464,23 @@ void SpaceView::keyPressEvent(QKeyEvent *pEvent)
 
 	if (pEvent->key() == Qt::Key_Escape)
 	{
-		const SpaceGameState previousState = m_pController->model().state();
-		m_pController->resetGame();
-		if (previousState == SpaceGameState::Initial)
+		if (!pEvent->isAutoRepeat())
 		{
-			emit exitRequested();
+			switch (m_pController->model().state())
+			{
+			case SpaceGameState::Initial:
+				m_pController->resetGame();
+				emit exitRequested();
+				break;
+			case SpaceGameState::Playing:
+				m_pController->pauseGame();
+				break;
+			case SpaceGameState::Paused:
+				m_pController->resumeGame();
+				break;
+			case SpaceGameState::End:
+				break;
+			}
 		}
 		pEvent->accept();
 		return;
@@ -551,6 +564,7 @@ void SpaceView::initUi()
 	m_pOverlayLabel->setAlignment(Qt::AlignCenter);
 
 	m_pStartButton = createMenuButton(ResourceId::SpaceStart, tr("Start Game"));
+	m_pReturnButton = createMenuButton(ResourceId::SpaceReturn, tr("Return"));
 	m_pHighScoreButton = createMenuButton(ResourceId::SpaceHighScore, tr("High Score"));
 	m_pSettingsButton = createMenuButton(ResourceId::SpaceOption, tr("Option"));
 	m_pExitButton = createMenuButton(ResourceId::SpaceExit, tr("Exit"));
@@ -558,6 +572,11 @@ void SpaceView::initUi()
 	connect(m_pStartButton, &QToolButton::clicked, this, [this]()
 	{
 		m_pController->startGame();
+		setFocus();
+	});
+	connect(m_pReturnButton, &QToolButton::clicked, this, [this]()
+	{
+		m_pController->resumeGame();
 		setFocus();
 	});
 	connect(m_pHighScoreButton, &QToolButton::clicked, this, [this]()
@@ -572,8 +591,18 @@ void SpaceView::initUi()
 	});
 	connect(m_pExitButton, &QToolButton::clicked, this, [this]()
 	{
-		m_pController->resetGame();
-		emit exitRequested();
+		if (m_pController->model().state() == SpaceGameState::Paused)
+		{
+			m_pController->resetGame();
+			setFocus();
+			return;
+		}
+
+		if (m_pController->model().state() == SpaceGameState::Initial)
+		{
+			m_pController->resetGame();
+			emit exitRequested();
+		}
 	});
 	connect(m_pController, &SpaceController::sceneChanged, this, [this]()
 	{
@@ -660,12 +689,12 @@ void SpaceView::layoutChildren()
 			static_cast<int>(sceneRect.top() + sceneY * sceneScale), menuButtonWidth, menuButtonHeight);
 	};
 
-	if (state == SpaceGameState::Initial)
+	if (state == SpaceGameState::Initial || state == SpaceGameState::Paused)
 	{
 		const double menuX = 256.0;
 		const double firstMenuY = 287.0;
 		const double menuGapY = 45.0;
-		setMenuButtonGeometry(m_pStartButton, menuX, firstMenuY);
+		setMenuButtonGeometry(state == SpaceGameState::Initial ? m_pStartButton : m_pReturnButton, menuX, firstMenuY);
 		setMenuButtonGeometry(m_pHighScoreButton, menuX, firstMenuY + menuGapY);
 		setMenuButtonGeometry(m_pSettingsButton, menuX, firstMenuY + menuGapY * 2.0);
 		setMenuButtonGeometry(m_pExitButton, menuX, firstMenuY + menuGapY * 3.0);
@@ -715,7 +744,7 @@ void SpaceView::updateHud()
 		m_pOverlayLabel->clear();
 		break;
 	case SpaceGameState::Paused:
-		m_pOverlayLabel->setText(tr("Paused"));
+		m_pOverlayLabel->clear();
 		break;
 	case SpaceGameState::End:
 		m_pOverlayLabel->clear();
@@ -726,15 +755,16 @@ void SpaceView::updateHud()
 void SpaceView::updateControls()
 {
 	const SpaceGameState state = m_pController->model().state();
-	const bool showsBattleHud = state == SpaceGameState::Playing || state == SpaceGameState::Paused;
+	const bool showsBattleHud = state == SpaceGameState::Playing;
 	m_pScoreLabel->setVisible(showsBattleHud);
 	m_pLifeLabel->setVisible(showsBattleHud);
 	m_pCountdownLabel->setVisible(showsBattleHud);
 	m_pOverlayLabel->setVisible(!m_pOverlayLabel->text().isEmpty());
 	m_pStartButton->setVisible(state == SpaceGameState::Initial);
-	m_pHighScoreButton->setVisible(state == SpaceGameState::Initial);
-	m_pSettingsButton->setVisible(state == SpaceGameState::Initial);
-	m_pExitButton->setVisible(state == SpaceGameState::Initial);
+	m_pReturnButton->setVisible(state == SpaceGameState::Paused);
+	m_pHighScoreButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::Paused);
+	m_pSettingsButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::Paused);
+	m_pExitButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::Paused);
 }
 
 } // namespace typegame
