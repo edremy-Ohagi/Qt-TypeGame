@@ -243,7 +243,7 @@ QVector<QChar> SpaceModel::availableLetters() const
 	for (ushort code = 'A'; code <= 'Z'; ++code)
 	{
 		const QChar letter(code);
-		if (!hasActiveEnemyLetter(letter))
+		if (!hasVisibleEnemyLetter(letter))
 		{
 			letters.append(letter);
 		}
@@ -261,7 +261,7 @@ bool SpaceModel::spawnEnemy(SpaceEnemyType type, double x, double y, double widt
 	}
 
 	const QChar normalizedLetter = letter.toUpper();
-	if (!normalizedLetter.isLetter() || hasActiveEnemyLetter(normalizedLetter))
+	if (!normalizedLetter.isLetter() || hasVisibleEnemyLetter(normalizedLetter))
 	{
 		return false;
 	}
@@ -430,12 +430,12 @@ bool SpaceModel::advanceStep(double elapsedSeconds, int sceneWidth, int sceneHei
 	return changed;
 }
 
-bool SpaceModel::hasActiveEnemyLetter(QChar letter) const
+bool SpaceModel::hasVisibleEnemyLetter(QChar letter) const
 {
 	const QChar normalizedLetter = letter.toUpper();
 	for (const SpaceEnemy &enemy : m_enemies)
 	{
-		if (enemy.state == SpaceEnemyState::Active && enemy.letter == normalizedLetter)
+		if (enemy.letter == normalizedLetter)
 		{
 			return true;
 		}

@@ -189,6 +189,8 @@ void AppleModelTest::countsFailuresAtSeventyPercentHeight()
 	QCOMPARE(model.accuracy(), 0.0);
 	QCOMPARE(model.apples().size(), 1);
 	QCOMPARE(model.apples().first().state, AppleEntityState::Breaking);
+	QVERIFY(!model.availableLetters().contains(QChar('E')));
+	QVERIFY(!model.spawnApple(50.0, 0.0, 20.0, QChar('E')));
 
 	QVERIFY(model.advance(1.0, 1000));
 	QVERIFY(model.apples().isEmpty());

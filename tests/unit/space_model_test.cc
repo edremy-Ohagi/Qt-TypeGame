@@ -61,6 +61,7 @@ private slots:
 	void handlesStateTransitions();
 	void rotatesLettersThroughFairDeck();
 	void keepsEnemyLettersUnique();
+	void reservesExplodingEnemyLettersUntilRemoved();
 	void movesAircraftAroundCenterLine();
 	void keepsAircraftSwingAmplitudeSimilarAcrossSpeedLevels();
 	void keepsAircraftInsideCenterSwingRangeAtHighSpeed();
@@ -171,6 +172,28 @@ void SpaceModelTest::keepsEnemyLettersUnique()
 	QCOMPARE(model.enemies().size(), 2);
 	QVERIFY(!model.availableLetters().contains(QChar('A')));
 	QVERIFY(!model.availableLetters().contains(QChar('B')));
+}
+
+void SpaceModelTest::reservesExplodingEnemyLettersUntilRemoved()
+{
+	SpaceSettings settings;
+	settings.maxVisibleEnemies = 3;
+	settings.normalize();
+
+	SpaceModel model(settings);
+	model.start();
+
+	const SpacePlayerShip ship = model.playerShip();
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, ship.x, ship.y, 64.0, 64.0, 1.0, 0.0, 0.0, 0.0,
+		QChar('A')));
+	QVERIFY(model.advance(0.01, 800, 600));
+	QCOMPARE(model.enemies().size(), 1);
+	QCOMPARE(model.enemies().first().state, SpaceEnemyState::Exploding);
+	QVERIFY(!model.availableLetters().contains(QChar('A')));
+	QVERIFY(!model.spawnEnemy(SpaceEnemyType::Aircraft, 20.0, -58.0, 78.0, 58.0, 40.0, 20.0, 80.0, 100.0,
+		QChar('A')));
+	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 20.0, -58.0, 78.0, 58.0, 40.0, 20.0, 80.0, 100.0,
+		QChar('B')));
 }
 
 void SpaceModelTest::movesAircraftAroundCenterLine()

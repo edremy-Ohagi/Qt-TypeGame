@@ -134,7 +134,7 @@ public:
 
 private:
 	bool advanceStep(double elapsedSeconds, int sceneWidth, int sceneHeight);
-	bool hasActiveEnemyLetter(QChar letter) const;
+	bool hasVisibleEnemyLetter(QChar letter) const;
 	int activeEnemyIndexByLetter(QChar letter) const;
 	int activeEnemyIndexById(int enemyId) const;
 	bool hasActiveBulletForTarget(int enemyId) const;
