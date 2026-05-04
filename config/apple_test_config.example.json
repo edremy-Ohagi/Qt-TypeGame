@@ -4,7 +4,7 @@
 	"settings": {
 		"level": 3,
 		"maxVisibleApples": 3,
-		"targetSuccessCount": 20,
+		"targetSuccessCount": 10,
 		"failureLimit": 10,
 		"soundEnabled": false
 	},

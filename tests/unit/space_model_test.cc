@@ -182,6 +182,8 @@ void SpaceModelTest::correctInputLaunchesBulletAndScoresAfterExplosion()
 	QVERIFY(result.bulletFired);
 	QVERIFY(!result.wrongInput);
 	QCOMPARE(model.bullets().size(), 1);
+	QVERIFY(model.bullets().first().speed >= 500.0);
+	QVERIFY(model.bullets().first().turnAcceleration >= 1000.0);
 	QCOMPARE(model.score(), 0);
 
 	for (int index = 0; index < 80 && model.score() == 0; ++index)
@@ -300,6 +302,10 @@ void SpaceModelTest::upgradesActiveEnemySpeedComponents()
 	QVERIFY(upgradedAircraft.horizontalSpeedCap > oldAircraft.horizontalSpeedCap);
 	QVERIFY(upgradedAircraft.horizontalAcceleration > oldAircraft.horizontalAcceleration);
 	QVERIFY(upgradedMeteor.vy > oldMeteor.vy);
+	QVERIFY(upgradedAircraft.vy >= oldAircraft.vy * 1.19);
+	QVERIFY(upgradedAircraft.horizontalSpeedCap >= oldAircraft.horizontalSpeedCap * 1.16);
+	QVERIFY(upgradedAircraft.horizontalAcceleration >= oldAircraft.horizontalAcceleration * 1.20);
+	QVERIFY(upgradedMeteor.vy >= oldMeteor.vy * 1.19);
 	QCOMPARE(upgradedMeteor.horizontalSpeedCap, 0.0);
 	QCOMPARE(upgradedMeteor.horizontalAcceleration, 0.0);
 }

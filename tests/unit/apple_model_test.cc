@@ -69,7 +69,7 @@ void AppleModelTest::normalizesSettings()
 
 	QCOMPARE(settings.level, 10);
 	QCOMPARE(settings.maxVisibleApples, 1);
-	QCOMPARE(settings.targetSuccessCount, 20);
+	QCOMPARE(settings.targetSuccessCount, 10);
 	QCOMPARE(settings.failureLimit, 5);
 	QVERIFY(!settings.soundEnabled);
 
@@ -147,7 +147,7 @@ void AppleModelTest::keepsActiveLettersUnique()
 void AppleModelTest::countsSuccessAndAccuracy()
 {
 	AppleSettings settings;
-	settings.targetSuccessCount = 20;
+	settings.targetSuccessCount = 10;
 	settings.normalize();
 
 	AppleModel model(settings);
@@ -160,13 +160,13 @@ void AppleModelTest::countsSuccessAndAccuracy()
 	QCOMPARE(model.failureCount(), 0);
 	QCOMPARE(model.state(), AppleGameState::Playing);
 
-	for (ushort code = 'D'; code <= 'V'; ++code)
+	for (ushort code = 'D'; code <= 'L'; ++code)
 	{
 		const QChar letter(code);
 		QVERIFY(model.spawnApple(10.0, 0.0, 20.0, letter));
 		QVERIFY(model.matchLetter(letter));
 	}
-	QCOMPARE(model.successCount(), 20);
+	QCOMPARE(model.successCount(), 10);
 	QCOMPARE(model.state(), AppleGameState::End);
 	QCOMPARE(model.accuracy(), 100.0);
 }
@@ -221,7 +221,7 @@ void AppleModelTest::writesAppleCommandLineResult()
 		"settings": {
 			"level": 3,
 			"maxVisibleApples": 3,
-			"targetSuccessCount": 20,
+			"targetSuccessCount": 10,
 			"failureLimit": 10,
 			"soundEnabled": false
 		},
@@ -281,7 +281,7 @@ void AppleModelTest::rejectsMissingAppleLetters()
 		"settings": {
 			"level": 3,
 			"maxVisibleApples": 3,
-			"targetSuccessCount": 20,
+			"targetSuccessCount": 10,
 			"failureLimit": 10
 		},
 		"testConfig": {
@@ -314,7 +314,7 @@ void AppleModelTest::replaysScriptedAppleInputs()
 		"settings": {
 			"level": 3,
 			"maxVisibleApples": 3,
-			"targetSuccessCount": 20,
+			"targetSuccessCount": 10,
 			"failureLimit": 10,
 			"soundEnabled": false
 		},
@@ -354,7 +354,7 @@ void AppleModelTest::reportsOutputWriteFailure()
 		"settings": {
 			"level": 3,
 			"maxVisibleApples": 3,
-			"targetSuccessCount": 20,
+			"targetSuccessCount": 10,
 			"failureLimit": 10
 		},
 		"testGameDuration": 1,

@@ -77,8 +77,8 @@ struct SpaceBullet
 	double height = 14.0;
 	double vx = 0.0;
 	double vy = 0.0;
-	double speed = 360.0;
-	double turnAcceleration = 680.0;
+	double speed = 520.0;
+	double turnAcceleration = 1120.0;
 	bool active = false;
 };
 

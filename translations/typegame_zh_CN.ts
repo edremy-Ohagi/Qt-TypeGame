@@ -191,6 +191,22 @@ Accuracy: %3%</source>
 			<translation>升级：%1 秒</translation>
 		</message>
 		<message>
+			<source>Level: %1  Upgrade: %2s</source>
+			<translation>等级：%1  升级：%2 秒</translation>
+		</message>
+		<message>
+			<source>Enemies: %1  Speed: %2  Upgrade: %3s  Reward: %4</source>
+			<translation>敌机：%1  速度：%2  升级：%3 秒  奖励：%4</translation>
+		</message>
+		<message>
+			<source>On</source>
+			<translation>开</translation>
+		</message>
+		<message>
+			<source>Off</source>
+			<translation>关</translation>
+		</message>
+		<message>
 			<source>Press Start to play</source>
 			<translation>点击开始进入游戏</translation>
 		</message>

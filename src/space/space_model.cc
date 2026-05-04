@@ -17,9 +17,9 @@ const double gs_collisionInsetRatio = 0.18;
 const double gs_bulletSpawnShipHeightRatio = 0.18;
 const double gs_bulletHitRadius = 16.0;
 const double gs_bulletEscapeMargin = 80.0;
-const double gs_verticalSpeedUpgradeRatio = 0.16;
-const double gs_horizontalSpeedUpgradeRatio = 0.14;
-const double gs_horizontalAccelerationUpgradeRatio = 0.18;
+const double gs_verticalSpeedUpgradeRatio = 0.20;
+const double gs_horizontalSpeedUpgradeRatio = 0.17;
+const double gs_horizontalAccelerationUpgradeRatio = 0.22;
 
 double ClampSpeed(double speed, double speedCap)
 {

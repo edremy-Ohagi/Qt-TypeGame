@@ -150,7 +150,7 @@ private:
 		pFormLayout->addRow(tr("Max Visible Apples"), m_pMaxApplesSpinBox);
 
 		m_pTargetSpinBox = new QSpinBox(this);
-		m_pTargetSpinBox->setRange(20, 1000);
+		m_pTargetSpinBox->setRange(10, 1000);
 		pFormLayout->addRow(tr("Target Success Count"), m_pTargetSpinBox);
 
 		m_pFailureLimitSpinBox = new QSpinBox(this);

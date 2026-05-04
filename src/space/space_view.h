@@ -54,6 +54,7 @@ private:
 	QLabel *m_pLifeLabel;
 	QLabel *m_pCountdownLabel;
 	QLabel *m_pOverlayLabel;
+	QLabel *m_pSettingsSummaryLabel;
 	QToolButton *m_pStartButton;
 	QToolButton *m_pSettingsButton;
 	QToolButton *m_pExitButton;

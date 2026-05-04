@@ -216,6 +216,7 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pLifeLabel(nullptr)
 	, m_pCountdownLabel(nullptr)
 	, m_pOverlayLabel(nullptr)
+	, m_pSettingsSummaryLabel(nullptr)
 	, m_pStartButton(nullptr)
 	, m_pSettingsButton(nullptr)
 	, m_pExitButton(nullptr)
@@ -384,6 +385,15 @@ void SpaceView::initUi()
 		"  font-size: 24px;"
 		"  font-weight: 700;"
 		"}"
+		"QLabel#spaceSettingsSummaryLabel {"
+		"  color: #d8e9ff;"
+		"  background-color: rgba(8, 18, 42, 150);"
+		"  border: 1px solid rgba(142, 190, 255, 110);"
+		"  border-radius: 4px;"
+		"  padding: 6px 12px;"
+		"  font-size: 13px;"
+		"  font-weight: 600;"
+		"}"
 		"QToolButton#spaceMenuButton {"
 		"  color: #ffffff;"
 		"  background-color: rgba(39, 107, 215, 210);"
@@ -413,6 +423,10 @@ void SpaceView::initUi()
 	m_pOverlayLabel = new QLabel(this);
 	m_pOverlayLabel->setObjectName(QStringLiteral("spaceOverlayLabel"));
 	m_pOverlayLabel->setAlignment(Qt::AlignCenter);
+
+	m_pSettingsSummaryLabel = new QLabel(this);
+	m_pSettingsSummaryLabel->setObjectName(QStringLiteral("spaceSettingsSummaryLabel"));
+	m_pSettingsSummaryLabel->setAlignment(Qt::AlignCenter);
 
 	m_pStartButton = createMenuButton(tr("Start Game"));
 	m_pSettingsButton = createMenuButton(tr("Option"));
@@ -494,7 +508,7 @@ void SpaceView::layoutChildren()
 		static_cast<int>(sceneRect.top()) + margin + 22, lifeLabelWidth, m_pLifeLabel->sizeHint().height());
 
 	m_pCountdownLabel->adjustSize();
-	const int countdownWidth = qMax(150, m_pCountdownLabel->sizeHint().width());
+	const int countdownWidth = qMax(220, m_pCountdownLabel->sizeHint().width());
 	m_pCountdownLabel->setGeometry(static_cast<int>(sceneRect.right()) - margin - countdownWidth,
 		static_cast<int>(sceneRect.top()) + margin, countdownWidth, m_pCountdownLabel->sizeHint().height());
 
@@ -516,6 +530,13 @@ void SpaceView::layoutChildren()
 	m_pSettingsButton->setGeometry(
 		static_cast<int>(sceneRect.center().x() - static_cast<double>(settingsSize.width()) / 2.0),
 		static_cast<int>(sceneRect.center().y()) + 64, settingsSize.width(), settingsSize.height());
+
+	m_pSettingsSummaryLabel->setMaximumWidth(qMax(260, static_cast<int>(sceneRect.width() - 120.0 * sceneScale)));
+	m_pSettingsSummaryLabel->adjustSize();
+	const QSize summarySize = m_pSettingsSummaryLabel->sizeHint();
+	m_pSettingsSummaryLabel->setGeometry(
+		static_cast<int>(sceneRect.center().x() - static_cast<double>(summarySize.width()) / 2.0),
+		static_cast<int>(sceneRect.center().y()) + 116, summarySize.width(), summarySize.height());
 
 	m_pExitButton->adjustSize();
 	const QSize exitSize(qMax(120, m_pExitButton->sizeHint().width()), qMax(38, m_pExitButton->sizeHint().height()));
@@ -545,8 +566,16 @@ void SpaceView::updateHud()
 	const SpaceModel &model = m_pController->model();
 	m_pScoreLabel->setText(tr("Score: %1").arg(model.score()));
 	m_pLifeLabel->setText(tr("Life: %1/%2").arg(model.life()).arg(model.maxLife()));
-	m_pCountdownLabel->setText(tr("Upgrade: %1s")
+	m_pCountdownLabel->setText(tr("Level: %1  Upgrade: %2s")
+		.arg(model.currentSpeedLevel())
 		.arg(qMax(0, static_cast<int>(std::ceil(model.upgradeCountdownSeconds())))));
+
+	const SpaceSettings &settings = model.settings();
+	m_pSettingsSummaryLabel->setText(tr("Enemies: %1  Speed: %2  Upgrade: %3s  Reward: %4")
+		.arg(settings.maxVisibleEnemies)
+		.arg(settings.speedLevel)
+		.arg(settings.upgradeIntervalSeconds)
+		.arg(settings.rewardEnabled ? tr("On") : tr("Off")));
 
 	switch (model.state())
 	{
@@ -571,6 +600,7 @@ void SpaceView::updateControls()
 	m_pOverlayLabel->setVisible(!m_pOverlayLabel->text().isEmpty());
 	m_pStartButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
 	m_pSettingsButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
+	m_pSettingsSummaryLabel->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::End);
 	m_pExitButton->setVisible(true);
 }
 

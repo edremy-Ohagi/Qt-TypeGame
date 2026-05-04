@@ -1,5 +1,7 @@
 #include "space/space_controller.h"
 
+#include <cmath>
+
 #include <QRandomGenerator>
 #include <QTimer>
 #include <QtGlobal>
@@ -14,6 +16,13 @@ const int gs_meteorDrawSize = 64;
 const int gs_shipDrawWidth = 82;
 const int gs_shipDrawHeight = 62;
 const int gs_spawnMargin = 24;
+
+double SmoothSpeedFactor(int speedLevel)
+{
+	const double level = static_cast<double>(qBound(1, speedLevel, 10));
+	const double highLevel = qMax(0.0, level - 3.0);
+	return level + std::pow(highLevel, 1.45) * 0.40;
+}
 
 } // namespace
 
@@ -261,27 +270,32 @@ SpaceEnemyType SpaceController::nextEnemyType() const
 
 double SpaceController::aircraftVerticalSpeed() const
 {
-	return 38.0 + static_cast<double>(m_model.currentSpeedLevel()) * 8.0;
+	const double speedFactor = SmoothSpeedFactor(m_model.currentSpeedLevel());
+	return 38.0 + speedFactor * 8.0;
 }
 
 double SpaceController::meteorVerticalSpeed() const
 {
-	return 24.0 + static_cast<double>(m_model.currentSpeedLevel()) * 3.0;
+	const double speedFactor = SmoothSpeedFactor(m_model.currentSpeedLevel());
+	return 24.0 + speedFactor * 4.0;
 }
 
 double SpaceController::aircraftHorizontalSpeedCap() const
 {
-	return 130.0 + static_cast<double>(m_model.currentSpeedLevel()) * 18.0;
+	const double speedFactor = SmoothSpeedFactor(m_model.currentSpeedLevel());
+	return 130.0 + speedFactor * 20.0;
 }
 
 double SpaceController::aircraftHorizontalAcceleration() const
 {
-	return 60.0 + static_cast<double>(m_model.currentSpeedLevel()) * 8.0;
+	const double speedFactor = SmoothSpeedFactor(m_model.currentSpeedLevel());
+	return 60.0 + speedFactor * 10.0;
 }
 
 int SpaceController::spawnIntervalMilliseconds() const
 {
-	return qMax(420, 1250 - m_model.currentSpeedLevel() * 70);
+	const double speedFactor = SmoothSpeedFactor(m_model.currentSpeedLevel());
+	return qMax(360, 1260 - static_cast<int>(std::round(speedFactor * 75.0)));
 }
 
 } // namespace typegame

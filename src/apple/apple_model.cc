@@ -19,7 +19,7 @@ void AppleSettings::normalize()
 {
 	level = qBound(1, level, 10);
 	maxVisibleApples = qBound(1, maxVisibleApples, 5);
-	targetSuccessCount = qBound(20, targetSuccessCount, 1000);
+	targetSuccessCount = qBound(10, targetSuccessCount, 1000);
 	failureLimit = qBound(5, failureLimit, 50);
 }
 
