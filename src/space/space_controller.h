@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QSize>
+#include <QStringList>
 
 #include "common/core/letter_deck.h"
 #include "space/space_model.h"
@@ -58,6 +59,10 @@ private:
 	void spawnEnemy();
 	void requestRewardWord();
 	void requestLocalRewardWord();
+	void prefetchRewardWords();
+	bool spawnCachedRewardWord();
+	void clearRewardWordCache();
+	bool rewardPrefetchRequestStillMatchesSettings() const;
 	void handleRemoteRewardWordReady(const QString &word);
 	void handleRemoteRewardWordFailed(const QString &reason);
 	void handleLocalRewardWordReady(const QString &word);
@@ -83,7 +88,10 @@ private:
 	LetterDeck m_letterDeck;
 	int m_spawnCount;
 	bool m_wordRequestPending;
+	bool m_prefetchRequestPending;
 	WordProviderRequest m_pendingWordRequest;
+	WordProviderRequest m_pendingPrefetchRequest;
+	QStringList m_cachedRemoteRewardWords;
 };
 
 } // namespace typegame

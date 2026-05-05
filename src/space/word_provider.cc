@@ -24,6 +24,8 @@ const int gs_minimumRewardWordMaximumLength = 3;
 const int gs_maximumRewardWordMaximumLength = 12;
 const int gs_minimumTimeoutMilliseconds = 1000;
 const int gs_maximumTimeoutMilliseconds = 10000;
+const int gs_minimumMaxTokens = 4;
+const int gs_maximumMaxTokens = 64;
 const char *gs_allWordsDomain = "all";
 const char *gs_randomDomain = "random";
 
@@ -316,6 +318,38 @@ void ApplyConfigObject(const QJsonObject &object, SiliconFlowConfig *pConfig)
 		pConfig->maximumWordLength = object.value(QStringLiteral("max_word_length")).toInt(
 			pConfig->maximumWordLength);
 	}
+
+	if (object.contains(QStringLiteral("maxTokens")))
+	{
+		pConfig->maxTokens = object.value(QStringLiteral("maxTokens")).toInt(pConfig->maxTokens);
+	}
+	else if (object.contains(QStringLiteral("max_tokens")))
+	{
+		pConfig->maxTokens = object.value(QStringLiteral("max_tokens")).toInt(pConfig->maxTokens);
+	}
+
+	if (object.contains(QStringLiteral("temperature")))
+	{
+		pConfig->temperature = object.value(QStringLiteral("temperature")).toDouble(pConfig->temperature);
+	}
+
+	if (object.contains(QStringLiteral("topP")))
+	{
+		pConfig->topP = object.value(QStringLiteral("topP")).toDouble(pConfig->topP);
+	}
+	else if (object.contains(QStringLiteral("top_p")))
+	{
+		pConfig->topP = object.value(QStringLiteral("top_p")).toDouble(pConfig->topP);
+	}
+
+	if (object.contains(QStringLiteral("enableThinking")))
+	{
+		pConfig->enableThinking = object.value(QStringLiteral("enableThinking")).toBool(pConfig->enableThinking);
+	}
+	else if (object.contains(QStringLiteral("enable_thinking")))
+	{
+		pConfig->enableThinking = object.value(QStringLiteral("enable_thinking")).toBool(pConfig->enableThinking);
+	}
 }
 
 bool LoadConfigFile(const QString &filePath, SiliconFlowConfig *pConfig)
@@ -377,18 +411,12 @@ QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderR
 {
 	QJsonArray messages;
 
-	QJsonObject systemMessage;
-	systemMessage.insert(QStringLiteral("role"), QStringLiteral("system"));
-	systemMessage.insert(QStringLiteral("content"),
-		QStringLiteral("Return exactly one short English alphabetic word for a typing game. "
-			"The word must fit the requested domain and length. Do not include punctuation, "
-			"explanations, markdown, or extra text."));
-	messages.append(systemMessage);
-
 	QJsonObject userMessage;
 	userMessage.insert(QStringLiteral("role"), QStringLiteral("user"));
 	userMessage.insert(QStringLiteral("content"),
-		QStringLiteral("Generate exactly one %1 word with 3 to %2 letters.")
+		QStringLiteral("Return one common lowercase English word about %1. "
+			"Rules: output exactly one word; match regex ^[a-z]{3,%2}$; "
+			"no punctuation; no explanation; avoid proper nouns and hyphenated words.")
 			.arg(RewardDomainPromptName(request.domain))
 			.arg(request.maximumLength));
 	messages.append(userMessage);
@@ -396,8 +424,10 @@ QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderR
 	QJsonObject root;
 	root.insert(QStringLiteral("model"), config.model);
 	root.insert(QStringLiteral("messages"), messages);
-	root.insert(QStringLiteral("max_tokens"), 16);
-	root.insert(QStringLiteral("temperature"), 0.7);
+	root.insert(QStringLiteral("max_tokens"), config.maxTokens);
+	root.insert(QStringLiteral("temperature"), config.temperature);
+	root.insert(QStringLiteral("top_p"), config.topP);
+	root.insert(QStringLiteral("enable_thinking"), config.enableThinking);
 	root.insert(QStringLiteral("stream"), false);
 	return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
@@ -464,7 +494,7 @@ void SiliconFlowConfig::normalize()
 	model = model.trimmed();
 	if (model.isEmpty())
 	{
-		model = QStringLiteral("deepseek-ai/DeepSeek-R1-0528-Qwen3-8B");
+		model = QStringLiteral("Qwen/Qwen3.5-4B");
 	}
 
 	apiKey = apiKey.trimmed();
@@ -476,6 +506,9 @@ void SiliconFlowConfig::normalize()
 	timeoutMilliseconds = qBound(gs_minimumTimeoutMilliseconds, timeoutMilliseconds, gs_maximumTimeoutMilliseconds);
 	maximumWordLength = qBound(gs_minimumRewardWordMaximumLength, maximumWordLength,
 		gs_maximumRewardWordMaximumLength);
+	maxTokens = qBound(gs_minimumMaxTokens, maxTokens, gs_maximumMaxTokens);
+	temperature = qBound(0.0, temperature, 2.0);
+	topP = qBound(0.01, topP, 1.0);
 }
 
 bool SiliconFlowConfig::hasApiKey() const

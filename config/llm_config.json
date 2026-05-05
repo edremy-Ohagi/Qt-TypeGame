@@ -2,8 +2,12 @@
 	"enabled": true,
 	"provider": "siliconflow",
 	"endpoint": "https://api.siliconflow.cn/v1/chat/completions",
-	"model": "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B",
+	"model": "Qwen/Qwen3.5-4B",
 	"timeoutMilliseconds": 3000,
 	"maximumWordLength": 8,
+	"maxTokens": 12,
+	"temperature": 0.3,
+	"topP": 0.8,
+	"enableThinking": false,
 	"apiKey": "sk-njmmbsuqkrqwhfrdfodwczegjrlrsnnguhpgqzypjwnybnuo"
 }

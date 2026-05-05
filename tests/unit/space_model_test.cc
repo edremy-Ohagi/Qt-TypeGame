@@ -329,6 +329,14 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	QCOMPARE(NormalizeRewardDomain(QStringLiteral("bad-domain")), QStringLiteral("random"));
 	QCOMPARE(RewardDomainPromptName(QStringLiteral("finance")), QStringLiteral("finance and economics"));
 
+	SiliconFlowConfig config = SiliconFlowConfig::defaults();
+	config.normalize();
+	QCOMPARE(config.model, QStringLiteral("Qwen/Qwen3.5-4B"));
+	QCOMPARE(config.maxTokens, 12);
+	QVERIFY(NearlyEqual(config.temperature, 0.3));
+	QVERIFY(NearlyEqual(config.topP, 0.8));
+	QVERIFY(!config.enableThinking);
+
 	LocalWordProvider provider(QStringList() << QStringLiteral("cat") << QStringLiteral("orbit"), nullptr);
 	WordProviderRequest request;
 	request.maximumLength = 5;

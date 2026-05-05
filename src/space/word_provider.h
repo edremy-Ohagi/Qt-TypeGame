@@ -31,10 +31,14 @@ struct SiliconFlowConfig
 	bool enabled = true;
 	QString provider = QStringLiteral("siliconflow");
 	QString endpoint = QStringLiteral("https://api.siliconflow.cn/v1/chat/completions");
-	QString model = QStringLiteral("deepseek-ai/DeepSeek-R1-0528-Qwen3-8B");
+	QString model = QStringLiteral("Qwen/Qwen3.5-4B");
 	QString apiKey;
 	int timeoutMilliseconds = 3000;
 	int maximumWordLength = 8;
+	int maxTokens = 12;
+	double temperature = 0.3;
+	double topP = 0.8;
+	bool enableThinking = false;
 
 	static SiliconFlowConfig defaults();
 	static SiliconFlowConfig fromDefaultLocations();
