@@ -98,6 +98,7 @@ void SpaceSettings::normalize()
 	rewardWordMaximumLength = qBound(gs_minimumRewardWordMaximumLength, rewardWordMaximumLength,
 		gs_maximumRewardWordMaximumLength);
 	rewardWordSpeed = qBound(gs_minimumRewardWordSpeed, rewardWordSpeed, gs_maximumRewardWordSpeed);
+	rewardDomain = NormalizeRewardDomain(rewardDomain);
 }
 
 bool SpaceSettings::operator==(const SpaceSettings &other) const
@@ -111,7 +112,8 @@ bool SpaceSettings::operator==(const SpaceSettings &other) const
 		&& wrongInputPenalty == other.wrongInputPenalty
 		&& rewardIntervalSeconds == other.rewardIntervalSeconds
 		&& rewardWordMaximumLength == other.rewardWordMaximumLength
-		&& rewardWordSpeed == other.rewardWordSpeed;
+		&& rewardWordSpeed == other.rewardWordSpeed
+		&& rewardDomain == other.rewardDomain;
 }
 
 bool SpaceSettings::operator!=(const SpaceSettings &other) const

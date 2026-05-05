@@ -280,6 +280,54 @@ Choose Cancel to apply these settings to the next game.</source>
 			<translation>开启奖励模式</translation>
 		</message>
 		<message>
+			<source>Reward Domain</source>
+			<translation>奖励单词领域</translation>
+		</message>
+		<message>
+			<source>Random</source>
+			<translation>随机</translation>
+		</message>
+		<message>
+			<source>Finance</source>
+			<translation>金融</translation>
+		</message>
+		<message>
+			<source>Medicine</source>
+			<translation>医疗</translation>
+		</message>
+		<message>
+			<source>Science</source>
+			<translation>科研</translation>
+		</message>
+		<message>
+			<source>Technology</source>
+			<translation>科技</translation>
+		</message>
+		<message>
+			<source>Travel</source>
+			<translation>旅行</translation>
+		</message>
+		<message>
+			<source>Culture</source>
+			<translation>文化</translation>
+		</message>
+		<message>
+			<source>History</source>
+			<translation>历史</translation>
+		</message>
+		<message>
+			<source>Food</source>
+			<translation>饮食</translation>
+		</message>
+		<message>
+			<source>Environment</source>
+			<translation>环境</translation>
+		</message>
+		<message>
+			<source>Art</source>
+			<translation>艺术</translation>
+		</message>
+		<message>
 			<source>Default</source>
 			<translation>默认</translation>
 		</message>

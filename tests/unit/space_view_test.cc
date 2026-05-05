@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QMessageBox>
@@ -88,6 +89,22 @@ void AcceptSettingsDialogWithNumericValues(int numericValue, int intervalSeconds
 	pDialog->accept();
 }
 
+void AcceptSettingsDialogWithRewardDomain(const QString &domain)
+{
+	QDialog *pDialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+	if (pDialog == nullptr)
+	{
+		return;
+	}
+
+	QComboBox *pComboBox = pDialog->findChild<QComboBox *>();
+	QVERIFY(pComboBox != nullptr);
+	const int domainIndex = pComboBox->findData(domain);
+	QVERIFY(domainIndex >= 0);
+	pComboBox->setCurrentIndex(domainIndex);
+	pDialog->accept();
+}
+
 } // namespace
 
 class SpaceViewTest : public QObject
@@ -100,6 +117,7 @@ private slots:
 	void highScoreButtonShowsBoardAndReturns();
 	void pausedSettingsCancelApplyNextGame();
 	void pausedSettingsYesRestartsImmediately();
+	void settingsDialogAppliesRewardDomain();
 	void gameOverKeyReturnsToTitle();
 };
 
@@ -305,6 +323,29 @@ void SpaceViewTest::pausedSettingsYesRestartsImmediately()
 	QCOMPARE(pController->model().settings().speedLevel, 6);
 	QCOMPARE(pController->model().settings().upgradeIntervalSeconds, 45);
 	QCOMPARE(pController->model().score(), 0);
+}
+
+void SpaceViewTest::settingsDialogAppliesRewardDomain()
+{
+	SpaceView view;
+	view.resize(800, 600);
+	view.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+	SpaceController *pController = FindController(&view);
+	QVERIFY(pController != nullptr);
+	QToolButton *pOptionButton = FindMenuButton(&view, QStringLiteral("Option"));
+	QVERIFY(pOptionButton != nullptr);
+
+	QCOMPARE(pController->model().settings().rewardDomain, QStringLiteral("random"));
+	QTimer::singleShot(0, []()
+	{
+		AcceptSettingsDialogWithRewardDomain(QStringLiteral("medicine"));
+	});
+	QTest::mouseClick(pOptionButton, Qt::LeftButton);
+	QCoreApplication::processEvents();
+
+	QCOMPARE(pController->model().settings().rewardDomain, QStringLiteral("medicine"));
 }
 
 void SpaceViewTest::gameOverKeyReturnsToTitle()

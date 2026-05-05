@@ -97,6 +97,7 @@ void SpaceModelTest::normalizesSettings()
 	settings.rewardIntervalSeconds = -1;
 	settings.rewardWordMaximumLength = 99;
 	settings.rewardWordSpeed = 999;
+	settings.rewardDomain = QStringLiteral("unknown");
 
 	settings.normalize();
 
@@ -110,6 +111,7 @@ void SpaceModelTest::normalizesSettings()
 	QCOMPARE(settings.rewardIntervalSeconds, 3);
 	QCOMPARE(settings.rewardWordMaximumLength, 12);
 	QCOMPARE(settings.rewardWordSpeed, 320);
+	QCOMPARE(settings.rewardDomain, QStringLiteral("random"));
 
 	const SpaceSettings defaults = SpaceSettings::defaults();
 	QCOMPARE(defaults.maxVisibleEnemies, 3);
@@ -122,6 +124,7 @@ void SpaceModelTest::normalizesSettings()
 	QCOMPARE(defaults.rewardIntervalSeconds, 10);
 	QCOMPARE(defaults.rewardWordMaximumLength, 8);
 	QCOMPARE(defaults.rewardWordSpeed, 118);
+	QCOMPARE(defaults.rewardDomain, QStringLiteral("random"));
 }
 
 void SpaceModelTest::handlesStateTransitions()
@@ -319,6 +322,12 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	QVERIFY(NormalizeRewardWord(QStringLiteral("longerword"), 8).isEmpty());
 	QCOMPARE(ExtractRewardWord(QStringLiteral("\"laser\""), 8), QStringLiteral("LASER"));
 	QVERIFY(ExtractRewardWord(QStringLiteral("word: laser"), 8).isEmpty());
+	QVERIFY(RewardDomainIds(true).contains(QStringLiteral("random")));
+	QVERIFY(RewardDomainIds(false).contains(QStringLiteral("finance")));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("medical")), QStringLiteral("medicine"));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("research")), QStringLiteral("science"));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("bad-domain")), QStringLiteral("random"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("finance")), QStringLiteral("finance and economics"));
 
 	LocalWordProvider provider(QStringList() << QStringLiteral("cat") << QStringLiteral("orbit"), nullptr);
 	WordProviderRequest request;
@@ -333,6 +342,17 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	provider.requestWord(request);
 	QTRY_COMPARE(readySpy.count(), 1);
 	QCOMPARE(readySpy.takeFirst().at(0).toString(), QStringLiteral("ORBIT"));
+
+	LocalWordProvider wordbankProvider;
+	WordProviderRequest financeRequest;
+	financeRequest.maximumLength = 8;
+	financeRequest.domain = QStringLiteral("finance");
+	QSignalSpy wordbankReadySpy(&wordbankProvider, &WordProvider::wordReady);
+	QVERIFY(wordbankReadySpy.isValid());
+	wordbankProvider.requestWord(financeRequest);
+	QTRY_COMPARE(wordbankReadySpy.count(), 1);
+	const QString wordbankWord = wordbankReadySpy.takeFirst().at(0).toString();
+	QVERIFY(IsValidRewardWord(wordbankWord, financeRequest.maximumLength));
 }
 
 void SpaceModelTest::handlesRewardWordInputArbitration()

@@ -46,6 +46,7 @@ struct SpaceSettings
 	int rewardIntervalSeconds = 10;
 	int rewardWordMaximumLength = 8;
 	int rewardWordSpeed = 118;
+	QString rewardDomain = QStringLiteral("random");
 
 	static SpaceSettings defaults();
 	void normalize();

@@ -4,6 +4,7 @@
 
 #include <QCheckBox>
 #include <QColor>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -141,6 +142,7 @@ public:
 		, m_pUpgradeIntervalSlider(nullptr)
 		, m_pUpgradeIntervalSpinBox(nullptr)
 		, m_pRewardModeCheckBox(nullptr)
+		, m_pRewardDomainComboBox(nullptr)
 	{
 		initUi();
 		setControlsFromSettings(settings);
@@ -153,6 +155,7 @@ public:
 		settings.speedLevel = m_pSpeedLevelSpinBox->value();
 		settings.upgradeIntervalSeconds = m_pUpgradeIntervalSpinBox->value();
 		settings.rewardEnabled = m_pRewardModeCheckBox->isChecked();
+		settings.rewardDomain = m_pRewardDomainComboBox->currentData().toString();
 		settings.normalize();
 		return settings;
 	}
@@ -198,6 +201,20 @@ private:
 
 		m_pRewardModeCheckBox = new QCheckBox(tr("Reward Mode Enabled"), this);
 		pFormLayout->addRow(QString(), m_pRewardModeCheckBox);
+
+		m_pRewardDomainComboBox = new QComboBox(this);
+		m_pRewardDomainComboBox->addItem(tr("Random"), QStringLiteral("random"));
+		m_pRewardDomainComboBox->addItem(tr("Finance"), QStringLiteral("finance"));
+		m_pRewardDomainComboBox->addItem(tr("Medicine"), QStringLiteral("medicine"));
+		m_pRewardDomainComboBox->addItem(tr("Science"), QStringLiteral("science"));
+		m_pRewardDomainComboBox->addItem(tr("Technology"), QStringLiteral("technology"));
+		m_pRewardDomainComboBox->addItem(tr("Travel"), QStringLiteral("travel"));
+		m_pRewardDomainComboBox->addItem(tr("Culture"), QStringLiteral("culture"));
+		m_pRewardDomainComboBox->addItem(tr("History"), QStringLiteral("history"));
+		m_pRewardDomainComboBox->addItem(tr("Food"), QStringLiteral("food"));
+		m_pRewardDomainComboBox->addItem(tr("Environment"), QStringLiteral("environment"));
+		m_pRewardDomainComboBox->addItem(tr("Art"), QStringLiteral("art"));
+		pFormLayout->addRow(tr("Reward Domain"), m_pRewardDomainComboBox);
 
 		QDialogButtonBox *pButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 		QPushButton *pDefaultButton = pButtonBox->addButton(tr("Default"), QDialogButtonBox::ResetRole);
@@ -246,6 +263,8 @@ private:
 		m_pUpgradeIntervalSlider->setValue(normalizedSettings.upgradeIntervalSeconds);
 		m_pUpgradeIntervalSpinBox->setValue(normalizedSettings.upgradeIntervalSeconds);
 		m_pRewardModeCheckBox->setChecked(normalizedSettings.rewardEnabled);
+		const int domainIndex = m_pRewardDomainComboBox->findData(normalizedSettings.rewardDomain);
+		m_pRewardDomainComboBox->setCurrentIndex(domainIndex >= 0 ? domainIndex : 0);
 	}
 
 	SpaceSettings m_baseSettings;
@@ -256,6 +275,7 @@ private:
 	QSlider *m_pUpgradeIntervalSlider;
 	QSpinBox *m_pUpgradeIntervalSpinBox;
 	QCheckBox *m_pRewardModeCheckBox;
+	QComboBox *m_pRewardDomainComboBox;
 };
 
 class SpaceMenuImageButton : public QToolButton

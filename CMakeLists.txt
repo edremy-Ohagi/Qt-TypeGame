@@ -175,6 +175,7 @@ add_executable(space_model_test
 	src/space/space_model.cc
 	src/space/word_provider.h
 	src/space/word_provider.cc
+	${TYPEGAME_RESOURCE_SOURCES}
 )
 
 target_include_directories(space_model_test

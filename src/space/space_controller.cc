@@ -45,6 +45,7 @@ SpaceController::SpaceController(QObject *pParent)
 	, m_letterDeck()
 	, m_spawnCount(0)
 	, m_wordRequestPending(false)
+	, m_pendingWordRequest()
 {
 	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
 	m_pFrameTimer->setTimerType(Qt::PreciseTimer);
@@ -138,6 +139,7 @@ void SpaceController::setSettings(const SpaceSettings &settings)
 	{
 		m_pRewardTimer->stop();
 		m_wordRequestPending = false;
+		m_pendingWordRequest = WordProviderRequest();
 	}
 	else if (m_model.state() == SpaceGameState::Playing && m_pFrameTimer->isActive() && !m_pRewardTimer->isActive())
 	{
@@ -154,6 +156,7 @@ void SpaceController::startGame()
 	m_letterDeck.reset();
 	m_spawnCount = 0;
 	m_wordRequestPending = false;
+	m_pendingWordRequest = WordProviderRequest();
 	startTimers();
 
 	const int initialEnemyCount = qMin(m_model.settings().maxVisibleEnemies, 3);
@@ -172,6 +175,7 @@ void SpaceController::resetGame()
 	m_letterDeck.reset();
 	m_spawnCount = 0;
 	m_wordRequestPending = false;
+	m_pendingWordRequest = WordProviderRequest();
 	emit sceneChanged();
 }
 
@@ -340,9 +344,10 @@ void SpaceController::requestRewardWord()
 	}
 
 	m_wordRequestPending = true;
+	m_pendingWordRequest = rewardWordRequest();
 	if (m_pRemoteWordProvider != nullptr && m_pRemoteWordProvider->isConfigured())
 	{
-		m_pRemoteWordProvider->requestWord(rewardWordRequest());
+		m_pRemoteWordProvider->requestWord(m_pendingWordRequest);
 		return;
 	}
 
@@ -357,7 +362,7 @@ void SpaceController::requestLocalRewardWord()
 		return;
 	}
 
-	m_pLocalWordProvider->requestWord(rewardWordRequest());
+	m_pLocalWordProvider->requestWord(m_pendingWordRequest);
 }
 
 void SpaceController::handleRemoteRewardWordReady(const QString &word)
@@ -426,12 +431,30 @@ WordProviderRequest SpaceController::rewardWordRequest() const
 {
 	WordProviderRequest request;
 	request.maximumLength = m_model.settings().rewardWordMaximumLength;
+	request.domain = concreteRewardDomainForRequest();
 	if (m_model.rewardWord().active)
 	{
 		request.excludedWords.append(m_model.rewardWord().word);
 	}
 
 	return request;
+}
+
+QString SpaceController::concreteRewardDomainForRequest() const
+{
+	const QString configuredDomain = NormalizeRewardDomain(m_model.settings().rewardDomain);
+	if (configuredDomain != QStringLiteral("random"))
+	{
+		return configuredDomain;
+	}
+
+	const QStringList domains = RewardDomainIds(false);
+	if (domains.isEmpty())
+	{
+		return QStringLiteral("culture");
+	}
+
+	return domains.at(QRandomGenerator::global()->bounded(domains.size()));
 }
 
 QChar SpaceController::nextSpawnLetter()

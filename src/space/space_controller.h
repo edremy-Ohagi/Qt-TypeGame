@@ -63,6 +63,7 @@ private:
 	void handleLocalRewardWordReady(const QString &word);
 	void handleLocalRewardWordFailed(const QString &reason);
 	WordProviderRequest rewardWordRequest() const;
+	QString concreteRewardDomainForRequest() const;
 	QChar nextSpawnLetter();
 	SpaceEnemyType nextEnemyType() const;
 	double aircraftVerticalSpeed() const;
@@ -82,6 +83,7 @@ private:
 	LetterDeck m_letterDeck;
 	int m_spawnCount;
 	bool m_wordRequestPending;
+	WordProviderRequest m_pendingWordRequest;
 };
 
 } // namespace typegame

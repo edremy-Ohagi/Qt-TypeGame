@@ -24,10 +24,213 @@ const int gs_minimumRewardWordMaximumLength = 3;
 const int gs_maximumRewardWordMaximumLength = 12;
 const int gs_minimumTimeoutMilliseconds = 1000;
 const int gs_maximumTimeoutMilliseconds = 10000;
+const char *gs_allWordsDomain = "all";
+const char *gs_randomDomain = "random";
 
 QString EnvironmentValue(const char *pName)
 {
 	return QString::fromLocal8Bit(qgetenv(pName)).trimmed();
+}
+
+QStringList ConcreteRewardDomainIds()
+{
+	return QStringList()
+		<< QStringLiteral("finance")
+		<< QStringLiteral("medicine")
+		<< QStringLiteral("science")
+		<< QStringLiteral("technology")
+		<< QStringLiteral("travel")
+		<< QStringLiteral("culture")
+		<< QStringLiteral("history")
+		<< QStringLiteral("food")
+		<< QStringLiteral("environment")
+		<< QStringLiteral("art");
+}
+
+bool IsCommonStopWord(const QString &word)
+{
+	static const QStringList s_stopWords = QStringList()
+		<< QStringLiteral("THE")
+		<< QStringLiteral("AND")
+		<< QStringLiteral("FOR")
+		<< QStringLiteral("ARE")
+		<< QStringLiteral("BUT")
+		<< QStringLiteral("NOT")
+		<< QStringLiteral("YOU")
+		<< QStringLiteral("YOUR")
+		<< QStringLiteral("THAT")
+		<< QStringLiteral("THIS")
+		<< QStringLiteral("WITH")
+		<< QStringLiteral("FROM")
+		<< QStringLiteral("HAVE")
+		<< QStringLiteral("WILL")
+		<< QStringLiteral("WERE")
+		<< QStringLiteral("WAS")
+		<< QStringLiteral("HAS")
+		<< QStringLiteral("HAD")
+		<< QStringLiteral("CAN")
+		<< QStringLiteral("ITS")
+		<< QStringLiteral("THEIR")
+		<< QStringLiteral("THESE")
+		<< QStringLiteral("THOSE")
+		<< QStringLiteral("THERE")
+		<< QStringLiteral("WHEN")
+		<< QStringLiteral("WHERE")
+		<< QStringLiteral("WHICH")
+		<< QStringLiteral("ABOUT")
+		<< QStringLiteral("INTO")
+		<< QStringLiteral("MORE")
+		<< QStringLiteral("MOST")
+		<< QStringLiteral("SOME");
+	return s_stopWords.contains(word);
+}
+
+void AppendUniqueWord(QHash<QString, QStringList> *pWordsByDomain, const QString &domain, const QString &word)
+{
+	if (pWordsByDomain == nullptr || domain.isEmpty() || word.isEmpty())
+	{
+		return;
+	}
+
+	QStringList words = pWordsByDomain->value(domain);
+	if (!words.contains(word))
+	{
+		words.append(word);
+		pWordsByDomain->insert(domain, words);
+	}
+}
+
+QStringList DomainsForArticle(const QString &fileName)
+{
+	const QString lowerName = fileName.toLower();
+	QStringList domains;
+	auto addDomain = [&domains](const QString &domain)
+	{
+		if (!domains.contains(domain))
+		{
+			domains.append(domain);
+		}
+	};
+
+	if (lowerName.contains(QStringLiteral("econom"))
+		|| lowerName.contains(QStringLiteral("dollar"))
+		|| lowerName.contains(QStringLiteral("census")))
+	{
+		addDomain(QStringLiteral("finance"));
+	}
+	if (lowerName.contains(QStringLiteral("medica"))
+		|| lowerName.contains(QStringLiteral("medicine"))
+		|| lowerName.contains(QStringLiteral("hygiene"))
+		|| lowerName.contains(QStringLiteral("contact lenses")))
+	{
+		addDomain(QStringLiteral("medicine"));
+	}
+	if (lowerName.contains(QStringLiteral("scientific"))
+		|| lowerName.contains(QStringLiteral("science"))
+		|| lowerName.contains(QStringLiteral("edison")))
+	{
+		addDomain(QStringLiteral("science"));
+	}
+	if (lowerName.contains(QStringLiteral("technology"))
+		|| lowerName.contains(QStringLiteral("e-mail"))
+		|| lowerName.contains(QStringLiteral("email")))
+	{
+		addDomain(QStringLiteral("technology"));
+	}
+	if (lowerName.contains(QStringLiteral("travel"))
+		|| lowerName.contains(QStringLiteral("city"))
+		|| lowerName.contains(QStringLiteral("shan"))
+		|| lowerName.contains(QStringLiteral("davao"))
+		|| lowerName.contains(QStringLiteral("canyon"))
+		|| lowerName.contains(QStringLiteral("yarmouth"))
+		|| lowerName.contains(QStringLiteral("songyuan"))
+		|| lowerName.contains(QStringLiteral("jilin")))
+	{
+		addDomain(QStringLiteral("travel"));
+	}
+	if (lowerName.contains(QStringLiteral("culture"))
+		|| lowerName.contains(QStringLiteral("festival"))
+		|| lowerName.contains(QStringLiteral("christmas"))
+		|| lowerName.contains(QStringLiteral("halloween"))
+		|| lowerName.contains(QStringLiteral("thanksgiving"))
+		|| lowerName.contains(QStringLiteral("stockings"))
+		|| lowerName.contains(QStringLiteral("customs"))
+		|| lowerName.contains(QStringLiteral("swords")))
+	{
+		addDomain(QStringLiteral("culture"));
+	}
+	if (lowerName.contains(QStringLiteral("history"))
+		|| lowerName.contains(QStringLiteral("origin"))
+		|| lowerName.contains(QStringLiteral("death")))
+	{
+		addDomain(QStringLiteral("history"));
+	}
+	if (lowerName.contains(QStringLiteral("food"))
+		|| lowerName.contains(QStringLiteral("cooking"))
+		|| lowerName.contains(QStringLiteral("lunch")))
+	{
+		addDomain(QStringLiteral("food"));
+	}
+	if (lowerName.contains(QStringLiteral("rubbish"))
+		|| lowerName.contains(QStringLiteral("globalization")))
+	{
+		addDomain(QStringLiteral("environment"));
+	}
+	if (lowerName.contains(QStringLiteral("art"))
+		|| lowerName.contains(QStringLiteral("film"))
+		|| lowerName.contains(QStringLiteral("oscar"))
+		|| lowerName.contains(QStringLiteral("books"))
+		|| lowerName.contains(QStringLiteral("romantic"))
+		|| lowerName.contains(QStringLiteral("fairy"))
+		|| lowerName.contains(QStringLiteral("dream")))
+	{
+		addDomain(QStringLiteral("art"));
+	}
+
+	if (domains.isEmpty())
+	{
+		domains.append(QStringLiteral("culture"));
+	}
+
+	return domains;
+}
+
+QHash<QString, QStringList> LoadWordbankWords()
+{
+	QHash<QString, QStringList> wordsByDomain;
+	QDir wordbankDir(QStringLiteral(":/wordbank"));
+	const QStringList fileNames = wordbankDir.entryList(QStringList() << QStringLiteral("*.txt"),
+		QDir::Files, QDir::Name);
+	static const QRegularExpression s_tokenExpression(QStringLiteral("[A-Za-z]+"));
+
+	for (const QString &fileName : fileNames)
+	{
+		QFile file(wordbankDir.filePath(fileName));
+		if (!file.open(QIODevice::ReadOnly))
+		{
+			continue;
+		}
+
+		const QString text = QString::fromUtf8(file.readAll());
+		const QStringList domains = DomainsForArticle(fileName);
+		QRegularExpressionMatchIterator iterator = s_tokenExpression.globalMatch(text);
+		while (iterator.hasNext())
+		{
+			const QString word = NormalizeRewardWord(iterator.next().captured(0), gs_maximumRewardWordMaximumLength);
+			if (word.isEmpty() || IsCommonStopWord(word))
+			{
+				continue;
+			}
+
+			AppendUniqueWord(&wordsByDomain, QString::fromLatin1(gs_allWordsDomain), word);
+			for (const QString &domain : domains)
+			{
+				AppendUniqueWord(&wordsByDomain, domain, word);
+			}
+		}
+	}
+
+	return wordsByDomain;
 }
 
 QStringList NormalizedExcludedWords(const QStringList &words, int maximumLength)
@@ -151,10 +354,21 @@ QStringList ConfigPathCandidates()
 	const QString applicationDirPath = QCoreApplication::applicationDirPath();
 	if (!applicationDirPath.isEmpty())
 	{
-		paths.append(QDir(applicationDirPath).filePath(QStringLiteral("config/llm_config.json")));
+		const QStringList relativeConfigDirs = QStringList()
+			<< QStringLiteral("config")
+			<< QStringLiteral("../config")
+			<< QStringLiteral("../../config")
+			<< QStringLiteral("../../../config");
+		for (const QString &relativeConfigDir : relativeConfigDirs)
+		{
+			const QDir configDir(QDir(applicationDirPath).filePath(relativeConfigDir));
+			paths.append(configDir.filePath(QStringLiteral("llm_config.json")));
+			paths.append(configDir.filePath(QStringLiteral("llm-config.json")));
+		}
 	}
 
 	paths.append(QDir::current().filePath(QStringLiteral("config/llm_config.json")));
+	paths.append(QDir::current().filePath(QStringLiteral("config/llm-config.json")));
 	paths.removeDuplicates();
 	return paths;
 }
@@ -167,13 +381,16 @@ QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderR
 	systemMessage.insert(QStringLiteral("role"), QStringLiteral("system"));
 	systemMessage.insert(QStringLiteral("content"),
 		QStringLiteral("Return exactly one short English alphabetic word for a typing game. "
-			"Do not include punctuation, explanations, markdown, or extra text."));
+			"The word must fit the requested domain and length. Do not include punctuation, "
+			"explanations, markdown, or extra text."));
 	messages.append(systemMessage);
 
 	QJsonObject userMessage;
 	userMessage.insert(QStringLiteral("role"), QStringLiteral("user"));
 	userMessage.insert(QStringLiteral("content"),
-		QStringLiteral("Generate one reward word with 3 to %1 letters.").arg(request.maximumLength));
+		QStringLiteral("Generate exactly one %1 word with 3 to %2 letters.")
+			.arg(RewardDomainPromptName(request.domain))
+			.arg(request.maximumLength));
 	messages.append(userMessage);
 
 	QJsonObject root;
@@ -309,6 +526,91 @@ bool IsValidRewardWord(const QString &word, int maximumLength)
 	return !NormalizeRewardWord(word, maximumLength).isEmpty();
 }
 
+QStringList RewardDomainIds(bool includeRandom)
+{
+	QStringList domains;
+	if (includeRandom)
+	{
+		domains.append(QString::fromLatin1(gs_randomDomain));
+	}
+	domains.append(ConcreteRewardDomainIds());
+	return domains;
+}
+
+QString NormalizeRewardDomain(const QString &domain)
+{
+	QString normalizedDomain = domain.trimmed().toLower();
+	normalizedDomain.replace(QChar('-'), QChar('_'));
+	normalizedDomain.replace(QChar(' '), QChar('_'));
+	if (normalizedDomain == QStringLiteral("medical") || normalizedDomain == QStringLiteral("health"))
+	{
+		normalizedDomain = QStringLiteral("medicine");
+	}
+	else if (normalizedDomain == QStringLiteral("research"))
+	{
+		normalizedDomain = QStringLiteral("science");
+	}
+	else if (normalizedDomain == QStringLiteral("economy") || normalizedDomain == QStringLiteral("economic"))
+	{
+		normalizedDomain = QStringLiteral("finance");
+	}
+	else if (normalizedDomain == QStringLiteral("arts") || normalizedDomain == QStringLiteral("literature"))
+	{
+		normalizedDomain = QStringLiteral("art");
+	}
+
+	return RewardDomainIds(true).contains(normalizedDomain)
+		? normalizedDomain
+		: QString::fromLatin1(gs_randomDomain);
+}
+
+QString RewardDomainPromptName(const QString &domain)
+{
+	const QString normalizedDomain = NormalizeRewardDomain(domain);
+	if (normalizedDomain == QStringLiteral("finance"))
+	{
+		return QStringLiteral("finance and economics");
+	}
+	if (normalizedDomain == QStringLiteral("medicine"))
+	{
+		return QStringLiteral("medicine and healthcare");
+	}
+	if (normalizedDomain == QStringLiteral("science"))
+	{
+		return QStringLiteral("scientific research");
+	}
+	if (normalizedDomain == QStringLiteral("technology"))
+	{
+		return QStringLiteral("technology");
+	}
+	if (normalizedDomain == QStringLiteral("travel"))
+	{
+		return QStringLiteral("travel and geography");
+	}
+	if (normalizedDomain == QStringLiteral("culture"))
+	{
+		return QStringLiteral("culture and customs");
+	}
+	if (normalizedDomain == QStringLiteral("history"))
+	{
+		return QStringLiteral("history");
+	}
+	if (normalizedDomain == QStringLiteral("food"))
+	{
+		return QStringLiteral("food and cooking");
+	}
+	if (normalizedDomain == QStringLiteral("environment"))
+	{
+		return QStringLiteral("environment");
+	}
+	if (normalizedDomain == QStringLiteral("art"))
+	{
+		return QStringLiteral("art and literature");
+	}
+
+	return QStringLiteral("general knowledge");
+}
+
 WordProvider::WordProvider(QObject *pParent)
 	: QObject(pParent)
 {
@@ -317,27 +619,39 @@ WordProvider::WordProvider(QObject *pParent)
 WordProvider::~WordProvider() = default;
 
 LocalWordProvider::LocalWordProvider(QObject *pParent)
-	: LocalWordProvider(defaultWords(), pParent)
+	: WordProvider(pParent)
+	, m_wordsByDomain(LoadWordbankWords())
+	, m_nextWordIndexes()
 {
+	if (m_wordsByDomain.value(QString::fromLatin1(gs_allWordsDomain)).isEmpty())
+	{
+		for (const QString &word : defaultWords())
+		{
+			AppendUniqueWord(&m_wordsByDomain, QString::fromLatin1(gs_allWordsDomain), word);
+		}
+	}
 }
 
 LocalWordProvider::LocalWordProvider(const QStringList &words, QObject *pParent)
 	: WordProvider(pParent)
-	, m_words()
-	, m_nextWordIndex(0)
+	, m_wordsByDomain()
+	, m_nextWordIndexes()
 {
 	for (const QString &word : words)
 	{
 		const QString normalizedWord = NormalizeRewardWord(word, 8);
-		if (!normalizedWord.isEmpty() && !m_words.contains(normalizedWord))
+		if (!normalizedWord.isEmpty())
 		{
-			m_words.append(normalizedWord);
+			AppendUniqueWord(&m_wordsByDomain, QString::fromLatin1(gs_allWordsDomain), normalizedWord);
 		}
 	}
 
-	if (m_words.isEmpty())
+	if (m_wordsByDomain.value(QString::fromLatin1(gs_allWordsDomain)).isEmpty())
 	{
-		m_words = defaultWords();
+		for (const QString &word : defaultWords())
+		{
+			AppendUniqueWord(&m_wordsByDomain, QString::fromLatin1(gs_allWordsDomain), word);
+		}
 	}
 }
 
@@ -346,16 +660,32 @@ void LocalWordProvider::requestWord(const WordProviderRequest &request)
 	const int maximumLength = qBound(gs_minimumRewardWordMaximumLength, request.maximumLength,
 		gs_maximumRewardWordMaximumLength);
 	const QStringList excludedWords = NormalizedExcludedWords(request.excludedWords, maximumLength);
+	const QString requestedDomain = NormalizeRewardDomain(request.domain);
+	const QString allWordsDomain = QString::fromLatin1(gs_allWordsDomain);
+	const QString bucketDomain = requestedDomain != QString::fromLatin1(gs_randomDomain)
+		&& !m_wordsByDomain.value(requestedDomain).isEmpty()
+			? requestedDomain
+			: allWordsDomain;
+	const QStringList words = m_wordsByDomain.value(bucketDomain);
 	QString selectedWord;
 
-	for (int offset = 0; offset < m_words.size(); ++offset)
+	if (words.isEmpty())
 	{
-		const int index = (m_nextWordIndex + offset) % m_words.size();
-		const QString candidate = NormalizeRewardWord(m_words.at(index), maximumLength);
+		QTimer::singleShot(0, this, [this]()
+		{
+			emit wordFailed(QStringLiteral("local word list empty"));
+		});
+		return;
+	}
+
+	for (int offset = 0; offset < words.size(); ++offset)
+	{
+		const int index = (m_nextWordIndexes.value(bucketDomain, 0) + offset) % words.size();
+		const QString candidate = NormalizeRewardWord(words.at(index), maximumLength);
 		if (!candidate.isEmpty() && !excludedWords.contains(candidate))
 		{
 			selectedWord = candidate;
-			m_nextWordIndex = (index + 1) % m_words.size();
+			m_nextWordIndexes.insert(bucketDomain, (index + 1) % words.size());
 			break;
 		}
 	}

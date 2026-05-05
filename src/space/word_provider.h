@@ -8,6 +8,7 @@
 #ifndef __TYPEGAME_WORD_PROVIDER_H__
 #define __TYPEGAME_WORD_PROVIDER_H__
 
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -21,6 +22,7 @@ namespace typegame {
 struct WordProviderRequest
 {
 	int maximumLength = 8;
+	QString domain = QStringLiteral("random");
 	QStringList excludedWords;
 };
 
@@ -43,6 +45,9 @@ struct SiliconFlowConfig
 QString NormalizeRewardWord(const QString &word, int maximumLength);
 QString ExtractRewardWord(const QString &text, int maximumLength);
 bool IsValidRewardWord(const QString &word, int maximumLength);
+QStringList RewardDomainIds(bool includeRandom = true);
+QString NormalizeRewardDomain(const QString &domain);
+QString RewardDomainPromptName(const QString &domain);
 
 class WordProvider : public QObject
 {
@@ -75,8 +80,8 @@ public:
 	static QStringList defaultWords();
 
 private:
-	QStringList m_words;
-	int m_nextWordIndex;
+	QHash<QString, QStringList> m_wordsByDomain;
+	QHash<QString, int> m_nextWordIndexes;
 };
 
 class SiliconFlowWordProvider : public WordProvider
