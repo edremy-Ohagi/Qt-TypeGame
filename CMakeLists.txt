@@ -360,3 +360,86 @@ endif()
 add_test(NAME space_view_test COMMAND space_view_test)
 set_tests_properties(space_view_test PROPERTIES LABELS "ui;unit")
 
+add_executable(app_compat_test
+	tests/unit/app_compat_test.cc
+	src/app/main_window.h
+	src/app/main_window.cc
+	src/apple/apple_controller.h
+	src/apple/apple_controller.cc
+	src/apple/apple_model.h
+	src/apple/apple_model.cc
+	src/apple/apple_view.h
+	src/apple/apple_view.cc
+	src/common/core/letter_deck.h
+	src/common/core/letter_deck.cc
+	src/common/resources/resource_service.h
+	src/common/resources/resource_service.cc
+	src/space/space_controller.h
+	src/space/space_controller.cc
+	src/space/space_high_score.h
+	src/space/space_high_score.cc
+	src/space/space_model.h
+	src/space/space_model.cc
+	src/space/space_view.h
+	src/space/space_view.cc
+	src/space/word_provider.h
+	src/space/word_provider.cc
+	${TYPEGAME_RESOURCE_SOURCES}
+)
+
+target_include_directories(app_compat_test
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(app_compat_test
+	PRIVATE
+		Qt5::Multimedia
+		Qt5::Network
+		Qt5::Test
+		Qt5::Widgets
+)
+
+if(MSVC)
+	target_compile_options(app_compat_test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+if(WIN32)
+	add_custom_command(TARGET app_compat_test POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Multimedia>
+			$<TARGET_FILE:Qt5::Network>
+			$<TARGET_FILE:Qt5::Test>
+			$<TARGET_FILE:Qt5::Widgets>
+			"$<TARGET_FILE_DIR:app_compat_test>"
+		VERBATIM
+	)
+endif()
+
+add_test(NAME app_compat_test_scale_100 COMMAND app_compat_test -v2)
+set_tests_properties(app_compat_test_scale_100 PROPERTIES
+	LABELS "ui;compatibility;performance"
+	ENVIRONMENT "QT_SCALE_FACTOR=1;QT_AUTO_SCREEN_SCALE_FACTOR=0;QT_ENABLE_HIGHDPI_SCALING=1")
+
+add_test(NAME app_compat_test_scale_125 COMMAND app_compat_test -v2)
+set_tests_properties(app_compat_test_scale_125 PROPERTIES
+	LABELS "ui;compatibility;performance"
+	ENVIRONMENT "QT_SCALE_FACTOR=1.25;QT_AUTO_SCREEN_SCALE_FACTOR=0;QT_ENABLE_HIGHDPI_SCALING=1")
+
+add_test(NAME app_compat_test_scale_150 COMMAND app_compat_test -v2)
+set_tests_properties(app_compat_test_scale_150 PROPERTIES
+	LABELS "ui;compatibility;performance"
+	ENVIRONMENT "QT_SCALE_FACTOR=1.5;QT_AUTO_SCREEN_SCALE_FACTOR=0;QT_ENABLE_HIGHDPI_SCALING=1")
+
+add_test(NAME app_compat_test_scale_175 COMMAND app_compat_test -v2)
+set_tests_properties(app_compat_test_scale_175 PROPERTIES
+	LABELS "ui;compatibility;performance"
+	ENVIRONMENT "QT_SCALE_FACTOR=1.75;QT_AUTO_SCREEN_SCALE_FACTOR=0;QT_ENABLE_HIGHDPI_SCALING=1")
+
+add_test(NAME app_compat_test_scale_200 COMMAND app_compat_test -v2)
+set_tests_properties(app_compat_test_scale_200 PROPERTIES
+	LABELS "ui;compatibility;performance"
+	ENVIRONMENT "QT_SCALE_FACTOR=2;QT_AUTO_SCREEN_SCALE_FACTOR=0;QT_ENABLE_HIGHDPI_SCALING=1")
+

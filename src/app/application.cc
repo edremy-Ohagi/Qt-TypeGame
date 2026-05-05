@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDebug>
+#include <QGuiApplication>
 #include <QLocale>
 #include <QStringList>
 #include <QTextStream>
@@ -76,10 +77,21 @@ void ReleaseConsoleForGuiMode()
 #endif
 }
 
+void ConfigureHighDpi()
+{
+	QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling, true);
+	QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps, true);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+	QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+#endif
+}
+
 } // namespace
 
 int Application::run(int argc, char *argv[])
 {
+	ConfigureHighDpi();
+
 	const CommandLineOptionsParser parser;
 	const CommandLineOptions options = parser.parse(ArgumentsFromRaw(argc, argv));
 	if (options.isTestMode)

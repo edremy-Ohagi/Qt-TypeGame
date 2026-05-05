@@ -59,6 +59,8 @@ private:
 	void showMainMenuPage();
 	void showApplePage();
 	void showSpacePage();
+	AppleView *ensureApplePage();
+	SpaceView *ensureSpacePage();
 
 	QStackedWidget *m_pStackedWidget;
 	QWidget *m_pMainMenuPage;

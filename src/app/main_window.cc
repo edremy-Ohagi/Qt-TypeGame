@@ -33,8 +33,6 @@ namespace typegame {
 namespace {
 
 const int MAIN_MENU_PAGE_INDEX = 0;
-const int APPLE_PAGE_INDEX = 1;
-const int SPACE_PAGE_INDEX = 2;
 const double gs_windowAspectRatio = 4.0 / 3.0;
 
 #ifdef Q_OS_WIN
@@ -172,20 +170,8 @@ void MainWindow::initUi()
 
 	m_pStackedWidget = new QStackedWidget(this);
 	m_pMainMenuPage = createMainMenuPage();
-	m_pApplePage = new AppleView(this);
-	m_pSpacePage = new SpaceView(this);
-	connect(m_pApplePage, &AppleView::exitRequested, this, [this]()
-	{
-		showMainMenuPage();
-	});
-	connect(m_pSpacePage, &SpaceView::exitRequested, this, [this]()
-	{
-		showMainMenuPage();
-	});
 
 	m_pStackedWidget->addWidget(m_pMainMenuPage);
-	m_pStackedWidget->addWidget(m_pApplePage);
-	m_pStackedWidget->addWidget(m_pSpacePage);
 	m_pStackedWidget->setCurrentIndex(MAIN_MENU_PAGE_INDEX);
 
 	setCentralWidget(m_pStackedWidget);
@@ -402,14 +388,46 @@ void MainWindow::showMainMenuPage()
 
 void MainWindow::showApplePage()
 {
-	m_pStackedWidget->setCurrentIndex(APPLE_PAGE_INDEX);
-	m_pApplePage->setFocus();
+	AppleView *pApplePage = ensureApplePage();
+	m_pStackedWidget->setCurrentWidget(pApplePage);
+	pApplePage->setFocus();
 }
 
 void MainWindow::showSpacePage()
 {
-	m_pStackedWidget->setCurrentIndex(SPACE_PAGE_INDEX);
-	m_pSpacePage->setFocus();
+	SpaceView *pSpacePage = ensureSpacePage();
+	m_pStackedWidget->setCurrentWidget(pSpacePage);
+	pSpacePage->setFocus();
+}
+
+AppleView *MainWindow::ensureApplePage()
+{
+	if (m_pApplePage == nullptr)
+	{
+		m_pApplePage = new AppleView(this);
+		connect(m_pApplePage, &AppleView::exitRequested, this, [this]()
+		{
+			showMainMenuPage();
+		});
+		m_pStackedWidget->addWidget(m_pApplePage);
+	}
+
+	return m_pApplePage;
+}
+
+SpaceView *MainWindow::ensureSpacePage()
+{
+	if (m_pSpacePage == nullptr)
+	{
+		m_pSpacePage = new SpaceView(this);
+		connect(m_pSpacePage, &SpaceView::exitRequested, this, [this]()
+		{
+			showMainMenuPage();
+		});
+		m_pStackedWidget->addWidget(m_pSpacePage);
+	}
+
+	return m_pSpacePage;
 }
 
 } // namespace typegame
