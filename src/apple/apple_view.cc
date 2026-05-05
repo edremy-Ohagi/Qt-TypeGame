@@ -84,6 +84,50 @@ QUrl ResourceUrl(ResourceId resourceId)
 	return QUrl(resourcePath);
 }
 
+class DialogImageButton : public QToolButton
+{
+public:
+	explicit DialogImageButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
+		: QToolButton(pParent)
+		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
+		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
+		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
+	{
+		setToolTip(toolTip);
+		setText(toolTip);
+		setCursor(Qt::PointingHandCursor);
+		setFocusPolicy(Qt::NoFocus);
+		setMouseTracking(true);
+		setAttribute(Qt::WA_TranslucentBackground, true);
+		setFixedSize(m_normalPixmap.size());
+	}
+
+protected:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPixmap pixmap = m_normalPixmap;
+		if (isDown() && !m_pressedPixmap.isNull())
+		{
+			pixmap = m_pressedPixmap;
+		}
+		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
+		{
+			pixmap = m_hoverPixmap;
+		}
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		painter.drawPixmap(rect(), pixmap);
+	}
+
+private:
+	QPixmap m_normalPixmap;
+	QPixmap m_hoverPixmap;
+	QPixmap m_pressedPixmap;
+};
+
 class AppleSettingsDialog : public QDialog
 {
 public:
@@ -101,6 +145,9 @@ public:
 		, m_pFailureLimitSlider(nullptr)
 		, m_pFailureLimitSpinBox(nullptr)
 		, m_pSoundCheckBox(nullptr)
+		, m_pOkButton(nullptr)
+		, m_pCancelButton(nullptr)
+		, m_pDefaultButton(nullptr)
 	{
 		initUi();
 		setControlsFromSettings(settings);
@@ -119,82 +166,72 @@ public:
 	}
 
 private:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		painter.drawPixmap(rect(), ResourceService::instance().pixmap(ResourceId::AppleSetup));
+	}
+
 	void initUi()
 	{
 		setWindowTitle(tr("Apple Settings"));
 		setModal(true);
-		setMinimumWidth(420);
-
-		QVBoxLayout *pMainLayout = new QVBoxLayout(this);
-		pMainLayout->setContentsMargins(18, 18, 18, 18);
-		pMainLayout->setSpacing(14);
-
-		QFormLayout *pFormLayout = new QFormLayout();
-		pFormLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pFormLayout->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
-		pFormLayout->setHorizontalSpacing(14);
-		pFormLayout->setVerticalSpacing(12);
+		setFixedSize(454, 314);
+		setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
+		setAttribute(Qt::WA_StyledBackground, false);
 
 		m_pLevelSlider = new QSlider(Qt::Horizontal, this);
 		m_pLevelSlider->setRange(1, 10);
 		m_pLevelSpinBox = new QSpinBox(this);
 		m_pLevelSpinBox->setRange(1, 10);
-		QHBoxLayout *pLevelLayout = new QHBoxLayout();
-		pLevelLayout->setContentsMargins(0, 0, 0, 0);
-		pLevelLayout->setSpacing(8);
-		pLevelLayout->addWidget(m_pLevelSlider, 1);
-		pLevelLayout->addWidget(m_pLevelSpinBox);
-		QWidget *pLevelWidget = new QWidget(this);
-		pLevelWidget->setLayout(pLevelLayout);
-		pFormLayout->addRow(tr("Level"), pLevelWidget);
 
 		m_pMaxApplesSlider = new QSlider(Qt::Horizontal, this);
 		m_pMaxApplesSlider->setRange(1, 5);
 		m_pMaxApplesSpinBox = new QSpinBox(this);
 		m_pMaxApplesSpinBox->setRange(1, 5);
-		QHBoxLayout *pMaxApplesLayout = new QHBoxLayout();
-		pMaxApplesLayout->setContentsMargins(0, 0, 0, 0);
-		pMaxApplesLayout->setSpacing(8);
-		pMaxApplesLayout->addWidget(m_pMaxApplesSlider, 1);
-		pMaxApplesLayout->addWidget(m_pMaxApplesSpinBox);
-		QWidget *pMaxApplesWidget = new QWidget(this);
-		pMaxApplesWidget->setLayout(pMaxApplesLayout);
-		pFormLayout->addRow(tr("Max Visible Apples"), pMaxApplesWidget);
 
 		m_pTargetSlider = new QSlider(Qt::Horizontal, this);
 		m_pTargetSlider->setRange(10, 1000);
 		m_pTargetSpinBox = new QSpinBox(this);
 		m_pTargetSpinBox->setRange(10, 1000);
-		QHBoxLayout *pTargetLayout = new QHBoxLayout();
-		pTargetLayout->setContentsMargins(0, 0, 0, 0);
-		pTargetLayout->setSpacing(8);
-		pTargetLayout->addWidget(m_pTargetSlider, 1);
-		pTargetLayout->addWidget(m_pTargetSpinBox);
-		QWidget *pTargetWidget = new QWidget(this);
-		pTargetWidget->setLayout(pTargetLayout);
-		pFormLayout->addRow(tr("Target Success Count"), pTargetWidget);
 
 		m_pFailureLimitSlider = new QSlider(Qt::Horizontal, this);
 		m_pFailureLimitSlider->setRange(5, 50);
 		m_pFailureLimitSpinBox = new QSpinBox(this);
 		m_pFailureLimitSpinBox->setRange(5, 50);
-		QHBoxLayout *pFailureLimitLayout = new QHBoxLayout();
-		pFailureLimitLayout->setContentsMargins(0, 0, 0, 0);
-		pFailureLimitLayout->setSpacing(8);
-		pFailureLimitLayout->addWidget(m_pFailureLimitSlider, 1);
-		pFailureLimitLayout->addWidget(m_pFailureLimitSpinBox);
-		QWidget *pFailureLimitWidget = new QWidget(this);
-		pFailureLimitWidget->setLayout(pFailureLimitLayout);
-		pFormLayout->addRow(tr("Failure Limit"), pFailureLimitWidget);
 
 		m_pSoundCheckBox = new QCheckBox(tr("Sound Enabled"), this);
-		pFormLayout->addRow(QString(), m_pSoundCheckBox);
+		m_pSoundCheckBox->setObjectName(QStringLiteral("appleSettingsCheckBox"));
 
-		QDialogButtonBox *pButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-		QPushButton *pDefaultButton = pButtonBox->addButton(tr("Default"), QDialogButtonBox::ResetRole);
+		initSlider(m_pLevelSlider);
+		initSlider(m_pMaxApplesSlider);
+		initSlider(m_pTargetSlider);
+		initSlider(m_pFailureLimitSlider);
+		initSpinBox(m_pLevelSpinBox);
+		initSpinBox(m_pMaxApplesSpinBox);
+		initSpinBox(m_pTargetSpinBox);
+		initSpinBox(m_pFailureLimitSpinBox);
 
-		pMainLayout->addLayout(pFormLayout);
-		pMainLayout->addWidget(pButtonBox);
+		createRow(tr("Level"), 72, m_pLevelSlider, m_pLevelSpinBox);
+		createRow(tr("Max Visible Apples"), 108, m_pMaxApplesSlider, m_pMaxApplesSpinBox);
+		createRow(tr("Target Success Count"), 144, m_pTargetSlider, m_pTargetSpinBox);
+		createRow(tr("Failure Limit"), 180, m_pFailureLimitSlider, m_pFailureLimitSpinBox);
+		m_pSoundCheckBox->setGeometry(214, 217, 190, 24);
+
+		m_pOkButton = new DialogImageButton(ResourceId::CommonOk, tr("OK"), this);
+		m_pCancelButton = new DialogImageButton(ResourceId::CommonCancel, tr("Cancel"), this);
+		m_pDefaultButton = new DialogImageButton(ResourceId::CommonDefault, tr("Default"), this);
+		m_pOkButton->move(185, 266);
+		m_pCancelButton->move(276, 266);
+		m_pDefaultButton->move(367, 266);
+
+		setStyleSheet(QStringLiteral(
+			"AppleSettingsDialog, QLabel { background: transparent; color: #000000; font-size: 13px; }"
+			"QCheckBox#appleSettingsCheckBox { background: transparent; color: #000000; font-size: 13px; }"
+			"QSpinBox { background: transparent; border: none; color: #000000; font-size: 12px; }"));
 
 		connect(m_pLevelSlider, &QSlider::valueChanged, m_pLevelSpinBox, &QSpinBox::setValue);
 		connect(m_pLevelSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pLevelSlider, &QSlider::setValue);
@@ -206,12 +243,48 @@ private:
 		connect(m_pFailureLimitSlider, &QSlider::valueChanged, m_pFailureLimitSpinBox, &QSpinBox::setValue);
 		connect(m_pFailureLimitSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pFailureLimitSlider,
 			&QSlider::setValue);
-		connect(pButtonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
-		connect(pButtonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
-		connect(pDefaultButton, &QPushButton::clicked, this, [this]()
+		connect(m_pOkButton, &QToolButton::clicked, this, &QDialog::accept);
+		connect(m_pCancelButton, &QToolButton::clicked, this, &QDialog::reject);
+		connect(m_pDefaultButton, &QToolButton::clicked, this, [this]()
 		{
 			setControlsFromSettings(AppleSettings::defaults());
 		});
+	}
+
+	void initSlider(QSlider *pSlider)
+	{
+		if (pSlider == nullptr)
+		{
+			return;
+		}
+
+		pSlider->setFixedHeight(24);
+		pSlider->setStyleSheet(QStringLiteral(
+			"QSlider { background: transparent; }"
+			"QSlider::groove:horizontal { height: 4px; background: #a9aaa3; }"
+			"QSlider::handle:horizontal { image: url(:/common/images/slider_slider.png);"
+			" width: 22px; height: 23px; margin: -10px 0; }"));
+	}
+
+	void initSpinBox(QSpinBox *pSpinBox)
+	{
+		if (pSpinBox == nullptr)
+		{
+			return;
+		}
+
+		pSpinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
+		pSpinBox->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pSpinBox->setFixedSize(45, 22);
+	}
+
+	void createRow(const QString &labelText, int y, QSlider *pSlider, QSpinBox *pSpinBox)
+	{
+		QLabel *pLabel = new QLabel(labelText, this);
+		pLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pLabel->setGeometry(112, y, 110, 24);
+		pSlider->setGeometry(234, y, 180, 24);
+		pSpinBox->setGeometry(408, y + 1, 36, 22);
 	}
 
 	void setControlsFromSettings(const AppleSettings &settings)
@@ -238,6 +311,9 @@ private:
 	QSlider *m_pFailureLimitSlider;
 	QSpinBox *m_pFailureLimitSpinBox;
 	QCheckBox *m_pSoundCheckBox;
+	DialogImageButton *m_pOkButton;
+	DialogImageButton *m_pCancelButton;
+	DialogImageButton *m_pDefaultButton;
 };
 
 class ImageStateButton : public QToolButton

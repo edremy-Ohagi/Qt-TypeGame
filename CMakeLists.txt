@@ -131,6 +131,44 @@ add_custom_command(TARGET typegame POST_BUILD
 
 enable_testing()
 
+add_executable(common_core_test
+	tests/unit/common_core_test.cc
+	src/common/resources/resource_service.h
+	src/common/resources/resource_service.cc
+	src/common/test/command_line_options.h
+	src/common/test/command_line_options.cc
+	${TYPEGAME_RESOURCE_SOURCES}
+)
+
+target_include_directories(common_core_test
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(common_core_test
+	PRIVATE
+		Qt5::Gui
+		Qt5::Test
+)
+
+if(MSVC)
+	target_compile_options(common_core_test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+if(WIN32)
+	add_custom_command(TARGET common_core_test POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Test>
+			"$<TARGET_FILE_DIR:common_core_test>"
+		VERBATIM
+	)
+endif()
+
+add_test(NAME common_core_test COMMAND common_core_test)
+set_tests_properties(common_core_test PROPERTIES LABELS "non_ui;unit")
+
 add_executable(apple_model_test
 	tests/unit/apple_model_test.cc
 	src/apple/apple_model.h
@@ -140,6 +178,8 @@ add_executable(apple_model_test
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
 )
+
+add_dependencies(apple_model_test typegame)
 
 target_include_directories(apple_model_test
 	PRIVATE
@@ -159,13 +199,66 @@ if(WIN32)
 	add_custom_command(TARGET apple_model_test POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
 			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Multimedia>
+			$<TARGET_FILE:Qt5::Network>
 			$<TARGET_FILE:Qt5::Test>
+			$<TARGET_FILE:Qt5::Widgets>
 			"$<TARGET_FILE_DIR:apple_model_test>"
 		VERBATIM
 	)
 endif()
 
 add_test(NAME apple_model_test COMMAND apple_model_test)
+set_tests_properties(apple_model_test PROPERTIES LABELS "non_ui;unit")
+
+add_executable(apple_view_test
+	tests/unit/apple_view_test.cc
+	src/apple/apple_controller.h
+	src/apple/apple_controller.cc
+	src/apple/apple_model.h
+	src/apple/apple_model.cc
+	src/apple/apple_view.h
+	src/apple/apple_view.cc
+	src/common/core/letter_deck.h
+	src/common/core/letter_deck.cc
+	src/common/resources/resource_service.h
+	src/common/resources/resource_service.cc
+	${TYPEGAME_RESOURCE_SOURCES}
+)
+
+target_include_directories(apple_view_test
+	PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(apple_view_test
+	PRIVATE
+		Qt5::Multimedia
+		Qt5::Test
+		Qt5::Widgets
+)
+
+if(MSVC)
+	target_compile_options(apple_view_test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+if(WIN32)
+	add_custom_command(TARGET apple_view_test POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Multimedia>
+			$<TARGET_FILE:Qt5::Network>
+			$<TARGET_FILE:Qt5::Test>
+			$<TARGET_FILE:Qt5::Widgets>
+			"$<TARGET_FILE_DIR:apple_view_test>"
+		VERBATIM
+	)
+endif()
+
+add_test(NAME apple_view_test COMMAND apple_view_test)
+set_tests_properties(apple_view_test PROPERTIES LABELS "ui;unit")
 
 add_executable(space_model_test
 	tests/unit/space_model_test.cc
@@ -214,6 +307,7 @@ if(WIN32)
 endif()
 
 add_test(NAME space_model_test COMMAND space_model_test)
+set_tests_properties(space_model_test PROPERTIES LABELS "non_ui;unit")
 
 add_executable(space_view_test
 	tests/unit/space_view_test.cc
@@ -264,4 +358,5 @@ if(WIN32)
 endif()
 
 add_test(NAME space_view_test COMMAND space_view_test)
+set_tests_properties(space_view_test PROPERTIES LABELS "ui;unit")
 

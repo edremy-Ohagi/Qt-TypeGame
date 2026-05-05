@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-05 No.4 - Space AI Reward Mode And Command-Line Test Hardening
+
+已完成项：
+
+- 实现 Space 奖励词提供器抽象：新增 `WordProvider` 接口，统一用 `requestWord()` 异步请求单词，并通过 `wordReady` / `wordFailed` 信号回传结果。`SpaceController` 只依赖接口和请求结构，不把网络请求、词库遍历或 JSON 解析塞进视图层，符合核心逻辑可测试、UI 不阻塞的要求。
+- 实现奖励词标准化与校验：`NormalizeRewardWord()` 统一过滤奖励词，要求 3 到配置上限长度内的纯英文字母，返回大写形式；`ExtractRewardWord()` 只接受 LLM 回复中能解析出唯一合法单词的结果，避免把解释性文本、多个候选词、标点或数字混入游戏。
+- 实现本地 Wordbank 降级词库：`LocalWordProvider` 从 qrc 的 `:/wordbank/*.txt` 读取 `resources/Wordbank/` 文章语料，按英文 token 提取候选词，过滤常见停用词和非法长度，再按文件名关键字归入 finance、medicine、science、technology、travel、culture、history、food、environment、art 等领域；如果 qrc 词库为空，则降级到内置太空主题短词列表，保证奖励模式不会因为资源异常直接失效。
+- 实现 SiliconFlow 异步奖励词调用：`SiliconFlowWordProvider` 读取 `llm-config.json` / `llm_config.json` 或 `TYPEGAME_SILICONFLOW_API_KEY`，默认使用 `https://api.siliconflow.cn/v1/chat/completions`、模型 `Qwen/Qwen3.5-4B`、`stream=false`、`enable_thinking=false`、较小 `max_tokens` 和低温度参数，请求提示词明确要求“只返回一个指定领域、指定长度范围内的英文单词”。网络通过 `QNetworkAccessManager::post()` 发起，不阻塞 UI 线程。
+- 实现 SiliconFlow 超时和失败降级：网络请求启动后由单次 `QTimer` 控制超时，超时会 abort 当前 reply 并发出 `wordFailed`；网络错误、JSON 解析失败、返回词不合法或命中排除列表也都会失败退出。实际出词流程不会等待网络结果，缓存未命中时立即请求本地词库，因此 LLM 慢、超时或未配置 API key 都不会卡住游戏。
+- 实现后台异步预取和缓存优先策略：Space 开局、恢复游戏、奖励相关设置变化后会调用 `prefetchRewardWords()`，后台最多预取到 3 个远端奖励词。每次奖励词计时触发时，控制器先尝试消费 `m_cachedRemoteRewardWords`；缓存里合法词能生成则直接显示，同时继续补充预取。缓存没有可用词时，立即使用本地 Wordbank 词，同时后台继续预取 LLM 词给后续轮次使用。
+- 实现随机领域和用户领域选择：`SpaceSettings::rewardDomain` 默认 `random`；当设置为 random 时，每次请求会从具体领域列表中随机选一个领域交给 LLM 和本地词库。Space Option 对话框新增 Reward Domain 下拉框，支持 Random、Finance、Medicine、Science、Technology、Travel、Culture、History、Food、Environment、Art，用户选择会保存到设置并清空旧预取缓存，避免领域切换后继续用旧领域词。
+- 实现奖励词横向飞行：`SpaceModel::spawnRewardWord()` 会在屏幕右侧外生成奖励词，按 `rewardWordSpeed` 向左移动；词条宽度按字母数和固定 padding 计算，离开左边界后自动清理。奖励词只在 Playing、奖励模式开启且当前没有活动奖励词时生成。
+- 实现奖励词视觉区分：Space 绘制时把已输入前缀和未输入后缀拆开渲染，已输入部分使用红色，未输入部分使用蓝色，并带有阴影底字，玩家能清楚看到当前输入进度。
+- 实现奖励输入与敌机输入仲裁：`SpaceModel::handleKey()` 会先推进奖励词，再查找同字母敌机。如果同一个按键既是奖励词下一个字母又命中敌机，则同一次输入既推进奖励词又发射子弹；如果只推进奖励词但没有敌机匹配，则标记为 `suppressedWrongInput`，不会扣错键分；如果既不是奖励词也不是敌机，才按普通错键扣分。
+- 实现奖励完成效果：奖励词输入完成后会把生命恢复到 18 并清理当前奖励词。模型测试覆盖了受伤后完成 BOOST 恢复满生命，以及奖励词完成后能继续生成下一词。
+- 实现命令行 Space 测试模式：`typegame.exe space --test --input <json> --output <json>` 已接入主命令行分发，`SpaceTestRunner` 不构造 QWidget，也不构造 SiliconFlow provider。输入 JSON 支持 deterministic `letters`、本地 `rewardWords`、`settings`、`scene`、`testGameDuration`、`tickMilliseconds`、`randomSeed` 和 combat/life/upgradeReward 轮次；输出 JSON 包含 `allPassed`、`gameName`、`modeStats`、`result`、`settings`、`inputSequenceSummary`、`coverage`、`rounds`、`errors`，并明确报告 `networkEnabled: false`。
+- 实现 Space CLI 覆盖敌机、陨石、子弹、生命、升级和奖励词：Combat 轮生成敌机和陨石并验证制导子弹命中；Life 轮验证陨石碰撞扣 1 点生命；UpgradeReward 轮验证升级倒计时提升难度、奖励词完成恢复生命、奖励/敌机同字母仲裁能同时推进奖励词并发射子弹、奖励专用输入不会产生错键惩罚。
+- 加固 Space CLI 配置和输出可靠性：runner 不再为了让测试过关而静默修改 settings；需要 Combat 轮时会要求 `maxVisibleEnemies >= 2`，需要 UpgradeReward 轮时会要求 `rewardEnabled=true`。`rewardWords` 现在按配置中的 `rewardWordMaximumLength` 校验，9-12 字母合法奖励词不会再被硬编码 8 字符过滤掉。JSON 写入会检查实际写入字节数和 flush 结果，写出失败返回非成功码。
+- 补充自动化测试：`space_model_test` 覆盖奖励词校验、本地 Wordbank fallback、领域归一化和提示词领域名、奖励/敌机输入仲裁、奖励词移动与满血恢复、真实 `typegame space --test` CLI 分发、无效 JSON、缺少 letters、不兼容 settings、输出路径不可写，以及 9 字母奖励词被 CLI 使用。`space_view_test` 覆盖 Reward Domain 设置项应用。
+- 新增 Space CLI 示例配置：`config/space_test_config.example.json` 提供固定 letters、本地 rewardWords、Space settings、scene、时长、tick 和三类测试轮次，可直接用于手动执行命令行测试并生成示例输出。
+- 当前验证通过：VS2019 x64 Release 下 `space_model_test` 构建通过；`ctest --test-dir build\vs2019-x64 -C Release -R space_model_test --output-on-failure` 通过；完整 `ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 当前 3 个测试全部通过；手动执行 `build\vs2019-x64\Release\typegame.exe space --test --input config\space_test_config.example.json --output build\vs2019-x64\space_test_output.json` 输出 `3/3 passed` 且 `networkEnabled: false`。
+
 ## 2026-05 No.3 - Space Polish And Shared Core Refinement
 
 已完成项：

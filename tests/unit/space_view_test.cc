@@ -17,14 +17,14 @@
 namespace typegame {
 namespace {
 
-QToolButton *FindMenuButton(SpaceView *pView, const QString &text)
+QToolButton *FindMenuButton(QWidget *pWidget, const QString &text)
 {
-	if (pView == nullptr)
+	if (pWidget == nullptr)
 	{
 		return nullptr;
 	}
 
-	const QList<QToolButton *> buttons = pView->findChildren<QToolButton *>();
+	const QList<QToolButton *> buttons = pWidget->findChildren<QToolButton *>();
 	for (QToolButton *pButton : buttons)
 	{
 		if (pButton != nullptr && pButton->text() == text)
@@ -46,6 +46,22 @@ SpaceController *FindController(SpaceView *pView)
 	return pView->findChild<SpaceController *>();
 }
 
+void VerifyReferenceSettingsDialogGeometry(QDialog *pDialog)
+{
+	QVERIFY(pDialog != nullptr);
+	QCOMPARE(pDialog->size(), QSize(454, 314));
+
+	QToolButton *pOkButton = FindMenuButton(pDialog, QStringLiteral("OK"));
+	QToolButton *pCancelButton = FindMenuButton(pDialog, QStringLiteral("Cancel"));
+	QToolButton *pDefaultButton = FindMenuButton(pDialog, QStringLiteral("Default"));
+	QVERIFY(pOkButton != nullptr);
+	QVERIFY(pCancelButton != nullptr);
+	QVERIFY(pDefaultButton != nullptr);
+	QCOMPARE(pOkButton->geometry(), QRect(185, 266, 72, 29));
+	QCOMPARE(pCancelButton->geometry(), QRect(276, 266, 72, 29));
+	QCOMPARE(pDefaultButton->geometry(), QRect(367, 266, 72, 29));
+}
+
 void AcceptSettingsDialogWithNumericValues(int numericValue, int intervalSeconds, QMessageBox::StandardButton answer)
 {
 	QDialog *pDialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
@@ -53,6 +69,7 @@ void AcceptSettingsDialogWithNumericValues(int numericValue, int intervalSeconds
 	{
 		return;
 	}
+	VerifyReferenceSettingsDialogGeometry(pDialog);
 
 	const QList<QSpinBox *> spinBoxes = pDialog->findChildren<QSpinBox *>();
 	for (QSpinBox *pSpinBox : spinBoxes)
@@ -96,6 +113,7 @@ void AcceptSettingsDialogWithRewardDomain(const QString &domain)
 	{
 		return;
 	}
+	VerifyReferenceSettingsDialogGeometry(pDialog);
 
 	QComboBox *pComboBox = pDialog->findChild<QComboBox *>();
 	QVERIFY(pComboBox != nullptr);

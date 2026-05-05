@@ -62,6 +62,18 @@ QString TypegameExecutableName()
 #endif
 }
 
+void RestoreEnvironmentVariable(const char *pName, bool wasSet, const QByteArray &value)
+{
+	if (wasSet)
+	{
+		qputenv(pName, value);
+	}
+	else
+	{
+		qunsetenv(pName);
+	}
+}
+
 double MaximumAircraftCenterOffset(double horizontalSpeedCap)
 {
 	const double centerX = 400.0;
@@ -111,6 +123,8 @@ private slots:
 	void movesPlayerShipAndReversesAtBounds();
 	void wrongInputSubtractsScore();
 	void validatesRewardWordsAndLocalFallback();
+	void loadsSiliconFlowConfigFromEnvironment();
+	void failsSiliconFlowRequestWithoutApiKey();
 	void handlesRewardWordInputArbitration();
 	void movesRewardWordAndRestoresLifeOnCompletion();
 	void correctInputLaunchesBulletAndScoresAfterExplosion();
@@ -407,6 +421,67 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	QTRY_COMPARE(wordbankReadySpy.count(), 1);
 	const QString wordbankWord = wordbankReadySpy.takeFirst().at(0).toString();
 	QVERIFY(IsValidRewardWord(wordbankWord, financeRequest.maximumLength));
+}
+
+void SpaceModelTest::loadsSiliconFlowConfigFromEnvironment()
+{
+	const char *pApiKeyEnvironmentName = "TYPEGAME_SILICONFLOW_API_KEY";
+	const bool hadApiKeyEnvironment = qEnvironmentVariableIsSet(pApiKeyEnvironmentName);
+	const QByteArray oldApiKeyEnvironment = qgetenv(pApiKeyEnvironmentName);
+
+	SiliconFlowConfig normalizedConfig;
+	normalizedConfig.provider = QStringLiteral(" SiliconFlow ");
+	normalizedConfig.endpoint.clear();
+	normalizedConfig.model.clear();
+	normalizedConfig.apiKey = QStringLiteral(" secret ");
+	normalizedConfig.timeoutMilliseconds = 500;
+	normalizedConfig.maximumWordLength = 99;
+	normalizedConfig.maxTokens = 2;
+	normalizedConfig.temperature = 9.0;
+	normalizedConfig.topP = 0.0;
+	normalizedConfig.enableThinking = true;
+	normalizedConfig.normalize();
+
+	QCOMPARE(normalizedConfig.provider, QStringLiteral("siliconflow"));
+	QCOMPARE(normalizedConfig.endpoint, QStringLiteral("https://api.siliconflow.cn/v1/chat/completions"));
+	QCOMPARE(normalizedConfig.model, QStringLiteral("Qwen/Qwen3.5-4B"));
+	QCOMPARE(normalizedConfig.apiKey, QStringLiteral("secret"));
+	QCOMPARE(normalizedConfig.timeoutMilliseconds, 1000);
+	QCOMPARE(normalizedConfig.maximumWordLength, 12);
+	QCOMPARE(normalizedConfig.maxTokens, 4);
+	QVERIFY(NearlyEqual(normalizedConfig.temperature, 2.0));
+	QVERIFY(NearlyEqual(normalizedConfig.topP, 0.01));
+	QVERIFY(normalizedConfig.enableThinking);
+	QVERIFY(normalizedConfig.hasApiKey());
+
+	qputenv(pApiKeyEnvironmentName, QByteArrayLiteral("from-env"));
+
+	const SiliconFlowConfig config = SiliconFlowConfig::fromDefaultLocations();
+
+	RestoreEnvironmentVariable(pApiKeyEnvironmentName, hadApiKeyEnvironment, oldApiKeyEnvironment);
+
+	QCOMPARE(config.apiKey, QStringLiteral("from-env"));
+	QVERIFY(config.hasApiKey());
+}
+
+void SpaceModelTest::failsSiliconFlowRequestWithoutApiKey()
+{
+	SiliconFlowConfig config = SiliconFlowConfig::defaults();
+	config.apiKey.clear();
+	config.normalize();
+
+	SiliconFlowWordProvider provider(config, nullptr);
+	QVERIFY(!provider.isConfigured());
+
+	QSignalSpy failedSpy(&provider, &WordProvider::wordFailed);
+	QVERIFY(failedSpy.isValid());
+
+	WordProviderRequest request;
+	request.maximumLength = 8;
+	provider.requestWord(request);
+
+	QTRY_COMPARE(failedSpy.count(), 1);
+	QVERIFY(failedSpy.takeFirst().at(0).toString().contains(QStringLiteral("api key")));
 }
 
 void SpaceModelTest::handlesRewardWordInputArbitration()

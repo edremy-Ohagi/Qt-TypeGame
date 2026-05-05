@@ -1,9 +1,12 @@
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QtTest/QtTest>
 
@@ -36,6 +39,15 @@ QJsonObject ReadJsonObject(const QString &filePath)
 	return QJsonDocument::fromJson(file.readAll()).object();
 }
 
+QString TypegameExecutableName()
+{
+#if defined(Q_OS_WIN)
+	return QStringLiteral("typegame.exe");
+#else
+	return QStringLiteral("typegame");
+#endif
+}
+
 } // namespace
 
 class AppleModelTest : public QObject
@@ -50,6 +62,7 @@ private slots:
 	void countsSuccessAndAccuracy();
 	void countsFailuresAtSeventyPercentHeight();
 	void writesAppleCommandLineResult();
+	void commandLineDispatchesAppleTestMode();
 	void rejectsInvalidAppleCommandLineJson();
 	void rejectsMissingAppleLetters();
 	void replaysScriptedAppleInputs();
@@ -251,6 +264,55 @@ void AppleModelTest::writesAppleCommandLineResult()
 	QCOMPARE(modeStats.value(QStringLiteral("AllCorrect")).toString(), QStringLiteral("1/1"));
 	QCOMPARE(modeStats.value(QStringLiteral("WithErrors")).toString(), QStringLiteral("1/1"));
 	QCOMPARE(modeStats.value(QStringLiteral("AllWrong")).toString(), QStringLiteral("1/1"));
+}
+
+void AppleModelTest::commandLineDispatchesAppleTestMode()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("apple_cli_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("apple_cli_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"settings": {
+			"level": 3,
+			"maxVisibleApples": 3,
+			"targetSuccessCount": 10,
+			"failureLimit": 10,
+			"soundEnabled": false
+		},
+		"testGameDuration": 30,
+		"randomSeed": 7,
+		"testConfig": {
+			"correctRounds": 1,
+			"errorRounds": 0,
+			"allWrongRounds": 0
+		}
+	})"));
+
+	const QString executablePath = QFileInfo(QCoreApplication::applicationFilePath()).absoluteDir().filePath(
+		TypegameExecutableName());
+	QVERIFY2(QFileInfo::exists(executablePath), qPrintable(executablePath));
+
+	QProcess process;
+	process.setProgram(executablePath);
+	process.setArguments(QStringList()
+		<< QStringLiteral("apple")
+		<< QStringLiteral("--test")
+		<< QStringLiteral("--input")
+		<< inputFilePath
+		<< QStringLiteral("--output")
+		<< outputFilePath);
+	process.start();
+	QVERIFY(process.waitForStarted());
+	QVERIFY(process.waitForFinished(30000));
+	QCOMPARE(process.exitStatus(), QProcess::NormalExit);
+	QCOMPARE(process.exitCode(), 0);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(result.value(QStringLiteral("allPassed")).toBool());
+	QCOMPARE(result.value(QStringLiteral("gameName")).toString(), QStringLiteral("Apple"));
 }
 
 void AppleModelTest::rejectsInvalidAppleCommandLineJson()

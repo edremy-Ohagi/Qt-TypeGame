@@ -126,6 +126,95 @@ QPixmap ExplosionFrame(const QPixmap &spriteSheet, double elapsedSeconds)
 	return SpriteFrame(spriteSheet, gs_explosionFrameCount, frameIndex, gs_explosionColumns, gs_explosionRows);
 }
 
+class DialogImageButton : public QToolButton
+{
+public:
+	explicit DialogImageButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
+		: QToolButton(pParent)
+		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
+		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
+		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
+	{
+		setToolTip(toolTip);
+		setText(toolTip);
+		setCursor(Qt::PointingHandCursor);
+		setFocusPolicy(Qt::NoFocus);
+		setMouseTracking(true);
+		setAttribute(Qt::WA_TranslucentBackground, true);
+		setFixedSize(m_normalPixmap.size());
+	}
+
+protected:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPixmap pixmap = m_normalPixmap;
+		if (isDown() && !m_pressedPixmap.isNull())
+		{
+			pixmap = m_pressedPixmap;
+		}
+		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
+		{
+			pixmap = m_hoverPixmap;
+		}
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		painter.drawPixmap(rect(), pixmap);
+	}
+
+private:
+	QPixmap m_normalPixmap;
+	QPixmap m_hoverPixmap;
+	QPixmap m_pressedPixmap;
+};
+
+class SpriteCheckBox : public QCheckBox
+{
+public:
+	explicit SpriteCheckBox(const QString &text, QWidget *pParent = nullptr)
+		: QCheckBox(text, pParent)
+		, m_checkBoxStrip(ResourceService::instance().pixmap(ResourceId::SpaceCheckboxButton))
+	{
+		setCursor(Qt::PointingHandCursor);
+		setMouseTracking(true);
+		setFixedHeight(30);
+	}
+
+protected:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+		const int frameCount = 4;
+		const int frameWidth = m_checkBoxStrip.width() / frameCount;
+		const int frameHeight = m_checkBoxStrip.height();
+		int frameIndex = isChecked() ? 2 : 0;
+		if (underMouse())
+		{
+			frameIndex += 1;
+		}
+		if (frameWidth > 0 && frameHeight > 0)
+		{
+			const QPixmap frame = m_checkBoxStrip.copy(frameIndex * frameWidth, 0, frameWidth, frameHeight);
+			painter.drawPixmap(QRect(0, 5, frameWidth, frameHeight), frame);
+		}
+
+		painter.setPen(QColor(0, 0, 0));
+		QFont checkFont = font();
+		checkFont.setPointSize(12);
+		painter.setFont(checkFont);
+		painter.drawText(QRect(30, 0, width() - 30, height()), Qt::AlignLeft | Qt::AlignVCenter, text());
+	}
+
+private:
+	QPixmap m_checkBoxStrip;
+};
+
 class SpaceSettingsDialog : public QDialog
 {
 public:
@@ -143,6 +232,9 @@ public:
 		, m_pUpgradeIntervalSpinBox(nullptr)
 		, m_pRewardModeCheckBox(nullptr)
 		, m_pRewardDomainComboBox(nullptr)
+		, m_pOkButton(nullptr)
+		, m_pCancelButton(nullptr)
+		, m_pDefaultButton(nullptr)
 	{
 		initUi();
 		setControlsFromSettings(settings);
@@ -161,46 +253,52 @@ public:
 	}
 
 private:
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+		painter.drawPixmap(rect(), ResourceService::instance().pixmap(ResourceId::SpaceSetup));
+	}
+
 	void initUi()
 	{
 		setWindowTitle(tr("Space Settings"));
 		setModal(true);
-		setMinimumWidth(420);
-
-		QVBoxLayout *pMainLayout = new QVBoxLayout(this);
-		pMainLayout->setContentsMargins(18, 18, 18, 18);
-		pMainLayout->setSpacing(14);
-
-		QFormLayout *pFormLayout = new QFormLayout();
-		pFormLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pFormLayout->setFormAlignment(Qt::AlignLeft | Qt::AlignTop);
-		pFormLayout->setHorizontalSpacing(14);
-		pFormLayout->setVerticalSpacing(12);
+		setFixedSize(454, 314);
+		setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
+		setAttribute(Qt::WA_StyledBackground, false);
 
 		m_pMaxEnemiesSlider = new QSlider(Qt::Horizontal, this);
 		m_pMaxEnemiesSlider->setRange(1, 10);
 		m_pMaxEnemiesSpinBox = new QSpinBox(this);
 		m_pMaxEnemiesSpinBox->setRange(1, 10);
-		pFormLayout->addRow(tr("Max Visible Enemies"), createSliderSpinBoxRow(m_pMaxEnemiesSlider,
-			m_pMaxEnemiesSpinBox));
 
 		m_pSpeedLevelSlider = new QSlider(Qt::Horizontal, this);
 		m_pSpeedLevelSlider->setRange(1, 10);
 		m_pSpeedLevelSpinBox = new QSpinBox(this);
 		m_pSpeedLevelSpinBox->setRange(1, 10);
-		pFormLayout->addRow(tr("Enemy Speed Level"), createSliderSpinBoxRow(m_pSpeedLevelSlider,
-			m_pSpeedLevelSpinBox));
 
 		m_pUpgradeIntervalSlider = new QSlider(Qt::Horizontal, this);
 		m_pUpgradeIntervalSlider->setRange(5, 120);
 		m_pUpgradeIntervalSpinBox = new QSpinBox(this);
 		m_pUpgradeIntervalSpinBox->setRange(5, 120);
 		m_pUpgradeIntervalSpinBox->setSuffix(tr(" s"));
-		pFormLayout->addRow(tr("Upgrade Interval"), createSliderSpinBoxRow(m_pUpgradeIntervalSlider,
-			m_pUpgradeIntervalSpinBox));
 
-		m_pRewardModeCheckBox = new QCheckBox(tr("Reward Mode Enabled"), this);
-		pFormLayout->addRow(QString(), m_pRewardModeCheckBox);
+		initSlider(m_pMaxEnemiesSlider);
+		initSlider(m_pSpeedLevelSlider);
+		initSlider(m_pUpgradeIntervalSlider);
+		initSpinBox(m_pMaxEnemiesSpinBox);
+		initSpinBox(m_pSpeedLevelSpinBox);
+		initSpinBox(m_pUpgradeIntervalSpinBox);
+
+		createRow(tr("Max Visible Enemies"), 72, m_pMaxEnemiesSlider, m_pMaxEnemiesSpinBox);
+		createRow(tr("Enemy Speed Level"), 111, m_pSpeedLevelSlider, m_pSpeedLevelSpinBox);
+		createRow(tr("Upgrade Interval"), 150, m_pUpgradeIntervalSlider, m_pUpgradeIntervalSpinBox);
+
+		m_pRewardModeCheckBox = new SpriteCheckBox(tr("Reward Mode Enabled"), this);
+		m_pRewardModeCheckBox->setGeometry(120, 187, 270, 30);
 
 		m_pRewardDomainComboBox = new QComboBox(this);
 		m_pRewardDomainComboBox->addItem(tr("Random"), QStringLiteral("random"));
@@ -214,13 +312,23 @@ private:
 		m_pRewardDomainComboBox->addItem(tr("Food"), QStringLiteral("food"));
 		m_pRewardDomainComboBox->addItem(tr("Environment"), QStringLiteral("environment"));
 		m_pRewardDomainComboBox->addItem(tr("Art"), QStringLiteral("art"));
-		pFormLayout->addRow(tr("Reward Domain"), m_pRewardDomainComboBox);
+		m_pRewardDomainComboBox->setGeometry(234, 224, 180, 24);
+		QLabel *pDomainLabel = new QLabel(tr("Reward Domain"), this);
+		pDomainLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pDomainLabel->setGeometry(112, 224, 110, 24);
 
-		QDialogButtonBox *pButtonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-		QPushButton *pDefaultButton = pButtonBox->addButton(tr("Default"), QDialogButtonBox::ResetRole);
+		m_pOkButton = new DialogImageButton(ResourceId::CommonOk, tr("OK"), this);
+		m_pCancelButton = new DialogImageButton(ResourceId::CommonCancel, tr("Cancel"), this);
+		m_pDefaultButton = new DialogImageButton(ResourceId::CommonDefault, tr("Default"), this);
+		m_pOkButton->move(185, 266);
+		m_pCancelButton->move(276, 266);
+		m_pDefaultButton->move(367, 266);
 
-		pMainLayout->addLayout(pFormLayout);
-		pMainLayout->addWidget(pButtonBox);
+		setStyleSheet(QStringLiteral(
+			"SpaceSettingsDialog, QLabel { background: transparent; color: #000000; font-size: 13px; }"
+			"QSpinBox { background: transparent; border: none; color: #000000; font-size: 12px; }"
+			"QComboBox { background: rgba(255, 255, 255, 185); color: #000000; border: 1px solid #a9aaa3;"
+			" padding: 1px 4px; }"));
 
 		connect(m_pMaxEnemiesSlider, &QSlider::valueChanged, m_pMaxEnemiesSpinBox, &QSpinBox::setValue);
 		connect(m_pMaxEnemiesSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pMaxEnemiesSlider,
@@ -231,25 +339,48 @@ private:
 		connect(m_pUpgradeIntervalSlider, &QSlider::valueChanged, m_pUpgradeIntervalSpinBox, &QSpinBox::setValue);
 		connect(m_pUpgradeIntervalSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), m_pUpgradeIntervalSlider,
 			&QSlider::setValue);
-		connect(pButtonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
-		connect(pButtonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
-		connect(pDefaultButton, &QPushButton::clicked, this, [this]()
+		connect(m_pOkButton, &QToolButton::clicked, this, &QDialog::accept);
+		connect(m_pCancelButton, &QToolButton::clicked, this, &QDialog::reject);
+		connect(m_pDefaultButton, &QToolButton::clicked, this, [this]()
 		{
 			setControlsFromSettings(SpaceSettings::defaults());
 		});
 	}
 
-	QWidget *createSliderSpinBoxRow(QSlider *pSlider, QSpinBox *pSpinBox)
+	void initSlider(QSlider *pSlider)
 	{
-		QHBoxLayout *pLayout = new QHBoxLayout();
-		pLayout->setContentsMargins(0, 0, 0, 0);
-		pLayout->setSpacing(8);
-		pLayout->addWidget(pSlider, 1);
-		pLayout->addWidget(pSpinBox);
+		if (pSlider == nullptr)
+		{
+			return;
+		}
 
-		QWidget *pWidget = new QWidget(this);
-		pWidget->setLayout(pLayout);
-		return pWidget;
+		pSlider->setFixedHeight(24);
+		pSlider->setStyleSheet(QStringLiteral(
+			"QSlider { background: transparent; }"
+			"QSlider::groove:horizontal { height: 4px; background: #a9aaa3; }"
+			"QSlider::handle:horizontal { image: url(:/common/images/slider_slider.png);"
+			" width: 22px; height: 23px; margin: -10px 0; }"));
+	}
+
+	void initSpinBox(QSpinBox *pSpinBox)
+	{
+		if (pSpinBox == nullptr)
+		{
+			return;
+		}
+
+		pSpinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
+		pSpinBox->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pSpinBox->setFixedSize(48, 22);
+	}
+
+	void createRow(const QString &labelText, int y, QSlider *pSlider, QSpinBox *pSpinBox)
+	{
+		QLabel *pLabel = new QLabel(labelText, this);
+		pLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+		pLabel->setGeometry(112, y, 110, 24);
+		pSlider->setGeometry(234, y, 180, 24);
+		pSpinBox->setGeometry(408, y + 1, 40, 22);
 	}
 
 	void setControlsFromSettings(const SpaceSettings &settings)
@@ -276,6 +407,9 @@ private:
 	QSpinBox *m_pUpgradeIntervalSpinBox;
 	QCheckBox *m_pRewardModeCheckBox;
 	QComboBox *m_pRewardDomainComboBox;
+	DialogImageButton *m_pOkButton;
+	DialogImageButton *m_pCancelButton;
+	DialogImageButton *m_pDefaultButton;
 };
 
 class SpaceMenuImageButton : public QToolButton
