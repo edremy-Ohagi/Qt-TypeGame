@@ -1,0 +1,25 @@
+{
+	"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+	"rewardWords": ["BOOST", "ORBIT", "LASER"],
+	"settings": {
+		"maxVisibleEnemies": 3,
+		"speedLevel": 3,
+		"upgradeIntervalSeconds": 5,
+		"rewardEnabled": true,
+		"rewardWordMaximumLength": 8,
+		"rewardWordSpeed": 118,
+		"rewardDomain": "science"
+	},
+	"scene": {
+		"width": 800,
+		"height": 600
+	},
+	"testGameDuration": 12,
+	"tickMilliseconds": 50,
+	"randomSeed": 7,
+	"testConfig": {
+		"combatRounds": 1,
+		"lifeRounds": 1,
+		"upgradeRewardRounds": 1
+	}
+}

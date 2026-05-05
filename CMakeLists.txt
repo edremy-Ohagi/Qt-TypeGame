@@ -75,6 +75,8 @@ set(TYPEGAME_SOURCES
 	src/space/space_high_score.cc
 	src/space/space_model.h
 	src/space/space_model.cc
+	src/space/space_test_runner.h
+	src/space/space_test_runner.cc
 	src/space/space_view.h
 	src/space/space_view.cc
 	src/space/word_provider.h
@@ -173,10 +175,14 @@ add_executable(space_model_test
 	src/space/space_high_score.cc
 	src/space/space_model.h
 	src/space/space_model.cc
+	src/space/space_test_runner.h
+	src/space/space_test_runner.cc
 	src/space/word_provider.h
 	src/space/word_provider.cc
 	${TYPEGAME_RESOURCE_SOURCES}
 )
+
+add_dependencies(space_model_test typegame)
 
 target_include_directories(space_model_test
 	PRIVATE
@@ -197,8 +203,11 @@ if(WIN32)
 	add_custom_command(TARGET space_model_test POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
 			$<TARGET_FILE:Qt5::Core>
+			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Multimedia>
 			$<TARGET_FILE:Qt5::Network>
 			$<TARGET_FILE:Qt5::Test>
+			$<TARGET_FILE:Qt5::Widgets>
 			"$<TARGET_FILE_DIR:space_model_test>"
 		VERBATIM
 	)

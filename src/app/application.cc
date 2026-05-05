@@ -21,6 +21,7 @@
 #include "common/resources/translation_service.h"
 #include "common/test/command_line_options.h"
 #include "common/test/test_console.h"
+#include "space/space_test_runner.h"
 
 namespace typegame {
 namespace {
@@ -55,6 +56,11 @@ int RunTestMode(int argc, char *argv[], const CommandLineOptions &options)
 	if (options.gameName == QStringLiteral("apple"))
 	{
 		AppleTestRunner runner;
+		return runner.run(options.inputFilePath, options.outputFilePath);
+	}
+	if (options.gameName == QStringLiteral("space"))
+	{
+		SpaceTestRunner runner;
 		return runner.run(options.inputFilePath, options.outputFilePath);
 	}
 

@@ -2,10 +2,19 @@
 
 #include <cmath>
 
+#include <QByteArray>
+#include <QCoreApplication>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
 #include <QTemporaryDir>
 
 #include "space/space_high_score.h"
 #include "space/space_model.h"
+#include "space/space_test_runner.h"
 #include "space/word_provider.h"
 #include "common/core/letter_deck.h"
 
@@ -20,6 +29,37 @@ bool NearlyEqual(double left, double right, double epsilon = 0.001)
 double VectorLength(double x, double y)
 {
 	return std::sqrt(x * x + y * y);
+}
+
+bool WriteTextFile(const QString &filePath, const QByteArray &content)
+{
+	QFile file(filePath);
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+	{
+		return false;
+	}
+
+	return file.write(content) == content.size();
+}
+
+QJsonObject ReadJsonObject(const QString &filePath)
+{
+	QFile file(filePath);
+	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+	{
+		return QJsonObject();
+	}
+
+	return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+QString TypegameExecutableName()
+{
+#if defined(Q_OS_WIN)
+	return QStringLiteral("typegame.exe");
+#else
+	return QStringLiteral("typegame");
+#endif
 }
 
 double MaximumAircraftCenterOffset(double horizontalSpeedCap)
@@ -82,6 +122,12 @@ private slots:
 	void upgradesActiveEnemySpeedComponents();
 	void removesEnemyWithoutLifeOrScoreWhenEnemyEscapes();
 	void storesOnlyTopNineHighScores();
+	void writesSpaceCommandLineResult();
+	void commandLineDispatchesSpaceTestMode();
+	void rejectsInvalidSpaceCommandLineJson();
+	void rejectsMissingSpaceLetters();
+	void rejectsIncompatibleSpaceCommandLineSettings();
+	void rejectsUnwritableSpaceCommandLineOutput();
 };
 
 void SpaceModelTest::normalizesSettings()
@@ -677,6 +723,240 @@ void SpaceModelTest::storesOnlyTopNineHighScores()
 	QCOMPARE(loadedBoard.entries().size(), SpaceHighScoreBoard::maximumEntryCount());
 	QCOMPARE(loadedBoard.entries().first().name, QStringLiteral("winner"));
 	QCOMPARE(loadedBoard.entries().last().score, 2);
+}
+
+void SpaceModelTest::writesSpaceCommandLineResult()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("space_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("space_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"rewardWords": ["TELESCOPE"],
+		"settings": {
+			"maxVisibleEnemies": 3,
+			"speedLevel": 3,
+			"upgradeIntervalSeconds": 5,
+			"rewardEnabled": true,
+			"rewardWordMaximumLength": 9,
+			"rewardWordSpeed": 118,
+			"rewardDomain": "science"
+		},
+		"testGameDuration": 12,
+		"tickMilliseconds": 50,
+		"testConfig": {
+			"combatRounds": 1,
+			"lifeRounds": 1,
+			"upgradeRewardRounds": 1
+		}
+	})"));
+
+	SpaceTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 0);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.isEmpty());
+	QVERIFY(result.value(QStringLiteral("allPassed")).toBool());
+	QCOMPARE(result.value(QStringLiteral("gameName")).toString(), QStringLiteral("Space"));
+	QCOMPARE(result.value(QStringLiteral("rounds")).toArray().size(), 3);
+
+	const QJsonObject modeStats = result.value(QStringLiteral("modeStats")).toObject();
+	QCOMPARE(modeStats.value(QStringLiteral("Combat")).toString(), QStringLiteral("1/1"));
+	QCOMPARE(modeStats.value(QStringLiteral("Life")).toString(), QStringLiteral("1/1"));
+	QCOMPARE(modeStats.value(QStringLiteral("UpgradeReward")).toString(), QStringLiteral("1/1"));
+
+	const QJsonObject coverage = result.value(QStringLiteral("coverage")).toObject();
+	QVERIFY(coverage.value(QStringLiteral("aircraft")).toBool());
+	QVERIFY(coverage.value(QStringLiteral("meteor")).toBool());
+	QVERIFY(coverage.value(QStringLiteral("bullet")).toBool());
+	QVERIFY(coverage.value(QStringLiteral("life")).toBool());
+	QVERIFY(coverage.value(QStringLiteral("upgrade")).toBool());
+	QVERIFY(coverage.value(QStringLiteral("rewardWord")).toBool());
+
+	const QJsonObject inputSummary = result.value(QStringLiteral("inputSequenceSummary")).toObject();
+	QCOMPARE(inputSummary.value(QStringLiteral("wordProvider")).toString(), QStringLiteral("local-deterministic"));
+	QVERIFY(!inputSummary.value(QStringLiteral("networkEnabled")).toBool());
+
+	const QJsonObject settings = result.value(QStringLiteral("settings")).toObject();
+	QVERIFY(settings.value(QStringLiteral("rewardEnabled")).toBool());
+	QCOMPARE(settings.value(QStringLiteral("upgradeIntervalSeconds")).toInt(), 5);
+	QCOMPARE(settings.value(QStringLiteral("rewardWordMaximumLength")).toInt(), 9);
+
+	const QJsonArray rounds = result.value(QStringLiteral("rounds")).toArray();
+	QCOMPARE(rounds.at(2).toObject().value(QStringLiteral("rewardWord")).toString(), QStringLiteral("TELESCOPE"));
+}
+
+void SpaceModelTest::commandLineDispatchesSpaceTestMode()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("space_cli_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("space_cli_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"rewardWords": ["ION"],
+		"settings": {
+			"maxVisibleEnemies": 3,
+			"speedLevel": 3,
+			"upgradeIntervalSeconds": 5,
+			"rewardEnabled": true,
+			"rewardWordMaximumLength": 3
+		},
+		"testGameDuration": 8,
+		"tickMilliseconds": 50,
+		"testConfig": {
+			"combatRounds": 1,
+			"lifeRounds": 0,
+			"upgradeRewardRounds": 0
+		}
+	})"));
+
+	const QString executablePath = QFileInfo(QCoreApplication::applicationFilePath()).absoluteDir().filePath(
+		TypegameExecutableName());
+	QVERIFY2(QFileInfo::exists(executablePath), qPrintable(executablePath));
+
+	QProcess process;
+	process.setProgram(executablePath);
+	process.setArguments(QStringList()
+		<< QStringLiteral("space")
+		<< QStringLiteral("--test")
+		<< QStringLiteral("--input")
+		<< inputFilePath
+		<< QStringLiteral("--output")
+		<< outputFilePath);
+	process.start();
+	QVERIFY(process.waitForStarted());
+	QVERIFY(process.waitForFinished(30000));
+	QCOMPARE(process.exitStatus(), QProcess::NormalExit);
+	QCOMPARE(process.exitCode(), 0);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(result.value(QStringLiteral("allPassed")).toBool());
+	QCOMPARE(result.value(QStringLiteral("gameName")).toString(), QStringLiteral("Space"));
+}
+
+void SpaceModelTest::rejectsInvalidSpaceCommandLineJson()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("invalid_space_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("invalid_space_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, QByteArray("{ invalid json")));
+
+	SpaceTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 2);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.value(QStringLiteral("allPassed")).toBool());
+	const QJsonArray errors = result.value(QStringLiteral("errors")).toArray();
+	QVERIFY(!errors.isEmpty());
+	QVERIFY(errors.first().toString().contains(QStringLiteral("Invalid input JSON")));
+}
+
+void SpaceModelTest::rejectsMissingSpaceLetters()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("missing_space_letters_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("missing_space_letters_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"rewardWords": ["BOOST"],
+		"settings": {
+			"maxVisibleEnemies": 3,
+			"speedLevel": 3,
+			"upgradeIntervalSeconds": 5,
+			"rewardEnabled": true
+		},
+		"testConfig": {
+			"combatRounds": 1,
+			"lifeRounds": 0,
+			"upgradeRewardRounds": 0
+		}
+	})"));
+
+	SpaceTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 2);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.value(QStringLiteral("allPassed")).toBool());
+	const QJsonArray errors = result.value(QStringLiteral("errors")).toArray();
+	QVERIFY(!errors.isEmpty());
+	QVERIFY(errors.first().toString().contains(QStringLiteral("letters")));
+}
+
+void SpaceModelTest::rejectsIncompatibleSpaceCommandLineSettings()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("incompatible_space_settings_input.json"));
+	const QString outputFilePath = temporaryDir.filePath(QStringLiteral("incompatible_space_settings_output.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"rewardWords": ["BOOST"],
+		"settings": {
+			"maxVisibleEnemies": 1,
+			"speedLevel": 3,
+			"upgradeIntervalSeconds": 5,
+			"rewardEnabled": false
+		},
+		"testConfig": {
+			"combatRounds": 1,
+			"lifeRounds": 0,
+			"upgradeRewardRounds": 1
+		}
+	})"));
+
+	SpaceTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, outputFilePath), 2);
+
+	const QJsonObject result = ReadJsonObject(outputFilePath);
+	QVERIFY(!result.value(QStringLiteral("allPassed")).toBool());
+	const QJsonArray errors = result.value(QStringLiteral("errors")).toArray();
+
+	bool rejectedLowEnemyCount = false;
+	bool rejectedDisabledReward = false;
+	for (const QJsonValue &error : errors)
+	{
+		rejectedLowEnemyCount = rejectedLowEnemyCount
+			|| error.toString().contains(QStringLiteral("maxVisibleEnemies"));
+		rejectedDisabledReward = rejectedDisabledReward
+			|| error.toString().contains(QStringLiteral("rewardEnabled"));
+	}
+
+	QVERIFY(rejectedLowEnemyCount);
+	QVERIFY(rejectedDisabledReward);
+}
+
+void SpaceModelTest::rejectsUnwritableSpaceCommandLineOutput()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("space_input.json"));
+	QVERIFY(WriteTextFile(inputFilePath, R"({
+		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"rewardWords": ["ION"],
+		"settings": {
+			"maxVisibleEnemies": 3,
+			"speedLevel": 3,
+			"upgradeIntervalSeconds": 5,
+			"rewardEnabled": true
+		},
+		"testConfig": {
+			"combatRounds": 1,
+			"lifeRounds": 0,
+			"upgradeRewardRounds": 0
+		}
+	})"));
+
+	SpaceTestRunner runner;
+	QCOMPARE(runner.run(inputFilePath, temporaryDir.path()), 3);
 }
 
 } // namespace typegame
