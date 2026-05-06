@@ -395,8 +395,8 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 
 	SiliconFlowConfig config = SiliconFlowConfig::defaults();
 	config.normalize();
-	QCOMPARE(config.model, QStringLiteral("Qwen/Qwen3.5-4B"));
-	QVERIFY(config.fallbackModels.contains(QStringLiteral("Qwen/Qwen3.5-9B")));
+	QCOMPARE(config.model, QStringLiteral("THUDM/GLM-4-9B-0414"));
+	QVERIFY(config.fallbackModels.contains(QStringLiteral("Qwen/Qwen3-8B")));
 	QCOMPARE(config.maxTokens, 12);
 	QVERIFY(NearlyEqual(config.temperature, 0.3));
 	QVERIFY(NearlyEqual(config.topP, 0.8));
@@ -449,8 +449,8 @@ void SpaceModelTest::loadsSiliconFlowConfigFromEnvironment()
 
 	QCOMPARE(normalizedConfig.provider, QStringLiteral("siliconflow"));
 	QCOMPARE(normalizedConfig.endpoint, QStringLiteral("https://api.siliconflow.cn/v1/chat/completions"));
-	QCOMPARE(normalizedConfig.model, QStringLiteral("Qwen/Qwen3.5-4B"));
-	QVERIFY(normalizedConfig.fallbackModels.contains(QStringLiteral("Qwen/Qwen3.5-9B")));
+	QCOMPARE(normalizedConfig.model, QStringLiteral("THUDM/GLM-4-9B-0414"));
+	QVERIFY(normalizedConfig.fallbackModels.contains(QStringLiteral("Qwen/Qwen3-8B")));
 	QCOMPARE(normalizedConfig.apiKey, QStringLiteral("secret"));
 	QCOMPARE(normalizedConfig.timeoutMilliseconds, 1000);
 	QCOMPARE(normalizedConfig.maximumWordLength, 12);

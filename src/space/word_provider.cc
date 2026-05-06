@@ -550,7 +550,7 @@ void SiliconFlowConfig::normalize()
 	model = model.trimmed();
 	if (model.isEmpty())
 	{
-		model = QStringLiteral("Qwen/Qwen3.5-4B");
+		model = QStringLiteral("THUDM/GLM-4-9B-0414");
 	}
 	QStringList normalizedFallbackModels;
 	for (const QString &fallbackModel : fallbackModels)

@@ -31,8 +31,8 @@ struct SiliconFlowConfig
 	bool enabled = true;
 	QString provider = QStringLiteral("siliconflow");
 	QString endpoint = QStringLiteral("https://api.siliconflow.cn/v1/chat/completions");
-	QString model = QStringLiteral("Qwen/Qwen3.5-4B");
-	QStringList fallbackModels = QStringList() << QStringLiteral("Qwen/Qwen3.5-9B");
+	QString model = QStringLiteral("THUDM/GLM-4-9B-0414");
+	QStringList fallbackModels = QStringList() << QStringLiteral("Qwen/Qwen3-8B");
 	QString apiKey;
 	int timeoutMilliseconds = 3000;
 	int maximumWordLength = 10;

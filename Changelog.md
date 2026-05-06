@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-05 No.6 - Final Repair, Space Audio And Reward API Stabilization
+
+已完成项：
+
+- 完成最终修补阶段的范围收束：本阶段没有进入 P2 README/技术文档/GIF 等后续文档阶段，集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题，并把对应状态更新到 `.User/llm-docs/TASKS.md` 与验收说明中。
+- 隐藏 Apple 70% 高度红色虚线：Apple 的失败阈值仍然在模型层按当前窗口高度 70% 严格计算，苹果达到该线会触发失败和破碎流程；但视图层不再绘制原先用于调试/观察的红色虚线，最终界面更接近正式游戏画面，不暴露内部规则辅助线。
+- 检查并巩固缺失资源不崩溃策略：图片统一通过 `ResourceService` 的语义资源 ID 和 qrc alias 读取，缺失图片会返回安全占位 pixmap/icon 并记录 warning；音频通过共享 `AudioService` 注册和播放，缺失声音只禁用对应音效并记录 warning，不影响游戏继续运行。兼容性测试中也覆盖了缺失资源 fallback pixmap/icon 不崩溃路径。
+- 修正状态条/精灵图使用方式：公共按钮、Space 菜单按钮、OK/Cancel/Default 等三态横向 strip 不再作为整张图直接塞进 `QIcon` 或控件背景，而是通过 `ResourceService::statePixmap()` 或 `StateStripButton` 按 `Normal | Hover | Pressed` 裁剪。通用 slider handle `SLIDER_SLIDER.png` 被确认为 `Normal | Pressed` 两帧精灵图，Apple/Space 设置页滑块手柄现在使用共享裁剪式 slider 控件，避免把两帧图整体绘制出来。
+- 修复 Apple/Space 设置界面右侧数字越界问题：设置页数值项改成 slider + spinbox 的规范组合，数值控件宽度增大并被拉回 setup 背景内部；自动化视图测试也增加了设置控件保持在对话框内的断言，减少 DPI 或窗口尺寸变化下数字框贴边/越界风险。
+- 抽取和复用公平随机工具：保留共享 `LetterDeck` 作为 Apple/Space 字母分配唯一实现，避免两个游戏各自维护重复逻辑；新增 `RandomSource` 作为交互模式下的随机入口，避免直接散落调用全局随机；新增 `SpawnLaneDeck` 对水平生成区域做短期轮转，降低 Apple 苹果或 Space 敌机连续出现在相近 X 区域的概率；新增 `WeightedDeck<T>` 支持“加权但轮转”的选择，解决 Space 敌机类型和奖励词随机领域短期重复的问题。
+- 保持 LetterDeck 的模型级安全兜底：`LetterDeck` 负责降低短期重复，但 Apple/Space 模型仍独立排除当前可见实体字母。Apple 会保留 Falling 和 Breaking 苹果字母直到碎裂移除；Space 会保留 Active 和 Exploding 敌人字母直到爆炸结束，防止动画仍可见时生成相同字母。
+- 调整 Space 敌机类型概率并避免纯随机连发：Space 敌机类型通过 `WeightedDeck<SpaceEnemyType>` 使用 5 个 Aircraft 与 1 个 Meteor 的牌堆比例，整体仍偏向飞机，满足游玩样稿中“飞机比例更高、陨石出现率不要过低但也不要主导”的目标；牌堆抽中后会轮转到队尾，降低短时间内纯随机导致连续陨石或连续同类型的概率。
+- 优化 Apple 和 Space 的水平生成分布：Apple 苹果生成 X 和 Space 敌机生成 X 使用 `SpawnLaneDeck` 进行分区轮转，既保留每条 lane 内部 jitter，又避免短时间内大量实体反复刷在同一水平位置。Space 普通敌机还额外避开中心生成带，从左右侧切入后再围绕中心线摆动，画面和玩法节奏更清晰。
+- 优化 Space 随机奖励领域：当奖励领域设置为 Random 时，不再每次纯随机选领域，而是使用 `WeightedDeck<QString>` 在具体领域列表中公平轮转。这样不会破坏随机性，也不会让某个领域短时间反复出现；如果用户手动指定 Finance/Medicine/Science 等领域，则在线请求和本地词库都会按指定领域走。
+- 抽取共享音频服务：Apple 和 Space 的音频播放都走 `common/audio/AudioService`，由服务统一注册多路音效、循环背景音乐、音量、暂停/恢复和缺失声音容错。模型层只发 gameplay event，不直接依赖音频对象；视图层按状态调用服务，符合模型/视图职责分离。
+- 接入 Space 音频资源：Space 现在注册并播放 `SPACE_BG.wav` 背景音乐、`SPACE_SHOOT.wav` 射击/正确输入音效、`SPACE_BLAST.wav` 爆炸音效、`SPACE_PLANEOUT.wav` 敌人生成音效、`SPACE_WORDOUT.wav` 奖励词出现音效和 `UPGRADE.wav` 升级音效。音效由 `SpaceController` 发出的 `bulletFired`、`enemySpawned`、`enemyExplosionStarted`、`rewardWordSpawned`、`difficultyUpgraded` 等信号驱动，避免把音频逻辑放进模型。
+- 降低 Space 刷怪音效堆叠：敌人生成音效改为最多每 5 秒播放一次，并降低 `SPACE_PLANEOUT.wav` 对应音量。这样在敌人频繁刷新的高难度场景中，不会每个敌人都触发叠加音效，也不会造成刺耳或“鬼畜”的播放效果。
+- Space 音频初始化改为懒加载：进入 Space 标题页时不再立即构造音频后端；只有进入游戏、暂停/恢复或需要播放音效时才创建 `AudioService`。这减少了从主界面点击太空大战进入标题页时的同步初始化压力，也避免未开始游戏时提前加载音频资源。
+- 修复主界面进入 Space 的明显卡顿：Space 标题入口不再同步加载高分榜文件、LLM 配置、在线/本地词库 provider 或音频后端；高分榜只在打开高分榜或 GameOver 需要登记时读取，在线/本地奖励词 provider 只在奖励词预取或 fallback 需要时创建。主窗口的延迟资源预热队列补充了 Space 标题页/菜单页资源，让首屏进入更顺滑。
+- 保持主启动性能优化策略：主窗口继续懒创建 Apple/Space 页面，先显示轻量主菜单，正式 app icon、logo、缩略图和字体细化延后应用；游戏 pixmap 通过 idle 分片逐张预热，避免启动后集中解码多张背景和精灵图造成 UI 瞬间卡顿。
+- 加快 Space 奖励词滚动速度：默认 `rewardWordSpeed` 从 118 调整到 132 scene pixels/s，奖励词在画面中移动稍快，降低提示词停留过久的拖沓感；命令行示例或显式配置仍可覆盖该速度，测试路径保持确定性。
+- 放宽奖励词默认长度上限：默认 `rewardWordMaximumLength` 从 8 调整为 10，使常见 API 输出如 `EXPERIMENT` 不会仅因 9-10 个字母被误判无效。归一化逻辑仍限制在 3 到 12 个字母之间，并要求纯英文字母。
+- 加固奖励词回复解析：远端模型回复会先移除 `<think>...</think>` 块，再移除 HTML/类标签、引号、括号、冒号、标点和 `word:` / `answer:` 等通用包装词。解析仍只接受唯一有效候选词；如果模型返回多个有意义候选词，仍会拒绝并走 fallback，避免把解释性文本误当成游戏词。
+- 完成 SiliconFlow provider fallback 模型链：`SiliconFlowWordProvider` 会按主模型加 `fallbackModels` 构造请求队列。主模型超时、网络错误、HTTP 错误、JSON 无法解析、返回词非法或命中排除词时，会继续尝试下一个 fallback；所有模型失败后才发出 `wordFailed`，由控制器保持本地词库降级。
+- 实测并重选奖励词模型：按同一短词提示词测试 `Qwen/Qwen3.5-4B`、`deepseek-ai/DeepSeek-R1-0528-Qwen3-8B`、`Qwen/Qwen3-8B`、`THUDM/GLM-Z1-9B-0414`、`THUDM/GLM-4-9B-0414` 和 `Qwen/Qwen2.5-7B-Instruct`。结果显示 `Qwen/Qwen3.5-4B` 多次 10 秒超时，DeepSeek R1 候选后续多领域请求超时，`THUDM/GLM-Z1-9B-0414` API 层报错，`Qwen/Qwen2.5-7B-Instruct` 出现过短无效输出；`THUDM/GLM-4-9B-0414` 多领域稳定返回且延迟约 0.2-0.4 秒，最终作为主模型，`Qwen/Qwen3-8B` 作为第一 fallback。
+- 更新 LLM 配置：`config/llm_config.json` 与 `config/llm_config.example.json` 现在使用主模型 `THUDM/GLM-4-9B-0414`，fallback 为 `Qwen/Qwen3-8B`，超时回到 3000 ms，`enableThinking=false`，`maxTokens=12`，`temperature=0.3`，`topP=0.8`。示例配置继续使用占位 API key，不把真实 key 写进示例文件。
+- 保持奖励词异步预取不阻塞：Space 开局、恢复游戏和缓存不足时会后台预取远端词，最多缓存 3 个；真正需要奖励词时先消费远端缓存，缓存为空则立即用本地 Wordbank fallback，同时继续后台预取。远端词如果比本地 fallback 先回来，且当前仍在等待显示词，会直接填入画面；如果本地词已经显示，远端词会进缓存供下一轮使用，不会覆盖正在飞行的词。
+- 处理奖励词迟到结果和状态切换：暂停期间计时器停止，迟到的远端词最多进入缓存，不会直接显示；Initial/End 状态、奖励模式关闭、领域或词长设置变化后，旧请求结果会被忽略或缓存被清空，避免旧领域、旧长度或游戏结束后的 API 返回误注入画面。
+- 保持命令行测试模式无网络依赖：Space CLI reward 测试仍只使用输入 JSON 中的本地 `rewardWords`，不会构造 SiliconFlow provider，不读取在线 API，不受网络和密钥影响；输出继续报告 `networkEnabled: false`，满足命令行验收要求。
+- 增加可选 live API 单测：`space_model_test` 中的 `liveSiliconFlowRequestWhenEnabled` 默认跳过，只有设置 `TYPEGAME_LIVE_LLM_TEST=1` 时才真实调用 SiliconFlow。该测试会读取当前配置，等待 `wordReady` 或 `wordFailed`，验证返回词符合当前最大长度和字母规则，用于人工确认交付配置可用。
+- 更新 LLM 相关文档和验收说明：`.User/llm-docs/PROJECT_BRIEF.md`、`LLM_RULES.md`、`ARCHITECTURE.md`、`ACCEPTANCE_CRITERIA.md` 与 `TASKS.md` 已同步当前交付模型和 fallback 策略，避免文档继续指向旧的 `Qwen/Qwen3.5-4B` 或早期 DeepSeek 候选模型。
+- 完成 P1 Quality 收尾项：`config/apple_test_output.example.json` 和 `config/space_test_output.example.json` 已通过 Release 命令行测试生成并纳入示例；`scripts/run_cppcheck.ps1` 使用 cppcheck 2.19.0 覆盖 `src` 与 `tests/unit` 的 warning/performance/portability 检查，脚本用显式 Qt 兼容宏处理 `QT_VERSION_CHECK` 和 `private slots:` 解析噪声，不再靠文件级 suppress 掩盖真实 warning。
+- 修复 cppcheck 可操作告警：曾出现的 `freopen_s()` 返回值未检查告警已经修复；当前 cppcheck 空报告表示 warning/performance/portability 检查没有发现可操作问题，而不是关闭了这几类检查。
+- 当前自动验证通过：`cmake --build build\vs2019-x64 --config Release` 成功；`ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 通过 10/10；`powershell -ExecutionPolicy Bypass -File scripts\run_cppcheck.ps1` 返回 0 且无可操作输出；启用 `TYPEGAME_LIVE_LLM_TEST=1` 运行 `space_model_test.exe liveSiliconFlowRequestWhenEnabled` 能在约 0.4 秒内收到有效奖励词 `EXPERIMENT`。
+
 ## 2026-05 No.5 - Quality Coverage, UI Alignment And Startup Compatibility
 
 已完成项：
