@@ -8,6 +8,7 @@
 #ifndef __TYPEGAME_RESOURCE_SERVICE_H__
 #define __TYPEGAME_RESOURCE_SERVICE_H__
 
+#include <QHash>
 #include <QIcon>
 #include <QPixmap>
 #include <QString>
@@ -17,6 +18,7 @@ namespace typegame {
 enum class ResourceId
 {
 	AppIcon,
+	AppIconMenu,
 	CommonCancel,
 	CommonDefault,
 	CommonMainDialogBackground,
@@ -38,6 +40,7 @@ enum class ResourceId
 	CommonSoundGlide,
 	CommonSoundType,
 	AppleBackground,
+	AppleMenuThumbnail,
 	AppleBad,
 	AppleBasket,
 	AppleDialogBackground,
@@ -66,6 +69,7 @@ enum class ResourceId
 	SpaceLife,
 	SpaceLifeOver,
 	SpaceMainMenuBackground,
+	SpaceMenuThumbnail,
 	SpaceOption,
 	SpaceReturn,
 	SpaceShip,
@@ -99,11 +103,15 @@ public:
 	QPixmap pixmap(ResourceId resourceId) const;
 	QPixmap statePixmap(ResourceId resourceId, ResourceState state) const;
 	QIcon icon(ResourceId resourceId) const;
+	void preloadPixmap(ResourceId resourceId) const;
 	QPixmap missingPixmap() const;
 
 private:
 	ResourceService() = default;
 	~ResourceService() = default;
+
+	mutable QHash<int, QPixmap> m_pixmapCache;
+	mutable QHash<int, QIcon> m_iconCache;
 };
 
 } // namespace typegame

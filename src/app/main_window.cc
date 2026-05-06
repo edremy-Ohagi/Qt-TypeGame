@@ -2,9 +2,11 @@
 
 #include <QColor>
 #include <QFrame>
+#include <QFont>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPalette>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPen>
@@ -14,6 +16,7 @@
 #include <QStackedWidget>
 #include <QString>
 #include <QToolButton>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QtGlobal>
@@ -33,6 +36,7 @@ namespace typegame {
 namespace {
 
 const int MAIN_MENU_PAGE_INDEX = 0;
+const int DEFERRED_MAIN_MENU_RESOURCE_DELAY_MS = 225;
 const double gs_windowAspectRatio = 4.0 / 3.0;
 
 #ifdef Q_OS_WIN
@@ -135,14 +139,106 @@ private:
 	ResourceId m_backgroundId;
 };
 
-QLabel *CreateImageLabel(ResourceId imageId, const QSize &targetSize, QWidget *pParent)
+QLabel *CreateImageLabel(const QSize &targetSize, QWidget *pParent)
 {
 	QLabel *pImageLabel = new QLabel(pParent);
-	const QPixmap pixmap = ResourceService::instance().pixmap(imageId);
-	pImageLabel->setPixmap(pixmap.scaled(targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 	pImageLabel->setFixedSize(targetSize);
 	pImageLabel->setAlignment(Qt::AlignCenter);
 	return pImageLabel;
+}
+
+void ApplyWindowColor(QWidget *pWidget, const QColor &color)
+{
+	if (pWidget == nullptr)
+	{
+		return;
+	}
+
+	QPalette palette = pWidget->palette();
+	palette.setColor(QPalette::Window, color);
+	pWidget->setPalette(palette);
+	pWidget->setAutoFillBackground(true);
+}
+
+void ApplyLabelTextColor(QLabel *pLabel, const QColor &color)
+{
+	if (pLabel == nullptr)
+	{
+		return;
+	}
+
+	QPalette palette = pLabel->palette();
+	palette.setColor(QPalette::WindowText, color);
+	pLabel->setPalette(palette);
+}
+
+void ApplyGameCardStyle(QToolButton *pCardButton)
+{
+	if (pCardButton == nullptr)
+	{
+		return;
+	}
+
+	pCardButton->setStyleSheet(QStringLiteral(
+		"QToolButton {"
+		"  background-color: #fbfdff;"
+		"  border: 2px solid #d2e5f5;"
+		"  border-radius: 4px;"
+		"  color: #111111;"
+		"  font-size: 16px;"
+		"  padding: 8px;"
+		"}"
+		"QToolButton:hover { border-color: #4c9df0; background-color: #ffffff; }"
+		"QToolButton:pressed { background-color: #e8f4ff; }"));
+}
+
+void ApplyMainMenuTextStyle(QLabel *pBrandTitleLabel, QLabel *pSectionTitleLabel, QToolButton *pAppleCardButton,
+	QToolButton *pSpaceCardButton)
+{
+	if (pBrandTitleLabel != nullptr)
+	{
+		QFont titleFont = pBrandTitleLabel->font();
+		titleFont.setFamily(QStringLiteral("Microsoft YaHei UI"));
+		titleFont.setPixelSize(34);
+		titleFont.setWeight(QFont::Medium);
+		pBrandTitleLabel->setFont(titleFont);
+		ApplyLabelTextColor(pBrandTitleLabel, QColor(255, 255, 255));
+	}
+	if (pSectionTitleLabel != nullptr)
+	{
+		QFont sectionFont = pSectionTitleLabel->font();
+		sectionFont.setPixelSize(18);
+		sectionFont.setBold(true);
+		pSectionTitleLabel->setFont(sectionFont);
+		ApplyLabelTextColor(pSectionTitleLabel, QColor(17, 17, 17));
+	}
+
+	QFont cardFont;
+	cardFont.setPixelSize(16);
+	if (pAppleCardButton != nullptr)
+	{
+		pAppleCardButton->setFont(cardFont);
+	}
+	if (pSpaceCardButton != nullptr)
+	{
+		pSpaceCardButton->setFont(cardFont);
+	}
+}
+
+void PreloadDeferredGamePixmaps()
+{
+	const ResourceService &resourceService = ResourceService::instance();
+	resourceService.preloadPixmap(ResourceId::AppleBackground);
+	resourceService.preloadPixmap(ResourceId::AppleBasket);
+	resourceService.preloadPixmap(ResourceId::AppleNormal);
+	resourceService.preloadPixmap(ResourceId::AppleSmall);
+	resourceService.preloadPixmap(ResourceId::SpaceBackground);
+	resourceService.preloadPixmap(ResourceId::SpaceShip);
+	resourceService.preloadPixmap(ResourceId::SpaceEnemyAircraft);
+	resourceService.preloadPixmap(ResourceId::SpaceEnemyMeteor);
+	resourceService.preloadPixmap(ResourceId::SpaceStart);
+	resourceService.preloadPixmap(ResourceId::SpaceOption);
+	resourceService.preloadPixmap(ResourceId::SpaceExit);
 }
 
 } // namespace
@@ -151,8 +247,14 @@ MainWindow::MainWindow(QWidget *pParent)
 	: QMainWindow(pParent)
 	, m_pStackedWidget(nullptr)
 	, m_pMainMenuPage(nullptr)
+	, m_pHeaderIconLabel(nullptr)
+	, m_pBrandTitleLabel(nullptr)
+	, m_pSectionTitleLabel(nullptr)
+	, m_pAppleCardButton(nullptr)
+	, m_pSpaceCardButton(nullptr)
 	, m_pApplePage(nullptr)
 	, m_pSpacePage(nullptr)
+	, m_deferredMainMenuResourcesScheduled(false)
 {
 	initUi();
 }
@@ -161,10 +263,7 @@ MainWindow::~MainWindow() = default;
 
 void MainWindow::initUi()
 {
-	const ResourceService &resourceService = ResourceService::instance();
-
 	setWindowTitle(tr("Kingsoft Typewriting Qt"));
-	setWindowIcon(resourceService.icon(ResourceId::AppIcon));
 	setMinimumSize(800, 600);
 	resize(960, 720);
 
@@ -198,13 +297,17 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *pMessage, long *
 }
 #endif
 
+void MainWindow::showEvent(QShowEvent *pEvent)
+{
+	QMainWindow::showEvent(pEvent);
+	scheduleDeferredMainMenuResources();
+}
+
 QWidget *MainWindow::createMainMenuPage()
 {
 	QWidget *pPage = new QWidget(this);
 	pPage->setObjectName(QStringLiteral("mainMenuPage"));
-	pPage->setStyleSheet(QStringLiteral(
-		"QWidget#mainMenuPage { background-color: #edf7ff; }"
-		"QLabel#sectionTitle { color: #111111; font-size: 18px; font-weight: 700; }"));
+	ApplyWindowColor(pPage, QColor(237, 247, 255));
 
 	QVBoxLayout *pPageLayout = new QVBoxLayout(pPage);
 	pPageLayout->setContentsMargins(0, 0, 0, 0);
@@ -216,30 +319,31 @@ QWidget *MainWindow::createMainMenuPage()
 	pContentLayout->setContentsMargins(32, 34, 32, 28);
 	pContentLayout->setSpacing(24);
 
-	QLabel *pSectionTitle = new QLabel(tr("> Classic Games"), pContentWidget);
-	pSectionTitle->setObjectName(QStringLiteral("sectionTitle"));
+	m_pSectionTitleLabel = new QLabel(tr("> Classic Games"), pContentWidget);
+	m_pSectionTitleLabel->setObjectName(QStringLiteral("sectionTitle"));
+	ApplyLabelTextColor(m_pSectionTitleLabel, QColor(17, 17, 17));
 
 	QGridLayout *pGameGridLayout = new QGridLayout();
 	pGameGridLayout->setHorizontalSpacing(34);
 	pGameGridLayout->setVerticalSpacing(24);
 	pGameGridLayout->setContentsMargins(32, 0, 0, 0);
 
-	QToolButton *pAppleCard = createGameCard(ResourceId::AppleBackground, tr("Apple"), pContentWidget);
-	QToolButton *pSpaceCard = createGameCard(ResourceId::SpaceMainMenuBackground, tr("Space"), pContentWidget);
-	connect(pAppleCard, &QToolButton::clicked, this, [this]()
+	m_pAppleCardButton = createGameCard(tr("Apple"), pContentWidget);
+	m_pSpaceCardButton = createGameCard(tr("Space"), pContentWidget);
+	connect(m_pAppleCardButton, &QToolButton::clicked, this, [this]()
 	{
 		showApplePage();
 	});
-	connect(pSpaceCard, &QToolButton::clicked, this, [this]()
+	connect(m_pSpaceCardButton, &QToolButton::clicked, this, [this]()
 	{
 		showSpacePage();
 	});
 
-	pGameGridLayout->addWidget(pAppleCard, 0, 0);
-	pGameGridLayout->addWidget(pSpaceCard, 0, 1);
+	pGameGridLayout->addWidget(m_pAppleCardButton, 0, 0);
+	pGameGridLayout->addWidget(m_pSpaceCardButton, 0, 1);
 	pGameGridLayout->setColumnStretch(2, 1);
 
-	pContentLayout->addWidget(pSectionTitle);
+	pContentLayout->addWidget(m_pSectionTitleLabel);
 	pContentLayout->addLayout(pGameGridLayout);
 	pContentLayout->addStretch(1);
 
@@ -253,28 +357,19 @@ QWidget *MainWindow::createHeader(QWidget *pParent)
 	QFrame *pHeaderFrame = new QFrame(pParent);
 	pHeaderFrame->setObjectName(QStringLiteral("mainHeader"));
 	pHeaderFrame->setFixedHeight(132);
-	pHeaderFrame->setStyleSheet(QStringLiteral(
-		"QFrame#mainHeader {"
-		"  background-color: #2f89f4;"
-		"  border-bottom: 1px solid #2f77d6;"
-		"}"
-		"QLabel#brandTitle {"
-		"  background-color: transparent;"
-		"  color: #ffffff;"
-		"  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'DengXian';"
-		"  font-size: 34px;"
-		"  font-weight: 500;"
-		"}"));
+	ApplyWindowColor(pHeaderFrame, QColor(47, 137, 244));
 
 	QHBoxLayout *pHeaderLayout = new QHBoxLayout(pHeaderFrame);
 	pHeaderLayout->setContentsMargins(56, 18, 48, 18);
 	pHeaderLayout->setSpacing(26);
 
-	pHeaderLayout->addWidget(CreateImageLabel(ResourceId::AppIcon, QSize(82, 82), pHeaderFrame));
+	m_pHeaderIconLabel = CreateImageLabel(QSize(82, 82), pHeaderFrame);
+	pHeaderLayout->addWidget(m_pHeaderIconLabel);
 
-	QLabel *pTitleLabel = new QLabel(tr("Kingsoft Typewriting Qt"), pHeaderFrame);
-	pTitleLabel->setObjectName(QStringLiteral("brandTitle"));
-	pHeaderLayout->addWidget(pTitleLabel);
+	m_pBrandTitleLabel = new QLabel(tr("Kingsoft Typewriting Qt"), pHeaderFrame);
+	m_pBrandTitleLabel->setObjectName(QStringLiteral("brandTitle"));
+	ApplyLabelTextColor(m_pBrandTitleLabel, QColor(255, 255, 255));
+	pHeaderLayout->addWidget(m_pBrandTitleLabel);
 	pHeaderLayout->addStretch(1);
 
 	return pHeaderFrame;
@@ -331,27 +426,15 @@ QWidget *MainWindow::createScenePage(const QString &title, const QString &center
 	return pPage;
 }
 
-QToolButton *MainWindow::createGameCard(ResourceId imageId, const QString &title, QWidget *pParent)
+QToolButton *MainWindow::createGameCard(const QString &title, QWidget *pParent)
 {
 	QToolButton *pCardButton = new QToolButton(pParent);
 	pCardButton->setText(title);
-	pCardButton->setIcon(ResourceService::instance().icon(imageId));
 	pCardButton->setIconSize(QSize(190, 116));
 	pCardButton->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
 	pCardButton->setCursor(Qt::PointingHandCursor);
 	pCardButton->setFixedSize(220, 170);
 	pCardButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-	pCardButton->setStyleSheet(QStringLiteral(
-		"QToolButton {"
-		"  background-color: #fbfdff;"
-		"  border: 2px solid #d2e5f5;"
-		"  border-radius: 4px;"
-		"  color: #111111;"
-		"  font-size: 16px;"
-		"  padding: 8px;"
-		"}"
-		"QToolButton:hover { border-color: #4c9df0; background-color: #ffffff; }"
-		"QToolButton:pressed { background-color: #e8f4ff; }"));
 
 	return pCardButton;
 }
@@ -398,6 +481,47 @@ void MainWindow::showSpacePage()
 	SpaceView *pSpacePage = ensureSpacePage();
 	m_pStackedWidget->setCurrentWidget(pSpacePage);
 	pSpacePage->setFocus();
+}
+
+void MainWindow::scheduleDeferredMainMenuResources()
+{
+	if (m_deferredMainMenuResourcesScheduled)
+	{
+		return;
+	}
+
+	m_deferredMainMenuResourcesScheduled = true;
+	QTimer::singleShot(DEFERRED_MAIN_MENU_RESOURCE_DELAY_MS, this, [this]()
+	{
+		loadDeferredMainMenuResources();
+	});
+}
+
+void MainWindow::loadDeferredMainMenuResources()
+{
+	const ResourceService &resourceService = ResourceService::instance();
+
+	ApplyMainMenuTextStyle(m_pBrandTitleLabel, m_pSectionTitleLabel, m_pAppleCardButton, m_pSpaceCardButton);
+	setWindowIcon(resourceService.icon(ResourceId::AppIconMenu));
+	if (m_pHeaderIconLabel != nullptr)
+	{
+		m_pHeaderIconLabel->setPixmap(resourceService.pixmap(ResourceId::AppIconMenu));
+	}
+	if (m_pAppleCardButton != nullptr)
+	{
+		m_pAppleCardButton->setIcon(resourceService.icon(ResourceId::AppleMenuThumbnail));
+		ApplyGameCardStyle(m_pAppleCardButton);
+	}
+	if (m_pSpaceCardButton != nullptr)
+	{
+		m_pSpaceCardButton->setIcon(resourceService.icon(ResourceId::SpaceMenuThumbnail));
+		ApplyGameCardStyle(m_pSpaceCardButton);
+	}
+
+	QTimer::singleShot(0, this, []()
+	{
+		PreloadDeferredGamePixmaps();
+	});
 }
 
 AppleView *MainWindow::ensureApplePage()

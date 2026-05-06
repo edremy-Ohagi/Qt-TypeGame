@@ -12,6 +12,8 @@
 #include <QMainWindow>
 
 class QByteArray;
+class QLabel;
+class QShowEvent;
 class QStackedWidget;
 class QToolButton;
 class QString;
@@ -48,24 +50,33 @@ protected:
 #ifdef Q_OS_WIN
 	bool nativeEvent(const QByteArray &eventType, void *pMessage, long *pResult) override;
 #endif
+	void showEvent(QShowEvent *pEvent) override;
 
 private:
 	void initUi();
 	QWidget *createMainMenuPage();
 	QWidget *createHeader(QWidget *pParent);
 	QWidget *createScenePage(const QString &title, const QString &centerText, ResourceId backgroundId);
-	QToolButton *createGameCard(ResourceId imageId, const QString &title, QWidget *pParent);
+	QToolButton *createGameCard(const QString &title, QWidget *pParent);
 	QToolButton *createBackButton(QWidget *pParent);
 	void showMainMenuPage();
 	void showApplePage();
 	void showSpacePage();
 	AppleView *ensureApplePage();
 	SpaceView *ensureSpacePage();
+	void scheduleDeferredMainMenuResources();
+	void loadDeferredMainMenuResources();
 
 	QStackedWidget *m_pStackedWidget;
 	QWidget *m_pMainMenuPage;
+	QLabel *m_pHeaderIconLabel;
+	QLabel *m_pBrandTitleLabel;
+	QLabel *m_pSectionTitleLabel;
+	QToolButton *m_pAppleCardButton;
+	QToolButton *m_pSpaceCardButton;
 	AppleView *m_pApplePage;
 	SpaceView *m_pSpacePage;
+	bool m_deferredMainMenuResourcesScheduled;
 };
 
 } // namespace typegame

@@ -15,6 +15,8 @@ QString ResourcePath(ResourceId resourceId)
 	{
 	case ResourceId::AppIcon:
 		return QStringLiteral(":/app/images/icon.png");
+	case ResourceId::AppIconMenu:
+		return QStringLiteral(":/app/images/icon_menu.png");
 	case ResourceId::CommonCancel:
 		return QStringLiteral(":/common/images/cancel.png");
 	case ResourceId::CommonDefault:
@@ -57,6 +59,8 @@ QString ResourcePath(ResourceId resourceId)
 		return QStringLiteral(":/common/sounds/type.wav");
 	case ResourceId::AppleBackground:
 		return QStringLiteral(":/apple/images/apple_background.png");
+	case ResourceId::AppleMenuThumbnail:
+		return QStringLiteral(":/apple/images/apple_menu_thumb.png");
 	case ResourceId::AppleBad:
 		return QStringLiteral(":/apple/images/apple_bad.png");
 	case ResourceId::AppleBasket:
@@ -113,6 +117,8 @@ QString ResourcePath(ResourceId resourceId)
 		return QStringLiteral(":/space/images/space_life_over.png");
 	case ResourceId::SpaceMainMenuBackground:
 		return QStringLiteral(":/space/images/space_mainmenu_bg.png");
+	case ResourceId::SpaceMenuThumbnail:
+		return QStringLiteral(":/space/images/space_menu_thumb.png");
 	case ResourceId::SpaceOption:
 		return QStringLiteral(":/space/images/space_option.png");
 	case ResourceId::SpaceReturn:
@@ -176,14 +182,22 @@ bool ResourceService::exists(ResourceId resourceId) const
 
 QPixmap ResourceService::pixmap(ResourceId resourceId) const
 {
-	const QString resourcePath = path(resourceId);
-	QPixmap loadedPixmap(resourcePath);
-	if (!loadedPixmap.isNull())
+	const int cacheKey = static_cast<int>(resourceId);
+	const auto cachedPixmap = m_pixmapCache.constFind(cacheKey);
+	if (cachedPixmap != m_pixmapCache.constEnd())
 	{
-		return loadedPixmap;
+		return cachedPixmap.value();
 	}
 
-	return missingPixmap();
+	const QString resourcePath = path(resourceId);
+	QPixmap loadedPixmap(resourcePath);
+	if (loadedPixmap.isNull())
+	{
+		loadedPixmap = missingPixmap();
+	}
+
+	m_pixmapCache.insert(cacheKey, loadedPixmap);
+	return loadedPixmap;
 }
 
 QPixmap ResourceService::statePixmap(ResourceId resourceId, ResourceState state) const
@@ -207,12 +221,30 @@ QPixmap ResourceService::statePixmap(ResourceId resourceId, ResourceState state)
 
 QIcon ResourceService::icon(ResourceId resourceId) const
 {
-	if (!exists(resourceId))
+	const int cacheKey = static_cast<int>(resourceId);
+	const auto cachedIcon = m_iconCache.constFind(cacheKey);
+	if (cachedIcon != m_iconCache.constEnd())
 	{
-		return QIcon(missingPixmap());
+		return cachedIcon.value();
 	}
 
-	return QIcon(path(resourceId));
+	QIcon icon;
+	if (!exists(resourceId))
+	{
+		icon = QIcon(missingPixmap());
+	}
+	else
+	{
+		icon = QIcon(path(resourceId));
+	}
+
+	m_iconCache.insert(cacheKey, icon);
+	return icon;
+}
+
+void ResourceService::preloadPixmap(ResourceId resourceId) const
+{
+	(void)pixmap(resourceId);
 }
 
 QPixmap ResourceService::missingPixmap() const

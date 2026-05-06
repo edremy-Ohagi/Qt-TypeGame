@@ -32,14 +32,15 @@ void ConfigureHighDpiForCompatTest()
 
 namespace {
 
-const int MAIN_WINDOW_CONSTRUCTION_BUDGET_MS = 750;
-const int FIRST_EXPOSE_BUDGET_MS = 3000;
+const int MAIN_WINDOW_CONSTRUCTION_BUDGET_MS = 200;
+const int FIRST_EXPOSE_BUDGET_MS = 200;
 const int RESOURCE_LOAD_BUDGET_MS = 1500;
 
 QVector<ResourceId> ImageResourceIds()
 {
 	return QVector<ResourceId>()
 		<< ResourceId::AppIcon
+		<< ResourceId::AppIconMenu
 		<< ResourceId::CommonCancel
 		<< ResourceId::CommonDefault
 		<< ResourceId::CommonMainDialogBackground
@@ -56,6 +57,7 @@ QVector<ResourceId> ImageResourceIds()
 		<< ResourceId::CommonSliderHandle
 		<< ResourceId::CommonYes
 		<< ResourceId::AppleBackground
+		<< ResourceId::AppleMenuThumbnail
 		<< ResourceId::AppleBad
 		<< ResourceId::AppleBasket
 		<< ResourceId::AppleDialogBackground
@@ -82,6 +84,7 @@ QVector<ResourceId> ImageResourceIds()
 		<< ResourceId::SpaceLife
 		<< ResourceId::SpaceLifeOver
 		<< ResourceId::SpaceMainMenuBackground
+		<< ResourceId::SpaceMenuThumbnail
 		<< ResourceId::SpaceOption
 		<< ResourceId::SpaceReturn
 		<< ResourceId::SpaceShip
@@ -195,8 +198,8 @@ class AppCompatTest : public QObject
 
 private slots:
 	void highDpiAttributesAreEnabled();
-	void resourcesLoadWithinBudget();
 	void mainWindowStartsWithinBudget();
+	void resourcesLoadWithinBudget();
 	void gameViewsAdaptToRequiredResolutions();
 };
 
