@@ -14,6 +14,8 @@
 #include <QStringList>
 
 #include "common/core/letter_deck.h"
+#include "common/core/spawn_lane_deck.h"
+#include "common/core/weighted_deck.h"
 #include "space/space_model.h"
 #include "space/word_provider.h"
 
@@ -67,10 +69,10 @@ private:
 	void handleRemoteRewardWordFailed(const QString &reason);
 	void handleLocalRewardWordReady(const QString &word);
 	void handleLocalRewardWordFailed(const QString &reason);
-	WordProviderRequest rewardWordRequest() const;
-	QString concreteRewardDomainForRequest() const;
+	WordProviderRequest rewardWordRequest();
+	QString concreteRewardDomainForRequest();
 	QChar nextSpawnLetter();
-	SpaceEnemyType nextEnemyType() const;
+	SpaceEnemyType nextEnemyType();
 	double aircraftVerticalSpeed() const;
 	double meteorVerticalSpeed() const;
 	double aircraftHorizontalSpeedCap() const;
@@ -86,6 +88,9 @@ private:
 	QElapsedTimer m_elapsedTimer;
 	QSize m_sceneSize;
 	LetterDeck m_letterDeck;
+	SpawnLaneDeck m_spawnLaneDeck;
+	WeightedDeck<SpaceEnemyType> m_enemyTypeDeck;
+	WeightedDeck<QString> m_rewardDomainDeck;
 	int m_spawnCount;
 	bool m_wordRequestPending;
 	bool m_prefetchRequestPending;

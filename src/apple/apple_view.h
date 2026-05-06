@@ -14,16 +14,14 @@
 
 class QLabel;
 class QKeyEvent;
-class QMediaPlayer;
-class QMediaPlaylist;
 class QPaintEvent;
 class QResizeEvent;
-class QSoundEffect;
 class QToolButton;
 
 namespace typegame {
 
 class AppleController;
+class AudioService;
 enum class ResourceId;
 
 class AppleView : public QWidget
@@ -64,9 +62,7 @@ private:
 	void playInputSound();
 
 	AppleController *m_pController;
-	QSoundEffect *m_pInputSound;
-	QMediaPlayer *m_pBackgroundMusic;
-	QMediaPlaylist *m_pBackgroundPlaylist;
+	AudioService *m_pAudioService;
 	AppleSettings m_pendingSettings;
 	bool m_hasPendingSettings;
 	QLabel *m_pStatsLabel;

@@ -102,6 +102,7 @@ public:
 	bool exists(ResourceId resourceId) const;
 	QPixmap pixmap(ResourceId resourceId) const;
 	QPixmap spriteFramePixmap(ResourceId resourceId, int frameCount, int frameIndex) const;
+	QPixmap gridSpriteFramePixmap(ResourceId resourceId, int columns, int rows, int frameCount, int frameIndex) const;
 	QPixmap statePixmap(ResourceId resourceId, ResourceState state) const;
 	QIcon icon(ResourceId resourceId) const;
 	void preloadPixmap(ResourceId resourceId) const;
@@ -112,6 +113,7 @@ private:
 	~ResourceService() = default;
 
 	mutable QHash<int, QPixmap> m_pixmapCache;
+	mutable QHash<QString, QPixmap> m_spriteFrameCache;
 	mutable QHash<int, QIcon> m_iconCache;
 };
 

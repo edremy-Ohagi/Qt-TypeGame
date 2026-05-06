@@ -27,7 +27,6 @@
 #include <QResizeEvent>
 #include <QSize>
 #include <QSizeF>
-#include <QSizePolicy>
 #include <QSlider>
 #include <QSpinBox>
 #include <QString>
@@ -37,6 +36,7 @@
 
 #include "common/resources/resource_service.h"
 #include "common/ui/sprite_slider.h"
+#include "common/ui/state_strip_button.h"
 #include "space/space_controller.h"
 
 namespace typegame {
@@ -95,88 +95,25 @@ void DrawScaledPixmap(QPainter *pPainter, ResourceId resourceId, const QRectF &t
 	}
 }
 
-QPixmap SpriteFrame(const QPixmap &spriteSheet, int frameCount, int frameIndex, int columns, int rows)
+QPixmap SpaceSpriteFrame(ResourceId resourceId, int frameCount, int frameIndex)
 {
-	if (spriteSheet.isNull() || frameCount <= 0)
-	{
-		return QPixmap();
-	}
-
-	const int frameWidth = spriteSheet.width() / columns;
-	const int frameHeight = spriteSheet.height() / rows;
-	if (frameWidth <= 0 || frameHeight <= 0)
-	{
-		return QPixmap();
-	}
-
-	const int normalizedFrameIndex = qBound(0, frameIndex % frameCount, frameCount - 1);
-	const int column = normalizedFrameIndex % columns;
-	const int row = normalizedFrameIndex / columns;
-	return spriteSheet.copy(column * frameWidth, row * frameHeight, frameWidth, frameHeight);
+	return ResourceService::instance().gridSpriteFramePixmap(resourceId, gs_spriteColumns, gs_spriteRows,
+		frameCount, frameIndex);
 }
 
-QPixmap SpaceSpriteFrame(const QPixmap &spriteSheet, int frameCount, int frameIndex)
-{
-	return SpriteFrame(spriteSheet, frameCount, frameIndex, gs_spriteColumns, gs_spriteRows);
-}
-
-QPixmap ExplosionFrame(const QPixmap &spriteSheet, double elapsedSeconds)
+QPixmap ExplosionFrame(double elapsedSeconds)
 {
 	const double progress = qBound(0.0, elapsedSeconds / gs_explosionDurationSeconds, 1.0);
 	const int frameIndex = qMin(gs_explosionFrameCount - 1, static_cast<int>(progress * gs_explosionFrameCount));
-	return SpriteFrame(spriteSheet, gs_explosionFrameCount, frameIndex, gs_explosionColumns, gs_explosionRows);
+	return ResourceService::instance().gridSpriteFramePixmap(ResourceId::SpaceExplosion, gs_explosionColumns,
+		gs_explosionRows, gs_explosionFrameCount, frameIndex);
 }
-
-class DialogImageButton : public QToolButton
-{
-public:
-	explicit DialogImageButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
-		: QToolButton(pParent)
-		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
-		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
-		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
-	{
-		setToolTip(toolTip);
-		setText(toolTip);
-		setCursor(Qt::PointingHandCursor);
-		setFocusPolicy(Qt::NoFocus);
-		setMouseTracking(true);
-		setAttribute(Qt::WA_TranslucentBackground, true);
-		setFixedSize(m_normalPixmap.size());
-	}
-
-protected:
-	void paintEvent(QPaintEvent *pEvent) override
-	{
-		Q_UNUSED(pEvent);
-
-		QPixmap pixmap = m_normalPixmap;
-		if (isDown() && !m_pressedPixmap.isNull())
-		{
-			pixmap = m_pressedPixmap;
-		}
-		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
-		{
-			pixmap = m_hoverPixmap;
-		}
-
-		QPainter painter(this);
-		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-		painter.drawPixmap(rect(), pixmap);
-	}
-
-private:
-	QPixmap m_normalPixmap;
-	QPixmap m_hoverPixmap;
-	QPixmap m_pressedPixmap;
-};
 
 class SpriteCheckBox : public QCheckBox
 {
 public:
 	explicit SpriteCheckBox(const QString &text, QWidget *pParent = nullptr)
 		: QCheckBox(text, pParent)
-		, m_checkBoxStrip(ResourceService::instance().pixmap(ResourceId::SpaceCheckboxButton))
 	{
 		setCursor(Qt::PointingHandCursor);
 		setMouseTracking(true);
@@ -192,17 +129,16 @@ protected:
 		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
 		const int frameCount = 4;
-		const int frameWidth = m_checkBoxStrip.width() / frameCount;
-		const int frameHeight = m_checkBoxStrip.height();
 		int frameIndex = isChecked() ? 2 : 0;
 		if (underMouse())
 		{
 			frameIndex += 1;
 		}
-		if (frameWidth > 0 && frameHeight > 0)
+		const QPixmap frame = ResourceService::instance().spriteFramePixmap(ResourceId::SpaceCheckboxButton,
+			frameCount, frameIndex);
+		if (!frame.isNull())
 		{
-			const QPixmap frame = m_checkBoxStrip.copy(frameIndex * frameWidth, 0, frameWidth, frameHeight);
-			painter.drawPixmap(QRect(0, 5, frameWidth, frameHeight), frame);
+			painter.drawPixmap(QRect(0, 5, frame.width(), frame.height()), frame);
 		}
 
 		painter.setPen(QColor(0, 0, 0));
@@ -212,8 +148,6 @@ protected:
 		painter.drawText(QRect(30, 0, width() - 30, height()), Qt::AlignLeft | Qt::AlignVCenter, text());
 	}
 
-private:
-	QPixmap m_checkBoxStrip;
 };
 
 class SpaceSettingsDialog : public QDialog
@@ -318,9 +252,12 @@ private:
 		pDomainLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 		pDomainLabel->setGeometry(70, 224, 152, 24);
 
-		m_pOkButton = new DialogImageButton(ResourceId::CommonOk, tr("OK"), this);
-		m_pCancelButton = new DialogImageButton(ResourceId::CommonCancel, tr("Cancel"), this);
-		m_pDefaultButton = new DialogImageButton(ResourceId::CommonDefault, tr("Default"), this);
+		m_pOkButton = new StateStripButton(ResourceId::CommonOk, tr("OK"), this);
+		m_pCancelButton = new StateStripButton(ResourceId::CommonCancel, tr("Cancel"), this);
+		m_pDefaultButton = new StateStripButton(ResourceId::CommonDefault, tr("Default"), this);
+		m_pOkButton->setFixedSize(m_pOkButton->naturalSize());
+		m_pCancelButton->setFixedSize(m_pCancelButton->naturalSize());
+		m_pDefaultButton->setFixedSize(m_pDefaultButton->naturalSize());
 		m_pOkButton->move(185, 266);
 		m_pCancelButton->move(276, 266);
 		m_pDefaultButton->move(367, 266);
@@ -404,62 +341,9 @@ private:
 	QSpinBox *m_pUpgradeIntervalSpinBox;
 	QCheckBox *m_pRewardModeCheckBox;
 	QComboBox *m_pRewardDomainComboBox;
-	DialogImageButton *m_pOkButton;
-	DialogImageButton *m_pCancelButton;
-	DialogImageButton *m_pDefaultButton;
-};
-
-class SpaceMenuImageButton : public QToolButton
-{
-public:
-	explicit SpaceMenuImageButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
-		: QToolButton(pParent)
-		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
-		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
-		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
-	{
-		setToolTip(toolTip);
-		setText(toolTip);
-		setCursor(Qt::PointingHandCursor);
-		setFocusPolicy(Qt::NoFocus);
-		setMouseTracking(true);
-		setAttribute(Qt::WA_TranslucentBackground, true);
-		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-	}
-
-	QSize naturalSize() const
-	{
-		return m_normalPixmap.size();
-	}
-
-protected:
-	void paintEvent(QPaintEvent *pEvent) override
-	{
-		Q_UNUSED(pEvent);
-
-		QPixmap pixmap = m_normalPixmap;
-		if (isDown() && !m_pressedPixmap.isNull())
-		{
-			pixmap = m_pressedPixmap;
-		}
-		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
-		{
-			pixmap = m_hoverPixmap;
-		}
-
-		QPainter painter(this);
-		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-		if (!isEnabled())
-		{
-			painter.setOpacity(0.45);
-		}
-		painter.drawPixmap(rect(), pixmap);
-	}
-
-private:
-	QPixmap m_normalPixmap;
-	QPixmap m_hoverPixmap;
-	QPixmap m_pressedPixmap;
+	StateStripButton *m_pOkButton;
+	StateStripButton *m_pCancelButton;
+	StateStripButton *m_pDefaultButton;
 };
 
 } // namespace
@@ -574,11 +458,7 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 		painter.drawText(QPointF(textPoint.x() + typedWidth, textPoint.y()), pendingText);
 	}
 
-	const QPixmap aircraftPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyAircraft);
-	const QPixmap meteorPixmap = ResourceService::instance().pixmap(ResourceId::SpaceEnemyMeteor);
-	const QPixmap shipPixmap = ResourceService::instance().pixmap(ResourceId::SpaceShip);
 	const QPixmap bulletPixmap = ResourceService::instance().pixmap(ResourceId::SpaceBomb);
-	const QPixmap explosionPixmap = ResourceService::instance().pixmap(ResourceId::SpaceExplosion);
 	const int spriteFrameIndex = m_animationFrame / gs_animationTicksPerFrame;
 
 	QFont letterFont = font();
@@ -591,7 +471,7 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 		const QRectF enemyRect = ScaledSceneRect(sceneRect, sceneScale, enemy.x, enemy.y, enemy.width, enemy.height);
 		if (enemy.state == SpaceEnemyState::Exploding)
 		{
-			const QPixmap explosionFrame = ExplosionFrame(explosionPixmap, enemy.explosionElapsedSeconds);
+			const QPixmap explosionFrame = ExplosionFrame(enemy.explosionElapsedSeconds);
 			const QRectF explosionRect = enemyRect.adjusted(-enemyRect.width() * 0.22, -enemyRect.height() * 0.22,
 				enemyRect.width() * 0.22, enemyRect.height() * 0.22);
 			if (!explosionFrame.isNull())
@@ -603,8 +483,8 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 		const bool isAircraft = enemy.type == SpaceEnemyType::Aircraft;
 		const QPixmap enemyFrame = isAircraft
-			? SpaceSpriteFrame(aircraftPixmap, gs_aircraftFrameCount, spriteFrameIndex + enemy.id)
-			: SpaceSpriteFrame(meteorPixmap, gs_meteorFrameCount, spriteFrameIndex + enemy.id);
+			? SpaceSpriteFrame(ResourceId::SpaceEnemyAircraft, gs_aircraftFrameCount, spriteFrameIndex + enemy.id)
+			: SpaceSpriteFrame(ResourceId::SpaceEnemyMeteor, gs_meteorFrameCount, spriteFrameIndex + enemy.id);
 		if (!enemyFrame.isNull())
 		{
 			painter.drawPixmap(enemyRect.toRect(), enemyFrame);
@@ -641,7 +521,7 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 	const SpacePlayerShip &ship = model.playerShip();
 	const QRectF shipRect = ScaledSceneRect(sceneRect, sceneScale, ship.x, ship.y, ship.width, ship.height);
-	const QPixmap shipFrame = SpaceSpriteFrame(shipPixmap, gs_shipFrameCount, spriteFrameIndex);
+	const QPixmap shipFrame = SpaceSpriteFrame(ResourceId::SpaceShip, gs_shipFrameCount, spriteFrameIndex);
 	if (!shipFrame.isNull())
 	{
 		painter.drawPixmap(shipRect.toRect(), shipFrame);
@@ -833,7 +713,7 @@ void SpaceView::initUi()
 
 QToolButton *SpaceView::createMenuButton(ResourceId imageId, const QString &toolTip)
 {
-	SpaceMenuImageButton *pButton = new SpaceMenuImageButton(imageId, toolTip, this);
+	StateStripButton *pButton = new StateStripButton(imageId, toolTip, this);
 	pButton->setObjectName(QStringLiteral("spaceMenuButton"));
 	const QSize naturalSize = pButton->naturalSize();
 	pButton->setMinimumSize(naturalSize);

@@ -204,20 +204,56 @@ QPixmap ResourceService::pixmap(ResourceId resourceId) const
 
 QPixmap ResourceService::spriteFramePixmap(ResourceId resourceId, int frameCount, int frameIndex) const
 {
+	return gridSpriteFramePixmap(resourceId, frameCount, 1, frameCount, frameIndex);
+}
+
+QPixmap ResourceService::gridSpriteFramePixmap(ResourceId resourceId, int columns, int rows, int frameCount,
+	int frameIndex) const
+{
+	if (columns <= 0 || rows <= 0 || frameCount <= 0)
+	{
+		return missingPixmap();
+	}
+
+	const int normalizedFrameCount = qMin(frameCount, columns * rows);
+	if (normalizedFrameCount <= 0)
+	{
+		return missingPixmap();
+	}
+
+	const int normalizedFrameIndex = ((frameIndex % normalizedFrameCount) + normalizedFrameCount)
+		% normalizedFrameCount;
+	const QString cacheKey = QStringLiteral("%1:%2:%3:%4:%5")
+		.arg(static_cast<int>(resourceId))
+		.arg(columns)
+		.arg(rows)
+		.arg(normalizedFrameCount)
+		.arg(normalizedFrameIndex);
+	const auto cachedFrame = m_spriteFrameCache.constFind(cacheKey);
+	if (cachedFrame != m_spriteFrameCache.constEnd())
+	{
+		return cachedFrame.value();
+	}
+
+	const bool resourceAvailable = exists(resourceId);
 	const QPixmap sourcePixmap = pixmap(resourceId);
-	if (sourcePixmap.isNull() || frameCount <= 0)
+	if (!resourceAvailable || sourcePixmap.isNull())
 	{
 		return missingPixmap();
 	}
 
-	const int frameWidth = sourcePixmap.width() / frameCount;
-	if (frameWidth <= 0 || sourcePixmap.width() < frameCount)
+	const int frameWidth = sourcePixmap.width() / columns;
+	const int frameHeight = sourcePixmap.height() / rows;
+	if (frameWidth <= 0 || frameHeight <= 0)
 	{
 		return missingPixmap();
 	}
 
-	const int normalizedFrameIndex = ((frameIndex % frameCount) + frameCount) % frameCount;
-	return sourcePixmap.copy(normalizedFrameIndex * frameWidth, 0, frameWidth, sourcePixmap.height());
+	const int column = normalizedFrameIndex % columns;
+	const int row = normalizedFrameIndex / columns;
+	const QPixmap frame = sourcePixmap.copy(column * frameWidth, row * frameHeight, frameWidth, frameHeight);
+	m_spriteFrameCache.insert(cacheKey, frame);
+	return frame;
 }
 
 QPixmap ResourceService::statePixmap(ResourceId resourceId, ResourceState state) const

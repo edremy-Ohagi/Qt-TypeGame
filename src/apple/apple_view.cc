@@ -11,8 +11,6 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
-#include <QMediaPlayer>
-#include <QMediaPlaylist>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPaintEvent>
@@ -22,21 +20,20 @@
 #include <QRectF>
 #include <QResizeEvent>
 #include <QSize>
-#include <QSizePolicy>
 #include <QSizeF>
 #include <QSlider>
-#include <QSoundEffect>
 #include <QSpinBox>
 #include <QString>
 #include <QTimer>
 #include <QToolButton>
-#include <QUrl>
 #include <QVBoxLayout>
 #include <QtGlobal>
 
 #include "apple/apple_controller.h"
+#include "common/audio/audio_service.h"
 #include "common/resources/resource_service.h"
 #include "common/ui/sprite_slider.h"
+#include "common/ui/state_strip_button.h"
 
 namespace typegame {
 namespace {
@@ -72,61 +69,6 @@ double SceneScaleForSize(const QSize &size)
 {
 	return SceneRectForSize(size).width() / static_cast<double>(gs_backgroundWidth);
 }
-
-QUrl ResourceUrl(ResourceId resourceId)
-{
-	QString resourcePath = ResourceService::instance().path(resourceId);
-	if (resourcePath.startsWith(QStringLiteral(":/")))
-	{
-		resourcePath.replace(0, 2, QStringLiteral("qrc:/"));
-	}
-
-	return QUrl(resourcePath);
-}
-
-class DialogImageButton : public QToolButton
-{
-public:
-	explicit DialogImageButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
-		: QToolButton(pParent)
-		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
-		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
-		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
-	{
-		setToolTip(toolTip);
-		setText(toolTip);
-		setCursor(Qt::PointingHandCursor);
-		setFocusPolicy(Qt::NoFocus);
-		setMouseTracking(true);
-		setAttribute(Qt::WA_TranslucentBackground, true);
-		setFixedSize(m_normalPixmap.size());
-	}
-
-protected:
-	void paintEvent(QPaintEvent *pEvent) override
-	{
-		Q_UNUSED(pEvent);
-
-		QPixmap pixmap = m_normalPixmap;
-		if (isDown() && !m_pressedPixmap.isNull())
-		{
-			pixmap = m_pressedPixmap;
-		}
-		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
-		{
-			pixmap = m_hoverPixmap;
-		}
-
-		QPainter painter(this);
-		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-		painter.drawPixmap(rect(), pixmap);
-	}
-
-private:
-	QPixmap m_normalPixmap;
-	QPixmap m_hoverPixmap;
-	QPixmap m_pressedPixmap;
-};
 
 class AppleSettingsDialog : public QDialog
 {
@@ -221,9 +163,12 @@ private:
 		createRow(tr("Failure Limit"), 180, m_pFailureLimitSlider, m_pFailureLimitSpinBox);
 		m_pSoundCheckBox->setGeometry(214, 217, 190, 24);
 
-		m_pOkButton = new DialogImageButton(ResourceId::CommonOk, tr("OK"), this);
-		m_pCancelButton = new DialogImageButton(ResourceId::CommonCancel, tr("Cancel"), this);
-		m_pDefaultButton = new DialogImageButton(ResourceId::CommonDefault, tr("Default"), this);
+		m_pOkButton = new StateStripButton(ResourceId::CommonOk, tr("OK"), this);
+		m_pCancelButton = new StateStripButton(ResourceId::CommonCancel, tr("Cancel"), this);
+		m_pDefaultButton = new StateStripButton(ResourceId::CommonDefault, tr("Default"), this);
+		m_pOkButton->setFixedSize(m_pOkButton->naturalSize());
+		m_pCancelButton->setFixedSize(m_pCancelButton->naturalSize());
+		m_pDefaultButton->setFixedSize(m_pDefaultButton->naturalSize());
 		m_pOkButton->move(185, 266);
 		m_pCancelButton->move(276, 266);
 		m_pDefaultButton->move(367, 266);
@@ -307,62 +252,9 @@ private:
 	QSlider *m_pFailureLimitSlider;
 	QSpinBox *m_pFailureLimitSpinBox;
 	QCheckBox *m_pSoundCheckBox;
-	DialogImageButton *m_pOkButton;
-	DialogImageButton *m_pCancelButton;
-	DialogImageButton *m_pDefaultButton;
-};
-
-class ImageStateButton : public QToolButton
-{
-public:
-	explicit ImageStateButton(ResourceId imageId, const QString &toolTip, QWidget *pParent = nullptr)
-		: QToolButton(pParent)
-		, m_normalPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Normal))
-		, m_hoverPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Hover))
-		, m_pressedPixmap(ResourceService::instance().statePixmap(imageId, ResourceState::Pressed))
-	{
-		setToolTip(toolTip);
-		setText(toolTip);
-		setCursor(Qt::PointingHandCursor);
-		setFocusPolicy(Qt::NoFocus);
-		setMouseTracking(true);
-		setAttribute(Qt::WA_TranslucentBackground, true);
-		setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-	}
-
-	QSize naturalSize() const
-	{
-		return m_normalPixmap.size();
-	}
-
-protected:
-	void paintEvent(QPaintEvent *pEvent) override
-	{
-		Q_UNUSED(pEvent);
-
-		QPixmap pixmap = m_normalPixmap;
-		if (isDown() && !m_pressedPixmap.isNull())
-		{
-			pixmap = m_pressedPixmap;
-		}
-		else if (underMouse() && isEnabled() && !m_hoverPixmap.isNull())
-		{
-			pixmap = m_hoverPixmap;
-		}
-
-		QPainter painter(this);
-		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-		if (!isEnabled())
-		{
-			painter.setOpacity(0.45);
-		}
-		painter.drawPixmap(rect(), pixmap);
-	}
-
-private:
-	QPixmap m_normalPixmap;
-	QPixmap m_hoverPixmap;
-	QPixmap m_pressedPixmap;
+	StateStripButton *m_pOkButton;
+	StateStripButton *m_pCancelButton;
+	StateStripButton *m_pDefaultButton;
 };
 
 } // namespace
@@ -370,9 +262,7 @@ private:
 AppleView::AppleView(QWidget *pParent)
 	: QWidget(pParent)
 	, m_pController(new AppleController(this))
-	, m_pInputSound(nullptr)
-	, m_pBackgroundMusic(nullptr)
-	, m_pBackgroundPlaylist(nullptr)
+	, m_pAudioService(nullptr)
 	, m_pendingSettings(AppleSettings::defaults())
 	, m_hasPendingSettings(false)
 	, m_pStatsLabel(nullptr)
@@ -564,23 +454,14 @@ void AppleView::initUi()
 
 void AppleView::initAudio()
 {
-	m_pInputSound = new QSoundEffect(this);
-	m_pInputSound->setSource(ResourceUrl(ResourceId::AppleSoundInput));
-	m_pInputSound->setLoopCount(1);
-	m_pInputSound->setVolume(0.70);
-
-	m_pBackgroundPlaylist = new QMediaPlaylist(this);
-	m_pBackgroundPlaylist->addMedia(ResourceUrl(ResourceId::AppleSoundBackground));
-	m_pBackgroundPlaylist->setPlaybackMode(QMediaPlaylist::Loop);
-
-	m_pBackgroundMusic = new QMediaPlayer(this);
-	m_pBackgroundMusic->setPlaylist(m_pBackgroundPlaylist);
-	m_pBackgroundMusic->setVolume(35);
+	m_pAudioService = new AudioService(this);
+	m_pAudioService->setEffect(ResourceId::AppleSoundInput, 0.70);
+	m_pAudioService->setLoopingBackground(ResourceId::AppleSoundBackground, 35);
 }
 
 QToolButton *AppleView::createControlButton(ResourceId imageId, const QString &toolTip)
 {
-	return new ImageStateButton(imageId, toolTip, this);
+	return new StateStripButton(imageId, toolTip, this);
 }
 
 void AppleView::startGameWithPendingSettings()
@@ -768,7 +649,7 @@ void AppleView::layoutChildren()
 
 	for (const ButtonPlacement &placement : placements)
 	{
-		const ImageStateButton *pImageButton = dynamic_cast<const ImageStateButton *>(placement.pButton);
+		const StateStripButton *pImageButton = dynamic_cast<const StateStripButton *>(placement.pButton);
 		const QSize naturalSize = (pImageButton == nullptr) ? placement.pButton->sizeHint() : pImageButton->naturalSize();
 		const int buttonWidth = qMax(1, static_cast<int>(naturalSize.width() * sceneScale));
 		const int buttonHeight = qMax(1, static_cast<int>(naturalSize.height() * sceneScale));
@@ -851,7 +732,7 @@ void AppleView::updateOverlay()
 
 void AppleView::updateAudioState()
 {
-	if (m_pBackgroundMusic == nullptr)
+	if (m_pAudioService == nullptr)
 	{
 		return;
 	}
@@ -859,48 +740,33 @@ void AppleView::updateAudioState()
 	const AppleModel &model = m_pController->model();
 	if (!model.settings().soundEnabled)
 	{
-		if (m_pBackgroundMusic->state() != QMediaPlayer::StoppedState)
-		{
-			m_pBackgroundMusic->stop();
-		}
+		m_pAudioService->stopBackground();
 		return;
 	}
 
 	switch (model.state())
 	{
 	case AppleGameState::Playing:
-		if (m_pBackgroundMusic->state() != QMediaPlayer::PlayingState)
-		{
-			m_pBackgroundMusic->play();
-		}
+		m_pAudioService->playBackground();
 		break;
 	case AppleGameState::Paused:
-		if (m_pBackgroundMusic->state() == QMediaPlayer::PlayingState)
-		{
-			m_pBackgroundMusic->pause();
-		}
+		m_pAudioService->pauseBackground();
 		break;
 	case AppleGameState::Idle:
 	case AppleGameState::End:
-		if (m_pBackgroundMusic->state() != QMediaPlayer::StoppedState)
-		{
-			m_pBackgroundMusic->stop();
-		}
+		m_pAudioService->stopBackground();
 		break;
 	}
 }
 
 void AppleView::playInputSound()
 {
-	if (!m_pController->model().settings().soundEnabled || m_pInputSound == nullptr)
+	if (!m_pController->model().settings().soundEnabled || m_pAudioService == nullptr)
 	{
 		return;
 	}
 
-	if (m_pInputSound->isLoaded())
-	{
-		m_pInputSound->play();
-	}
+	m_pAudioService->playEffect();
 }
 
 } // namespace typegame

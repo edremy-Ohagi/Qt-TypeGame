@@ -7,6 +7,8 @@
 
 #include "common/config/json_config.h"
 #include "common/core/game_lifecycle.h"
+#include "common/core/spawn_lane_deck.h"
+#include "common/core/weighted_deck.h"
 #include "common/logging/logger.h"
 #include "common/resources/resource_service.h"
 #include "common/test/command_line_options.h"
@@ -24,6 +26,8 @@ private slots:
 	void parserRejectsUnknownArgument();
 	void jsonConfigReadsWritesAndFiltersSharedValues();
 	void gameLifecycleGuardsTransitions();
+	void spawnLaneDeckDistributesPositionsAcrossLanes();
+	void weightedDeckKeepsConfiguredRatioWhileRotating();
 	void loggerWritesQtMessagesToConfiguredFile();
 	void resourceServiceReturnsQrcPathsAndMissingState();
 };
@@ -158,6 +162,45 @@ void CommonCoreTest::gameLifecycleGuardsTransitions()
 	QCOMPARE(lifecycle.state(), GameLifecycleState::Playing);
 	lifecycle.reset();
 	QCOMPARE(lifecycle.state(), GameLifecycleState::Idle);
+}
+
+void CommonCoreTest::spawnLaneDeckDistributesPositionsAcrossLanes()
+{
+	SpawnLaneDeck deck(7, 3);
+	QVector<int> positions;
+	for (int index = 0; index < 7; ++index)
+	{
+		positions.append(deck.nextPosition(0, 69, 0, 0));
+	}
+
+	QCOMPARE(positions.size(), 7);
+	QCOMPARE(positions.at(0), 0);
+	QCOMPARE(positions.at(1), 10);
+	QCOMPARE(positions.at(2), 20);
+	QCOMPARE(positions.at(6), 60);
+
+	const int wrappedPosition = deck.nextPosition(0, 69, 0, 0);
+	QCOMPARE(wrappedPosition, 0);
+}
+
+void CommonCoreTest::weightedDeckKeepsConfiguredRatioWhileRotating()
+{
+	WeightedDeck<QString> deck(3);
+	deck.reset(QVector<QString>()
+		<< QStringLiteral("aircraft")
+		<< QStringLiteral("aircraft")
+		<< QStringLiteral("aircraft")
+		<< QStringLiteral("meteor"));
+
+	QStringList sequence;
+	for (int index = 0; index < 4; ++index)
+	{
+		sequence.append(deck.takeNext(QStringLiteral("fallback"), 0));
+	}
+
+	QCOMPARE(sequence.count(QStringLiteral("aircraft")), 3);
+	QCOMPARE(sequence.count(QStringLiteral("meteor")), 1);
+	QCOMPARE(deck.size(), 4);
 }
 
 void CommonCoreTest::loggerWritesQtMessagesToConfiguredFile()

@@ -2,9 +2,10 @@
 
 #include <cmath>
 
-#include <QRandomGenerator>
 #include <QTimer>
 #include <QtGlobal>
+
+#include "common/core/random_source.h"
 
 namespace typegame {
 namespace {
@@ -23,6 +24,17 @@ const double gs_aircraftOscillationRangeRatio = 0.26;
 const double gs_aircraftMinimumOscillationRange = 130.0;
 const double gs_aircraftMaximumOscillationRange = 220.0;
 const int gs_rewardWordPrefetchTargetCount = 3;
+
+QVector<SpaceEnemyType> EnemyTypeDeckItems()
+{
+	return QVector<SpaceEnemyType>()
+		<< SpaceEnemyType::Aircraft
+		<< SpaceEnemyType::Aircraft
+		<< SpaceEnemyType::Aircraft
+		<< SpaceEnemyType::Aircraft
+		<< SpaceEnemyType::Aircraft
+		<< SpaceEnemyType::Meteor;
+}
 
 double SmoothSpeedFactor(int speedLevel)
 {
@@ -44,6 +56,9 @@ SpaceController::SpaceController(QObject *pParent)
 	, m_elapsedTimer()
 	, m_sceneSize(800, 600)
 	, m_letterDeck()
+	, m_spawnLaneDeck(8, 3)
+	, m_enemyTypeDeck(3)
+	, m_rewardDomainDeck(3)
 	, m_spawnCount(0)
 	, m_wordRequestPending(false)
 	, m_prefetchRequestPending(false)
@@ -51,6 +66,9 @@ SpaceController::SpaceController(QObject *pParent)
 	, m_pendingPrefetchRequest()
 	, m_cachedRemoteRewardWords()
 {
+	m_enemyTypeDeck.reset(EnemyTypeDeckItems());
+	m_rewardDomainDeck.reset(RewardDomainIds(false).toVector());
+
 	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
 	m_pFrameTimer->setTimerType(Qt::PreciseTimer);
 	connect(m_pFrameTimer, &QTimer::timeout, this, [this]()
@@ -138,6 +156,7 @@ void SpaceController::setSettings(const SpaceSettings &settings)
 		|| previousSettings.rewardWordMaximumLength != currentSettings.rewardWordMaximumLength)
 	{
 		clearRewardWordCache();
+		m_rewardDomainDeck.reset(RewardDomainIds(false).toVector());
 	}
 
 	if (m_pSpawnTimer->isActive())
@@ -170,6 +189,9 @@ void SpaceController::startGame()
 	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
 	m_model.start();
 	m_letterDeck.reset();
+	m_spawnLaneDeck.reset();
+	m_enemyTypeDeck.reset(EnemyTypeDeckItems());
+	m_rewardDomainDeck.reset(RewardDomainIds(false).toVector());
 	m_spawnCount = 0;
 	m_wordRequestPending = false;
 	m_prefetchRequestPending = false;
@@ -193,6 +215,9 @@ void SpaceController::resetGame()
 	stopTimers();
 	m_model.reset(m_sceneSize.width(), m_sceneSize.height());
 	m_letterDeck.reset();
+	m_spawnLaneDeck.reset();
+	m_enemyTypeDeck.reset(EnemyTypeDeckItems());
+	m_rewardDomainDeck.reset(RewardDomainIds(false).toVector());
 	m_spawnCount = 0;
 	m_wordRequestPending = false;
 	m_prefetchRequestPending = false;
@@ -311,6 +336,7 @@ void SpaceController::spawnEnemy()
 	const double centerX = static_cast<double>(m_sceneSize.width()) / 2.0;
 	int minX = gs_spawnMargin;
 	int maxX = qMax(minX, m_sceneSize.width() - enemyWidth - gs_spawnMargin);
+	QVector<SpawnLaneRange> spawnRanges;
 	if (type == SpaceEnemyType::Aircraft)
 	{
 		const double centerExclusion = qBound(gs_aircraftSpawnMinimumCenterExclusion,
@@ -324,19 +350,21 @@ void SpaceController::spawnEnemy()
 			static_cast<int>(std::ceil(centerX + centerExclusion - static_cast<double>(enemyWidth) / 2.0)));
 		const bool canSpawnLeft = baseMinX <= leftMaxX;
 		const bool canSpawnRight = rightMinX <= baseMaxX;
-		const bool spawnLeft = canSpawnLeft && (!canSpawnRight || QRandomGenerator::global()->bounded(2) == 0);
-		if (spawnLeft)
+		if (canSpawnLeft)
 		{
-			minX = baseMinX;
-			maxX = leftMaxX;
+			spawnRanges.append({baseMinX, leftMaxX});
 		}
-		else if (canSpawnRight)
+		if (canSpawnRight)
 		{
-			minX = rightMinX;
-			maxX = baseMaxX;
+			spawnRanges.append({rightMinX, baseMaxX});
 		}
 	}
-	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
+	if (spawnRanges.isEmpty())
+	{
+		spawnRanges.append({minX, maxX});
+	}
+	const int x = (maxX == minX && spawnRanges.size() == 1) ? minX : m_spawnLaneDeck.nextPosition(spawnRanges,
+		RandomSource::generate(), RandomSource::generate());
 	const double horizontalSpeedCap = aircraftHorizontalSpeedCap();
 	const double initialHorizontalVelocity = (static_cast<double>(x) + static_cast<double>(enemyWidth) / 2.0 < centerX)
 		? horizontalSpeedCap * 0.70
@@ -501,7 +529,7 @@ void SpaceController::handleLocalRewardWordFailed(const QString &reason)
 	m_wordRequestPending = false;
 }
 
-WordProviderRequest SpaceController::rewardWordRequest() const
+WordProviderRequest SpaceController::rewardWordRequest()
 {
 	WordProviderRequest request;
 	request.maximumLength = m_model.settings().rewardWordMaximumLength;
@@ -515,7 +543,7 @@ WordProviderRequest SpaceController::rewardWordRequest() const
 	return request;
 }
 
-QString SpaceController::concreteRewardDomainForRequest() const
+QString SpaceController::concreteRewardDomainForRequest()
 {
 	const QString configuredDomain = NormalizeRewardDomain(m_model.settings().rewardDomain);
 	if (configuredDomain != QStringLiteral("random"))
@@ -529,17 +557,27 @@ QString SpaceController::concreteRewardDomainForRequest() const
 		return QStringLiteral("culture");
 	}
 
-	return domains.at(QRandomGenerator::global()->bounded(domains.size()));
+	if (m_rewardDomainDeck.isEmpty())
+	{
+		m_rewardDomainDeck.reset(domains.toVector());
+	}
+
+	return m_rewardDomainDeck.takeNext(QStringLiteral("culture"), RandomSource::generate());
 }
 
 QChar SpaceController::nextSpawnLetter()
 {
-	return m_letterDeck.takeNext(m_model.availableLetters(), QRandomGenerator::global()->generate());
+	return m_letterDeck.takeNext(m_model.availableLetters(), RandomSource::generate());
 }
 
-SpaceEnemyType SpaceController::nextEnemyType() const
+SpaceEnemyType SpaceController::nextEnemyType()
 {
-	return (m_spawnCount % 3 == 2) ? SpaceEnemyType::Meteor : SpaceEnemyType::Aircraft;
+	if (m_enemyTypeDeck.isEmpty())
+	{
+		m_enemyTypeDeck.reset(EnemyTypeDeckItems());
+	}
+
+	return m_enemyTypeDeck.takeNext(SpaceEnemyType::Aircraft, RandomSource::generate());
 }
 
 double SpaceController::aircraftVerticalSpeed() const

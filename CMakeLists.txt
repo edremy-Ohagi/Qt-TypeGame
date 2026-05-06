@@ -59,12 +59,19 @@ set(TYPEGAME_SOURCES
 	src/app/application.cc
 	src/app/main_window.h
 	src/app/main_window.cc
+	src/common/audio/audio_service.h
+	src/common/audio/audio_service.cc
 	src/common/config/json_config.h
 	src/common/config/json_config.cc
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/core/random_source.h
+	src/common/core/random_source.cc
+	src/common/core/spawn_lane_deck.h
+	src/common/core/spawn_lane_deck.cc
+	src/common/core/weighted_deck.h
 	src/common/logging/logger.h
 	src/common/logging/logger.cc
 	src/common/resources/resource_service.h
@@ -75,6 +82,8 @@ set(TYPEGAME_SOURCES
 	src/common/test/command_line_options.cc
 	src/common/test/test_console.h
 	src/common/test/test_console.cc
+	src/common/ui/state_strip_button.h
+	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h
 	src/common/ui/sprite_slider.cc
 	src/space/space_controller.h
@@ -145,6 +154,9 @@ add_executable(common_core_test
 	src/common/config/json_config.cc
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
+	src/common/core/spawn_lane_deck.h
+	src/common/core/spawn_lane_deck.cc
+	src/common/core/weighted_deck.h
 	src/common/logging/logger.h
 	src/common/logging/logger.cc
 	src/common/resources/resource_service.h
@@ -238,12 +250,20 @@ add_executable(apple_view_test
 	src/apple/apple_model.cc
 	src/apple/apple_view.h
 	src/apple/apple_view.cc
+	src/common/audio/audio_service.h
+	src/common/audio/audio_service.cc
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/core/random_source.h
+	src/common/core/random_source.cc
+	src/common/core/spawn_lane_deck.h
+	src/common/core/spawn_lane_deck.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/state_strip_button.h
+	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h
 	src/common/ui/sprite_slider.cc
 	${TYPEGAME_RESOURCE_SOURCES}
@@ -339,10 +359,17 @@ add_executable(space_view_test
 	tests/unit/space_view_test.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/state_strip_button.h
+	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h
 	src/common/ui/sprite_slider.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/core/random_source.h
+	src/common/core/random_source.cc
+	src/common/core/spawn_lane_deck.h
+	src/common/core/spawn_lane_deck.cc
+	src/common/core/weighted_deck.h
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
 	src/space/space_controller.h
@@ -400,12 +427,21 @@ add_executable(app_compat_test
 	src/apple/apple_model.cc
 	src/apple/apple_view.h
 	src/apple/apple_view.cc
+	src/common/audio/audio_service.h
+	src/common/audio/audio_service.cc
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/core/random_source.h
+	src/common/core/random_source.cc
+	src/common/core/spawn_lane_deck.h
+	src/common/core/spawn_lane_deck.cc
+	src/common/core/weighted_deck.h
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/state_strip_button.h
+	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h
 	src/common/ui/sprite_slider.cc
 	src/space/space_controller.h

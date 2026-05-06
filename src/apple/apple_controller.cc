@@ -1,8 +1,9 @@
 #include "apple/apple_controller.h"
 
-#include <QRandomGenerator>
 #include <QTimer>
 #include <QtGlobal>
+
+#include "common/core/random_source.h"
 
 namespace typegame {
 namespace {
@@ -21,6 +22,7 @@ AppleController::AppleController(QObject *pParent)
 	, m_elapsedTimer()
 	, m_sceneSize()
 	, m_letterDeck()
+	, m_spawnLaneDeck(7, 3)
 	, m_spawnCount(0)
 {
 	m_pFrameTimer->setInterval(gs_frameIntervalMilliseconds);
@@ -65,6 +67,7 @@ void AppleController::startGame()
 	m_model.reset();
 	m_model.start();
 	m_letterDeck.reset();
+	m_spawnLaneDeck.reset();
 	m_spawnCount = 0;
 	startTimers();
 	spawnApple();
@@ -76,6 +79,7 @@ void AppleController::resetGame()
 	stopTimers();
 	m_model.reset();
 	m_letterDeck.reset();
+	m_spawnLaneDeck.reset();
 	emit sceneChanged();
 }
 
@@ -198,7 +202,8 @@ void AppleController::spawnApple()
 
 	const int minX = gs_minimumSpawnMargin;
 	const int maxX = qMax(minX, m_sceneSize.width() - gs_appleDrawSize - gs_minimumSpawnMargin);
-	const int x = (maxX == minX) ? minX : QRandomGenerator::global()->bounded(minX, maxX + 1);
+	const int x = (maxX == minX) ? minX : m_spawnLaneDeck.nextPosition(minX, maxX,
+		RandomSource::generate(), RandomSource::generate());
 	const double y = -static_cast<double>(gs_appleDrawSize);
 	const double speed = randomFallSpeed();
 
@@ -211,7 +216,7 @@ void AppleController::spawnApple()
 
 QChar AppleController::nextSpawnLetter()
 {
-	return m_letterDeck.takeNext(m_model.availableLetters(), QRandomGenerator::global()->generate());
+	return m_letterDeck.takeNext(m_model.availableLetters(), RandomSource::generate());
 }
 
 double AppleController::baseFallSpeed() const
@@ -221,7 +226,7 @@ double AppleController::baseFallSpeed() const
 
 double AppleController::randomFallSpeed() const
 {
-	const int randomPercent = QRandomGenerator::global()->bounded(75, 126);
+	const int randomPercent = RandomSource::boundedInt(75, 126);
 	return baseFallSpeed() * static_cast<double>(randomPercent) / 100.0;
 }
 
