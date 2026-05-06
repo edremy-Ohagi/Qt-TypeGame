@@ -22,13 +22,6 @@
 - 完成阶段 14 后的代码审查修复：删除了首屏后 225 ms 一次性批量预热的行为，改为逐张 idle 预热；新增主菜单延迟资源完成测试，防止最终 icon/thumbnail 回归；`createGameCard()` 不再丢弃 `imageId`，而是把资源 ID 存入按钮 property，延迟补全逻辑按按钮自身资源 ID 设置图标，减少添加或重排游戏卡片时的隐性耦合。
 - 当前验证通过：`cmake --build build\vs2019-x64 --config Release` 成功；`ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 通过 10/10；`ctest --test-dir build\vs2019-x64 -C Release -R app_compat_test --output-on-failure` 通过 5/5；100%、125%、150% 缩放下的启动性能脚本均满足 200 ms 预算。
 
-未完成/后续项：
-
-- `TASKS.md` 中 `Add command-line sample configs and expected outputs` 尚未完全完成：Apple/Space 示例输入配置已经存在，但示例输出文件仍需要按最终 CLI 行为生成并纳入文档或示例目录。
-- `TASKS.md` 中 `Run static analysis/cppcheck and fix actionable warnings` 尚未完成。
-- P2 文档仍未完成：根 README、技术文档模板、最终截图/GIF、架构/调试/设计模式讲解材料仍需要在后续阶段整理。
-- 真实设备手测仍需要补齐：自动测试覆盖布局几何和启动时间，但不能替代真实 1366x768、1920x1080、2560x1440、3840x2160 以及 100%、125%、150%、175%、200% 缩放下的视觉检查，尤其是 Apple/Space 设置弹窗右下角按钮是否和背景槽位完全贴合、菜单按钮 hover/pressed 状态是否自然、奖励词颜色是否清晰。
-
 ## 2026-05 No.4 - Space AI Reward Mode And Command-Line Test Hardening
 
 已完成项：

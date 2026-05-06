@@ -36,6 +36,7 @@
 #include <QtGlobal>
 
 #include "common/resources/resource_service.h"
+#include "common/ui/sprite_slider.h"
 #include "space/space_controller.h"
 
 namespace typegame {
@@ -270,17 +271,17 @@ private:
 		setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
 		setAttribute(Qt::WA_StyledBackground, false);
 
-		m_pMaxEnemiesSlider = new QSlider(Qt::Horizontal, this);
+		m_pMaxEnemiesSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pMaxEnemiesSlider->setRange(1, 10);
 		m_pMaxEnemiesSpinBox = new QSpinBox(this);
 		m_pMaxEnemiesSpinBox->setRange(1, 10);
 
-		m_pSpeedLevelSlider = new QSlider(Qt::Horizontal, this);
+		m_pSpeedLevelSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pSpeedLevelSlider->setRange(1, 10);
 		m_pSpeedLevelSpinBox = new QSpinBox(this);
 		m_pSpeedLevelSpinBox->setRange(1, 10);
 
-		m_pUpgradeIntervalSlider = new QSlider(Qt::Horizontal, this);
+		m_pUpgradeIntervalSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pUpgradeIntervalSlider->setRange(5, 120);
 		m_pUpgradeIntervalSpinBox = new QSpinBox(this);
 		m_pUpgradeIntervalSpinBox->setRange(5, 120);
@@ -312,10 +313,10 @@ private:
 		m_pRewardDomainComboBox->addItem(tr("Food"), QStringLiteral("food"));
 		m_pRewardDomainComboBox->addItem(tr("Environment"), QStringLiteral("environment"));
 		m_pRewardDomainComboBox->addItem(tr("Art"), QStringLiteral("art"));
-		m_pRewardDomainComboBox->setGeometry(234, 224, 180, 24);
+		m_pRewardDomainComboBox->setGeometry(230, 224, 160, 24);
 		QLabel *pDomainLabel = new QLabel(tr("Reward Domain"), this);
 		pDomainLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pDomainLabel->setGeometry(112, 224, 110, 24);
+		pDomainLabel->setGeometry(70, 224, 152, 24);
 
 		m_pOkButton = new DialogImageButton(ResourceId::CommonOk, tr("OK"), this);
 		m_pCancelButton = new DialogImageButton(ResourceId::CommonCancel, tr("Cancel"), this);
@@ -355,11 +356,7 @@ private:
 		}
 
 		pSlider->setFixedHeight(24);
-		pSlider->setStyleSheet(QStringLiteral(
-			"QSlider { background: transparent; }"
-			"QSlider::groove:horizontal { height: 4px; background: #a9aaa3; }"
-			"QSlider::handle:horizontal { image: url(:/common/images/slider_slider.png);"
-			" width: 22px; height: 23px; margin: -10px 0; }"));
+		pSlider->setStyleSheet(QString());
 	}
 
 	void initSpinBox(QSpinBox *pSpinBox)
@@ -371,16 +368,16 @@ private:
 
 		pSpinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
 		pSpinBox->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pSpinBox->setFixedSize(48, 22);
+		pSpinBox->setFixedSize(58, 22);
 	}
 
 	void createRow(const QString &labelText, int y, QSlider *pSlider, QSpinBox *pSpinBox)
 	{
 		QLabel *pLabel = new QLabel(labelText, this);
 		pLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pLabel->setGeometry(112, y, 110, 24);
-		pSlider->setGeometry(234, y, 180, 24);
-		pSpinBox->setGeometry(408, y + 1, 40, 22);
+		pLabel->setGeometry(70, y, 152, 24);
+		pSlider->setGeometry(230, y, 146, 24);
+		pSpinBox->setGeometry(382, y + 1, 58, 22);
 	}
 
 	void setControlsFromSettings(const SpaceSettings &settings)

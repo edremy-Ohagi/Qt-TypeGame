@@ -16,7 +16,6 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPaintEvent>
-#include <QPen>
 #include <QPixmap>
 #include <QPushButton>
 #include <QRect>
@@ -37,6 +36,7 @@
 
 #include "apple/apple_controller.h"
 #include "common/resources/resource_service.h"
+#include "common/ui/sprite_slider.h"
 
 namespace typegame {
 namespace {
@@ -183,22 +183,22 @@ private:
 		setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
 		setAttribute(Qt::WA_StyledBackground, false);
 
-		m_pLevelSlider = new QSlider(Qt::Horizontal, this);
+		m_pLevelSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pLevelSlider->setRange(1, 10);
 		m_pLevelSpinBox = new QSpinBox(this);
 		m_pLevelSpinBox->setRange(1, 10);
 
-		m_pMaxApplesSlider = new QSlider(Qt::Horizontal, this);
+		m_pMaxApplesSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pMaxApplesSlider->setRange(1, 5);
 		m_pMaxApplesSpinBox = new QSpinBox(this);
 		m_pMaxApplesSpinBox->setRange(1, 5);
 
-		m_pTargetSlider = new QSlider(Qt::Horizontal, this);
+		m_pTargetSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pTargetSlider->setRange(10, 1000);
 		m_pTargetSpinBox = new QSpinBox(this);
 		m_pTargetSpinBox->setRange(10, 1000);
 
-		m_pFailureLimitSlider = new QSlider(Qt::Horizontal, this);
+		m_pFailureLimitSlider = new SpriteSlider(Qt::Horizontal, this);
 		m_pFailureLimitSlider->setRange(5, 50);
 		m_pFailureLimitSpinBox = new QSpinBox(this);
 		m_pFailureLimitSpinBox->setRange(5, 50);
@@ -259,11 +259,7 @@ private:
 		}
 
 		pSlider->setFixedHeight(24);
-		pSlider->setStyleSheet(QStringLiteral(
-			"QSlider { background: transparent; }"
-			"QSlider::groove:horizontal { height: 4px; background: #a9aaa3; }"
-			"QSlider::handle:horizontal { image: url(:/common/images/slider_slider.png);"
-			" width: 22px; height: 23px; margin: -10px 0; }"));
+		pSlider->setStyleSheet(QString());
 	}
 
 	void initSpinBox(QSpinBox *pSpinBox)
@@ -275,16 +271,16 @@ private:
 
 		pSpinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
 		pSpinBox->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pSpinBox->setFixedSize(45, 22);
+		pSpinBox->setFixedSize(58, 22);
 	}
 
 	void createRow(const QString &labelText, int y, QSlider *pSlider, QSpinBox *pSpinBox)
 	{
 		QLabel *pLabel = new QLabel(labelText, this);
 		pLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pLabel->setGeometry(112, y, 110, 24);
-		pSlider->setGeometry(234, y, 180, 24);
-		pSpinBox->setGeometry(408, y + 1, 36, 22);
+		pLabel->setGeometry(70, y, 152, 24);
+		pSlider->setGeometry(230, y, 146, 24);
+		pSpinBox->setGeometry(382, y + 1, 58, 22);
 	}
 
 	void setControlsFromSettings(const AppleSettings &settings)
@@ -407,13 +403,6 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 	}
 
 	const AppleModel &model = m_pController->model();
-	if (model.state() == AppleGameState::Playing || model.state() == AppleGameState::Paused)
-	{
-		const int thresholdY = static_cast<int>(sceneRect.top()
-			+ model.failureThreshold(gs_backgroundHeight) * SceneScaleForSize(size()));
-		painter.setPen(QPen(QColor(215, 64, 55, 180), 2, Qt::DashLine));
-		painter.drawLine(sceneRect.left(), thresholdY, sceneRect.right(), thresholdY);
-	}
 
 	if (model.state() != AppleGameState::Playing)
 	{

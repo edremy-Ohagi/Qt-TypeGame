@@ -200,23 +200,28 @@ QPixmap ResourceService::pixmap(ResourceId resourceId) const
 	return loadedPixmap;
 }
 
+QPixmap ResourceService::spriteFramePixmap(ResourceId resourceId, int frameCount, int frameIndex) const
+{
+	const QPixmap sourcePixmap = pixmap(resourceId);
+	if (sourcePixmap.isNull() || frameCount <= 0)
+	{
+		return missingPixmap();
+	}
+
+	const int frameWidth = sourcePixmap.width() / frameCount;
+	if (frameWidth <= 0 || sourcePixmap.width() < frameCount)
+	{
+		return missingPixmap();
+	}
+
+	const int normalizedFrameIndex = ((frameIndex % frameCount) + frameCount) % frameCount;
+	return sourcePixmap.copy(normalizedFrameIndex * frameWidth, 0, frameWidth, sourcePixmap.height());
+}
+
 QPixmap ResourceService::statePixmap(ResourceId resourceId, ResourceState state) const
 {
-	const QPixmap stateStripPixmap = pixmap(resourceId);
-	if (stateStripPixmap.isNull())
-	{
-		return missingPixmap();
-	}
-
 	const int stateCount = 3;
-	const int frameWidth = stateStripPixmap.width() / stateCount;
-	if (frameWidth <= 0 || stateStripPixmap.width() < stateCount)
-	{
-		return missingPixmap();
-	}
-
-	const int frameIndex = StateFrameIndex(state);
-	return stateStripPixmap.copy(frameIndex * frameWidth, 0, frameWidth, stateStripPixmap.height());
+	return spriteFramePixmap(resourceId, stateCount, StateFrameIndex(state));
 }
 
 QIcon ResourceService::icon(ResourceId resourceId) const

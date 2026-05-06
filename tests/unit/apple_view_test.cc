@@ -5,11 +5,13 @@
 #include <QDialog>
 #include <QSignalSpy>
 #include <QSpinBox>
+#include <QSlider>
 #include <QTimer>
 #include <QToolButton>
 
 #include "apple/apple_controller.h"
 #include "apple/apple_view.h"
+#include "common/ui/sprite_slider.h"
 
 namespace typegame {
 namespace {
@@ -59,11 +61,51 @@ void VerifyReferenceDialogButtons(QDialog *pDialog)
 	QCOMPARE(pDefaultButton->geometry(), QRect(367, 266, 72, 29));
 }
 
+void VerifySettingsControlsStayInside(QDialog *pDialog)
+{
+	QVERIFY(pDialog != nullptr);
+	const QRect dialogRect = pDialog->rect();
+	const QList<QWidget *> directChildren = pDialog->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly);
+	for (QWidget *pChild : directChildren)
+	{
+		if (pChild == nullptr || pChild->isWindow())
+		{
+			continue;
+		}
+		QVERIFY2(dialogRect.contains(pChild->geometry()),
+			qPrintable(QStringLiteral("%1 geometry %2 overflows dialog")
+				.arg(QString::fromLatin1(pChild->metaObject()->className()))
+				.arg(QStringLiteral("%1,%2 %3x%4")
+					.arg(pChild->geometry().x())
+					.arg(pChild->geometry().y())
+					.arg(pChild->geometry().width())
+					.arg(pChild->geometry().height()))));
+	}
+
+	const QList<QSpinBox *> spinBoxes = pDialog->findChildren<QSpinBox *>();
+	QCOMPARE(spinBoxes.size(), 4);
+	for (QSpinBox *pSpinBox : spinBoxes)
+	{
+		QVERIFY(pSpinBox != nullptr);
+		QVERIFY(pSpinBox->width() >= 58);
+		QVERIFY(pSpinBox->geometry().right() <= dialogRect.right() - 10);
+	}
+
+	const QList<QSlider *> sliders = pDialog->findChildren<QSlider *>();
+	QCOMPARE(sliders.size(), 4);
+	for (QSlider *pSlider : sliders)
+	{
+		QVERIFY(dynamic_cast<SpriteSlider *>(pSlider) != nullptr);
+		QVERIFY(!pSlider->styleSheet().contains(QStringLiteral("slider_slider.png")));
+	}
+}
+
 void AcceptSettingsDialog()
 {
 	QDialog *pDialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
 	QVERIFY(pDialog != nullptr);
 	VerifyReferenceDialogButtons(pDialog);
+	VerifySettingsControlsStayInside(pDialog);
 
 	const QList<QSpinBox *> spinBoxes = pDialog->findChildren<QSpinBox *>();
 	for (QSpinBox *pSpinBox : spinBoxes)

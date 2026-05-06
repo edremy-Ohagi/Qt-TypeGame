@@ -69,6 +69,8 @@ set(TYPEGAME_SOURCES
 	src/common/test/command_line_options.cc
 	src/common/test/test_console.h
 	src/common/test/test_console.cc
+	src/common/ui/sprite_slider.h
+	src/common/ui/sprite_slider.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
 	src/space/space_high_score.h
@@ -224,6 +226,8 @@ add_executable(apple_view_test
 	src/common/core/letter_deck.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/sprite_slider.h
+	src/common/ui/sprite_slider.cc
 	${TYPEGAME_RESOURCE_SOURCES}
 )
 
@@ -313,6 +317,8 @@ add_executable(space_view_test
 	tests/unit/space_view_test.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/sprite_slider.h
+	src/common/ui/sprite_slider.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
 	src/space/space_controller.h
@@ -374,6 +380,8 @@ add_executable(app_compat_test
 	src/common/core/letter_deck.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/sprite_slider.h
+	src/common/ui/sprite_slider.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
 	src/space/space_high_score.h

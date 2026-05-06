@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QLabel>
 #include <QPixmap>
 #include <QScreen>
@@ -221,6 +222,7 @@ private slots:
 	void mainWindowStartsWithinBudget();
 	void mainMenuDeferredAssetsComplete();
 	void resourcesLoadWithinBudget();
+	void resourceFallbacksAreNonCrashing();
 	void gameViewsAdaptToRequiredResolutions();
 };
 
@@ -288,6 +290,24 @@ void AppCompatTest::resourcesLoadWithinBudget()
 		qPrintable(QStringLiteral("Resource load exceeded %1 ms: %2 ms")
 			.arg(RESOURCE_LOAD_BUDGET_MS)
 			.arg(elapsedMs)));
+}
+
+void AppCompatTest::resourceFallbacksAreNonCrashing()
+{
+	const ResourceService &resourceService = ResourceService::instance();
+	const ResourceId missingResourceId = static_cast<ResourceId>(999);
+
+	const QPixmap missingPixmap = resourceService.pixmap(missingResourceId);
+	QVERIFY(!missingPixmap.isNull());
+
+	const QPixmap missingStatePixmap = resourceService.statePixmap(missingResourceId, ResourceState::Pressed);
+	QVERIFY(!missingStatePixmap.isNull());
+
+	const QPixmap missingSpriteFrame = resourceService.spriteFramePixmap(missingResourceId, 2, 1);
+	QVERIFY(!missingSpriteFrame.isNull());
+
+	const QIcon missingIcon = resourceService.icon(missingResourceId);
+	QVERIFY(!missingIcon.isNull());
 }
 
 void AppCompatTest::mainWindowStartsWithinBudget()
