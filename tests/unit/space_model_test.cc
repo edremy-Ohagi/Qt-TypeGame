@@ -125,6 +125,7 @@ private slots:
 	void validatesRewardWordsAndLocalFallback();
 	void loadsSiliconFlowConfigFromEnvironment();
 	void failsSiliconFlowRequestWithoutApiKey();
+	void liveSiliconFlowRequestWhenEnabled();
 	void handlesRewardWordInputArbitration();
 	void movesRewardWordAndRestoresLifeOnCompletion();
 	void correctInputLaunchesBulletAndScoresAfterExplosion();
@@ -182,8 +183,8 @@ void SpaceModelTest::normalizesSettings()
 	QCOMPARE(defaults.hitScoreDifficultyBonus, 4);
 	QCOMPARE(defaults.wrongInputPenalty, 5);
 	QCOMPARE(defaults.rewardIntervalSeconds, 10);
-	QCOMPARE(defaults.rewardWordMaximumLength, 8);
-	QCOMPARE(defaults.rewardWordSpeed, 118);
+	QCOMPARE(defaults.rewardWordMaximumLength, 10);
+	QCOMPARE(defaults.rewardWordSpeed, 132);
 	QCOMPARE(defaults.rewardDomain, QStringLiteral("random"));
 }
 
@@ -381,7 +382,10 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	QVERIFY(NormalizeRewardWord(QStringLiteral("rocket9"), 8).isEmpty());
 	QVERIFY(NormalizeRewardWord(QStringLiteral("longerword"), 8).isEmpty());
 	QCOMPARE(ExtractRewardWord(QStringLiteral("\"laser\""), 8), QStringLiteral("LASER"));
-	QVERIFY(ExtractRewardWord(QStringLiteral("word: laser"), 8).isEmpty());
+	QCOMPARE(ExtractRewardWord(QStringLiteral("word: laser"), 8), QStringLiteral("LASER"));
+	QCOMPARE(ExtractRewardWord(QStringLiteral("<think>pick one short word</think> orbit"), 8),
+		QStringLiteral("ORBIT"));
+	QVERIFY(ExtractRewardWord(QStringLiteral("laser orbit"), 8).isEmpty());
 	QVERIFY(RewardDomainIds(true).contains(QStringLiteral("random")));
 	QVERIFY(RewardDomainIds(false).contains(QStringLiteral("finance")));
 	QCOMPARE(NormalizeRewardDomain(QStringLiteral("medical")), QStringLiteral("medicine"));
@@ -392,6 +396,7 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	SiliconFlowConfig config = SiliconFlowConfig::defaults();
 	config.normalize();
 	QCOMPARE(config.model, QStringLiteral("Qwen/Qwen3.5-4B"));
+	QVERIFY(config.fallbackModels.contains(QStringLiteral("Qwen/Qwen3.5-9B")));
 	QCOMPARE(config.maxTokens, 12);
 	QVERIFY(NearlyEqual(config.temperature, 0.3));
 	QVERIFY(NearlyEqual(config.topP, 0.8));
@@ -445,6 +450,7 @@ void SpaceModelTest::loadsSiliconFlowConfigFromEnvironment()
 	QCOMPARE(normalizedConfig.provider, QStringLiteral("siliconflow"));
 	QCOMPARE(normalizedConfig.endpoint, QStringLiteral("https://api.siliconflow.cn/v1/chat/completions"));
 	QCOMPARE(normalizedConfig.model, QStringLiteral("Qwen/Qwen3.5-4B"));
+	QVERIFY(normalizedConfig.fallbackModels.contains(QStringLiteral("Qwen/Qwen3.5-9B")));
 	QCOMPARE(normalizedConfig.apiKey, QStringLiteral("secret"));
 	QCOMPARE(normalizedConfig.timeoutMilliseconds, 1000);
 	QCOMPARE(normalizedConfig.maximumWordLength, 12);
@@ -477,11 +483,43 @@ void SpaceModelTest::failsSiliconFlowRequestWithoutApiKey()
 	QVERIFY(failedSpy.isValid());
 
 	WordProviderRequest request;
-	request.maximumLength = 8;
+	request.maximumLength = 10;
 	provider.requestWord(request);
 
 	QTRY_COMPARE(failedSpy.count(), 1);
 	QVERIFY(failedSpy.takeFirst().at(0).toString().contains(QStringLiteral("api key")));
+}
+
+void SpaceModelTest::liveSiliconFlowRequestWhenEnabled()
+{
+	if (qgetenv("TYPEGAME_LIVE_LLM_TEST") != QByteArrayLiteral("1"))
+	{
+		QSKIP("Set TYPEGAME_LIVE_LLM_TEST=1 to run the live SiliconFlow request.");
+	}
+
+	const SiliconFlowConfig config = SiliconFlowConfig::fromDefaultLocations();
+	if (!config.hasApiKey())
+	{
+		QSKIP("SiliconFlow API key is not configured.");
+	}
+
+	SiliconFlowWordProvider provider(config, nullptr);
+	QSignalSpy readySpy(&provider, &WordProvider::wordReady);
+	QSignalSpy failedSpy(&provider, &WordProvider::wordFailed);
+	QVERIFY(readySpy.isValid());
+	QVERIFY(failedSpy.isValid());
+
+	WordProviderRequest request;
+	request.maximumLength = 10;
+	request.domain = QStringLiteral("science");
+	provider.requestWord(request);
+
+	QTRY_VERIFY_WITH_TIMEOUT(readySpy.count() + failedSpy.count() > 0, 15000);
+	const QString failureReason = failedSpy.isEmpty() ? QString() : failedSpy.first().at(0).toString();
+	QVERIFY2(failedSpy.count() == 0, qPrintable(failureReason));
+	const QString word = readySpy.takeFirst().at(0).toString();
+	QVERIFY(IsValidRewardWord(word, request.maximumLength));
+	qInfo("Live SiliconFlow reward word received: %s", qPrintable(word));
 }
 
 void SpaceModelTest::handlesRewardWordInputArbitration()

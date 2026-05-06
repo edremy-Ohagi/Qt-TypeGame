@@ -279,11 +279,14 @@ const QVector<ResourceId> &DeferredGamePixmapIds()
 		<< ResourceId::AppleBasket
 		<< ResourceId::AppleNormal
 		<< ResourceId::AppleSmall
+		<< ResourceId::SpaceMainMenuBackground
 		<< ResourceId::SpaceBackground
 		<< ResourceId::SpaceShip
 		<< ResourceId::SpaceEnemyAircraft
 		<< ResourceId::SpaceEnemyMeteor
 		<< ResourceId::SpaceStart
+		<< ResourceId::SpaceReturn
+		<< ResourceId::SpaceHighScore
 		<< ResourceId::SpaceOption
 		<< ResourceId::SpaceExit;
 	return s_resourceIds;

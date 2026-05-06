@@ -46,8 +46,8 @@ struct SpaceSettings
 	int hitScoreDifficultyBonus = 4;
 	int wrongInputPenalty = 5;
 	int rewardIntervalSeconds = 10;
-	int rewardWordMaximumLength = 8;
-	int rewardWordSpeed = 118;
+	int rewardWordMaximumLength = 10;
+	int rewardWordSpeed = 132;
 	QString rewardDomain = QStringLiteral("random");
 
 	static SpaceSettings defaults();

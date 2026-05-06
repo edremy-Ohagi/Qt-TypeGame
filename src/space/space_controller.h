@@ -53,6 +53,11 @@ public:
 signals:
 	void sceneChanged();
 	void gameFinished();
+	void enemySpawned(SpaceEnemyType type);
+	void bulletFired();
+	void enemyExplosionStarted();
+	void rewardWordSpawned();
+	void difficultyUpgraded();
 
 private:
 	void startTimers();
@@ -62,6 +67,8 @@ private:
 	void requestRewardWord();
 	void requestLocalRewardWord();
 	void prefetchRewardWords();
+	bool ensureRemoteWordProvider();
+	bool ensureLocalWordProvider();
 	bool spawnCachedRewardWord();
 	void clearRewardWordCache();
 	bool rewardPrefetchRequestStillMatchesSettings() const;

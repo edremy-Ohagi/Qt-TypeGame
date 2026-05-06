@@ -8,7 +8,9 @@
 #ifndef __TYPEGAME_AUDIO_SERVICE_H__
 #define __TYPEGAME_AUDIO_SERVICE_H__
 
+#include <QHash>
 #include <QObject>
+#include <QtGlobal>
 
 #include "common/resources/resource_service.h"
 
@@ -30,14 +32,21 @@ public:
 	AudioService &operator=(const AudioService &other) = delete;
 
 	void setEffect(ResourceId resourceId, qreal volume);
+	void registerEffect(ResourceId resourceId, qreal volume);
 	void setLoopingBackground(ResourceId resourceId, int volume);
 	void playEffect();
+	void playEffect(ResourceId resourceId);
+	void playEffect(ResourceId resourceId, qreal volume);
 	void playBackground();
 	void pauseBackground();
 	void stopBackground();
 
 private:
-	QSoundEffect *m_pEffect;
+	QSoundEffect *effect(ResourceId resourceId, qreal volume);
+
+	QHash<int, QSoundEffect *> m_effects;
+	ResourceId m_defaultEffectId;
+	bool m_hasDefaultEffect;
 	QMediaPlaylist *m_pBackgroundPlaylist;
 	QMediaPlayer *m_pBackgroundPlayer;
 };

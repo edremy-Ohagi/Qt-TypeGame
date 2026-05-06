@@ -250,6 +250,43 @@ QStringList NormalizedExcludedWords(const QStringList &words, int maximumLength)
 	return normalizedWords;
 }
 
+bool IsGenericResponseToken(const QString &word)
+{
+	static const QStringList s_genericTokens = QStringList()
+		<< QStringLiteral("WORD")
+		<< QStringLiteral("ANSWER")
+		<< QStringLiteral("OUTPUT")
+		<< QStringLiteral("RESULT")
+		<< QStringLiteral("RETURN")
+		<< QStringLiteral("RESPONSE")
+		<< QStringLiteral("FINAL")
+		<< QStringLiteral("HERE")
+		<< QStringLiteral("SINGLE")
+		<< QStringLiteral("LOWERCASE")
+		<< QStringLiteral("UPPERCASE")
+		<< QStringLiteral("THINK")
+		<< QStringLiteral("THINKING");
+	return s_genericTokens.contains(word);
+}
+
+QString CleanRewardReplyText(QString text)
+{
+	static const QRegularExpression s_thinkBlockExpression(QStringLiteral("<think\\b[^>]*>.*?</think>"),
+		QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
+	static const QRegularExpression s_markupExpression(QStringLiteral("<[^>]*>"));
+	static const QRegularExpression s_separatorExpression(QStringLiteral("[`\"'\\[\\]\\(\\)\\{\\}:;,.!?/\\\\|=_+\\-]+"));
+
+	text.replace(s_thinkBlockExpression, QStringLiteral(" "));
+	text.replace(s_markupExpression, QStringLiteral(" "));
+	text.replace(s_separatorExpression, QStringLiteral(" "));
+	text.replace(QChar(0x201C), QChar(' '));
+	text.replace(QChar(0x201D), QChar(' '));
+	text.replace(QChar(0x2018), QChar(' '));
+	text.replace(QChar(0x2019), QChar(' '));
+	text.replace(QChar(0xFF1A), QChar(' '));
+	return text;
+}
+
 QString JsonStringValue(const QJsonObject &object, const QString &camelName, const QString &snakeName)
 {
 	const QString camelValue = object.value(camelName).toString().trimmed();
@@ -350,6 +387,24 @@ void ApplyConfigObject(const QJsonObject &object, SiliconFlowConfig *pConfig)
 	{
 		pConfig->enableThinking = object.value(QStringLiteral("enable_thinking")).toBool(pConfig->enableThinking);
 	}
+
+	QJsonArray fallbackModels = object.value(QStringLiteral("fallbackModels")).toArray();
+	if (fallbackModels.isEmpty())
+	{
+		fallbackModels = object.value(QStringLiteral("fallback_models")).toArray();
+	}
+	if (!fallbackModels.isEmpty())
+	{
+		pConfig->fallbackModels.clear();
+		for (const QJsonValue &value : fallbackModels)
+		{
+			const QString fallbackModel = value.toString().trimmed();
+			if (!fallbackModel.isEmpty() && !pConfig->fallbackModels.contains(fallbackModel))
+			{
+				pConfig->fallbackModels.append(fallbackModel);
+			}
+		}
+	}
 }
 
 bool LoadConfigFile(const QString &filePath, SiliconFlowConfig *pConfig)
@@ -407,7 +462,8 @@ QStringList ConfigPathCandidates()
 	return paths;
 }
 
-QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderRequest &request)
+QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderRequest &request,
+	const QString &model)
 {
 	QJsonArray messages;
 
@@ -422,7 +478,7 @@ QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderR
 	messages.append(userMessage);
 
 	QJsonObject root;
-	root.insert(QStringLiteral("model"), config.model);
+	root.insert(QStringLiteral("model"), model);
 	root.insert(QStringLiteral("messages"), messages);
 	root.insert(QStringLiteral("max_tokens"), config.maxTokens);
 	root.insert(QStringLiteral("temperature"), config.temperature);
@@ -496,6 +552,17 @@ void SiliconFlowConfig::normalize()
 	{
 		model = QStringLiteral("Qwen/Qwen3.5-4B");
 	}
+	QStringList normalizedFallbackModels;
+	for (const QString &fallbackModel : fallbackModels)
+	{
+		const QString normalizedFallbackModel = fallbackModel.trimmed();
+		if (!normalizedFallbackModel.isEmpty() && normalizedFallbackModel != model
+			&& !normalizedFallbackModels.contains(normalizedFallbackModel))
+		{
+			normalizedFallbackModels.append(normalizedFallbackModel);
+		}
+	}
+	fallbackModels = normalizedFallbackModels;
 
 	apiKey = apiKey.trimmed();
 	provider = provider.trimmed().toLower();
@@ -541,11 +608,11 @@ QString ExtractRewardWord(const QString &text, int maximumLength)
 		gs_maximumRewardWordMaximumLength);
 	static const QRegularExpression s_tokenExpression(QStringLiteral("[A-Za-z]+"));
 	QStringList candidates;
-	QRegularExpressionMatchIterator iterator = s_tokenExpression.globalMatch(text);
+	QRegularExpressionMatchIterator iterator = s_tokenExpression.globalMatch(CleanRewardReplyText(text));
 	while (iterator.hasNext())
 	{
 		const QString candidate = NormalizeRewardWord(iterator.next().captured(0), boundedMaximumLength);
-		if (!candidate.isEmpty())
+		if (!candidate.isEmpty() && !IsCommonStopWord(candidate) && !IsGenericResponseToken(candidate))
 		{
 			candidates.append(candidate);
 		}
@@ -765,6 +832,8 @@ SiliconFlowWordProvider::SiliconFlowWordProvider(const SiliconFlowConfig &config
 	, m_pCurrentReply(nullptr)
 	, m_pTimeoutTimer(new QTimer(this))
 	, m_currentRequest()
+	, m_pendingModels()
+	, m_currentModel()
 {
 	m_config.normalize();
 	m_pTimeoutTimer->setSingleShot(true);
@@ -792,22 +861,44 @@ void SiliconFlowWordProvider::requestWord(const WordProviderRequest &request)
 		return;
 	}
 
+	m_pendingModels.clear();
+	m_pendingModels.append(m_config.model);
+	for (const QString &fallbackModel : m_config.fallbackModels)
+	{
+		if (!m_pendingModels.contains(fallbackModel))
+		{
+			m_pendingModels.append(fallbackModel);
+		}
+	}
+	requestNextModel();
+}
+
+bool SiliconFlowWordProvider::isConfigured() const
+{
+	return m_config.hasApiKey();
+}
+
+void SiliconFlowWordProvider::requestNextModel()
+{
+	if (m_pendingModels.isEmpty())
+	{
+		emit wordFailed(QStringLiteral("siliconflow model list empty"));
+		return;
+	}
+
+	m_currentModel = m_pendingModels.takeFirst();
 	QNetworkRequest networkRequest(QUrl(m_config.endpoint));
 	networkRequest.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
 	networkRequest.setRawHeader("Authorization", QByteArrayLiteral("Bearer ") + m_config.apiKey.toUtf8());
 
-	m_pCurrentReply = m_pNetworkAccessManager->post(networkRequest, BuildRequestBody(m_config, m_currentRequest));
+	m_pCurrentReply = m_pNetworkAccessManager->post(networkRequest,
+		BuildRequestBody(m_config, m_currentRequest, m_currentModel));
 	QNetworkReply *pReply = m_pCurrentReply;
 	m_pTimeoutTimer->start(m_config.timeoutMilliseconds);
 	connect(pReply, &QNetworkReply::finished, this, [this, pReply]()
 	{
 		handleReplyFinished(pReply);
 	});
-}
-
-bool SiliconFlowWordProvider::isConfigured() const
-{
-	return m_config.hasApiKey();
 }
 
 void SiliconFlowWordProvider::cancelCurrentRequest()
@@ -820,6 +911,8 @@ void SiliconFlowWordProvider::cancelCurrentRequest()
 	QNetworkReply *pReply = m_pCurrentReply;
 	m_pCurrentReply = nullptr;
 	m_pTimeoutTimer->stop();
+	m_pendingModels.clear();
+	m_currentModel.clear();
 	pReply->abort();
 	pReply->deleteLater();
 }
@@ -835,7 +928,7 @@ void SiliconFlowWordProvider::handleTimeout()
 	m_pCurrentReply = nullptr;
 	pReply->abort();
 	pReply->deleteLater();
-	emit wordFailed(QStringLiteral("siliconflow timeout"));
+	retryNextModelOrFail(QStringLiteral("siliconflow timeout"));
 }
 
 void SiliconFlowWordProvider::handleReplyFinished(QNetworkReply *pReply)
@@ -855,11 +948,15 @@ void SiliconFlowWordProvider::handleReplyFinished(QNetworkReply *pReply)
 	m_pCurrentReply = nullptr;
 
 	const QNetworkReply::NetworkError networkError = pReply->error();
+	const QString networkErrorString = pReply->errorString();
+	const int httpStatusCode = pReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 	const QByteArray body = pReply->readAll();
 	pReply->deleteLater();
 	if (networkError != QNetworkReply::NoError)
 	{
-		emit wordFailed(QStringLiteral("siliconflow network error"));
+		retryNextModelOrFail(QStringLiteral("siliconflow network error status=%1: %2")
+			.arg(httpStatusCode)
+			.arg(networkErrorString));
 		return;
 	}
 
@@ -868,11 +965,25 @@ void SiliconFlowWordProvider::handleReplyFinished(QNetworkReply *pReply)
 		m_currentRequest.maximumLength);
 	if (word.isEmpty() || excludedWords.contains(word))
 	{
-		emit wordFailed(QStringLiteral("siliconflow invalid word"));
+		const QString responseBody = QString::fromUtf8(body.left(480)).simplified();
+		retryNextModelOrFail(QStringLiteral("siliconflow invalid word max=%1 body=%2")
+			.arg(m_currentRequest.maximumLength)
+			.arg(responseBody));
 		return;
 	}
 
 	emit wordReady(word);
+}
+
+void SiliconFlowWordProvider::retryNextModelOrFail(const QString &reason)
+{
+	if (!m_pendingModels.isEmpty())
+	{
+		requestNextModel();
+		return;
+	}
+
+	emit wordFailed(reason);
 }
 
 void SiliconFlowWordProvider::emitFailureLater(const QString &reason)

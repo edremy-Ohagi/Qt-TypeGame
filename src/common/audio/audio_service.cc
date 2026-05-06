@@ -1,5 +1,6 @@
 #include "common/audio/audio_service.h"
 
+#include <QDebug>
 #include <QMediaPlayer>
 #include <QMediaPlaylist>
 #include <QSoundEffect>
@@ -23,7 +24,9 @@ QUrl ResourceUrl(ResourceId resourceId)
 
 AudioService::AudioService(QObject *pParent)
 	: QObject(pParent)
-	, m_pEffect(nullptr)
+	, m_effects()
+	, m_defaultEffectId(ResourceId::AppIcon)
+	, m_hasDefaultEffect(false)
 	, m_pBackgroundPlaylist(nullptr)
 	, m_pBackgroundPlayer(nullptr)
 {
@@ -33,18 +36,25 @@ AudioService::~AudioService() = default;
 
 void AudioService::setEffect(ResourceId resourceId, qreal volume)
 {
-	if (m_pEffect == nullptr)
-	{
-		m_pEffect = new QSoundEffect(this);
-		m_pEffect->setLoopCount(1);
-	}
+	registerEffect(resourceId, volume);
+	m_defaultEffectId = resourceId;
+	m_hasDefaultEffect = true;
+}
 
-	m_pEffect->setSource(ResourceUrl(resourceId));
-	m_pEffect->setVolume(volume);
+void AudioService::registerEffect(ResourceId resourceId, qreal volume)
+{
+	(void)effect(resourceId, volume);
 }
 
 void AudioService::setLoopingBackground(ResourceId resourceId, int volume)
 {
+	if (!ResourceService::instance().exists(resourceId))
+	{
+		qWarning() << "Missing sound resource" << static_cast<int>(resourceId)
+			<< ResourceService::instance().path(resourceId);
+		return;
+	}
+
 	if (m_pBackgroundPlaylist == nullptr)
 	{
 		m_pBackgroundPlaylist = new QMediaPlaylist(this);
@@ -63,9 +73,36 @@ void AudioService::setLoopingBackground(ResourceId resourceId, int volume)
 
 void AudioService::playEffect()
 {
-	if (m_pEffect != nullptr && m_pEffect->isLoaded())
+	if (!m_hasDefaultEffect)
 	{
-		m_pEffect->play();
+		return;
+	}
+
+	playEffect(m_defaultEffectId);
+}
+
+void AudioService::playEffect(ResourceId resourceId)
+{
+	const int key = static_cast<int>(resourceId);
+	const auto cachedEffect = m_effects.constFind(key);
+	if (cachedEffect != m_effects.constEnd())
+	{
+		if (cachedEffect.value()->isLoaded())
+		{
+			cachedEffect.value()->play();
+		}
+		return;
+	}
+
+	playEffect(resourceId, 0.70);
+}
+
+void AudioService::playEffect(ResourceId resourceId, qreal volume)
+{
+	QSoundEffect *pEffect = effect(resourceId, volume);
+	if (pEffect != nullptr && pEffect->isLoaded())
+	{
+		pEffect->play();
 	}
 }
 
@@ -91,6 +128,30 @@ void AudioService::stopBackground()
 	{
 		m_pBackgroundPlayer->stop();
 	}
+}
+
+QSoundEffect *AudioService::effect(ResourceId resourceId, qreal volume)
+{
+	const int key = static_cast<int>(resourceId);
+	const auto cachedEffect = m_effects.constFind(key);
+	if (cachedEffect != m_effects.constEnd())
+	{
+		cachedEffect.value()->setVolume(volume);
+		return cachedEffect.value();
+	}
+
+	if (!ResourceService::instance().exists(resourceId))
+	{
+		qWarning() << "Missing sound resource" << key << ResourceService::instance().path(resourceId);
+		return nullptr;
+	}
+
+	QSoundEffect *pEffect = new QSoundEffect(this);
+	pEffect->setLoopCount(1);
+	pEffect->setSource(ResourceUrl(resourceId));
+	pEffect->setVolume(volume);
+	m_effects.insert(key, pEffect);
+	return pEffect;
 }
 
 } // namespace typegame

@@ -357,6 +357,8 @@ set_tests_properties(space_model_test PROPERTIES LABELS "non_ui;unit")
 
 add_executable(space_view_test
 	tests/unit/space_view_test.cc
+	src/common/audio/audio_service.h
+	src/common/audio/audio_service.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
 	src/common/ui/state_strip_button.h
@@ -392,6 +394,7 @@ target_include_directories(space_view_test
 
 target_link_libraries(space_view_test
 	PRIVATE
+		Qt5::Multimedia
 		Qt5::Test
 		Qt5::Network
 		Qt5::Widgets
@@ -406,6 +409,7 @@ if(WIN32)
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
 			$<TARGET_FILE:Qt5::Core>
 			$<TARGET_FILE:Qt5::Gui>
+			$<TARGET_FILE:Qt5::Multimedia>
 			$<TARGET_FILE:Qt5::Network>
 			$<TARGET_FILE:Qt5::Test>
 			$<TARGET_FILE:Qt5::Widgets>

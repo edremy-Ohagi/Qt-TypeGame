@@ -8,6 +8,7 @@
 #ifndef __TYPEGAME_SPACE_VIEW_H__
 #define __TYPEGAME_SPACE_VIEW_H__
 
+#include <QElapsedTimer>
 #include <QWidget>
 
 #include "space/space_high_score.h"
@@ -23,6 +24,7 @@ class QToolButton;
 
 namespace typegame {
 
+class AudioService;
 class SpaceController;
 enum class ResourceId;
 
@@ -59,9 +61,14 @@ private:
 	void updateScene();
 	void updateHud();
 	void updateControls();
+	void ensureAudio();
+	void updateAudioState();
+	void playSpaceEffect(ResourceId resourceId);
+	void playEnemySpawnSound();
 	void paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect, double sceneScale);
 
 	SpaceController *m_pController;
+	AudioService *m_pAudioService;
 	QLabel *m_pScoreLabel;
 	QLabel *m_pLifeLabel;
 	QLabel *m_pCountdownLabel;
@@ -76,6 +83,7 @@ private:
 	QToolButton *m_pHighScoreButton;
 	QToolButton *m_pSettingsButton;
 	QToolButton *m_pExitButton;
+	QElapsedTimer m_enemySpawnSoundTimer;
 	int m_animationFrame;
 };
 

@@ -34,6 +34,7 @@
 #include <QVBoxLayout>
 #include <QtGlobal>
 
+#include "common/audio/audio_service.h"
 #include "common/resources/resource_service.h"
 #include "common/ui/sprite_slider.h"
 #include "common/ui/state_strip_button.h"
@@ -60,6 +61,7 @@ const double gs_highScoreTextX = 250.0;
 const double gs_highScoreFirstRowY = 153.0;
 const double gs_highScoreRowHeight = 36.0;
 const double gs_highScoreRowTextHeight = 34.0;
+const int gs_enemySpawnSoundCooldownMilliseconds = 5000;
 
 QRectF SceneRectForSize(const QSize &size)
 {
@@ -351,6 +353,7 @@ private:
 SpaceView::SpaceView(QWidget *pParent)
 	: QWidget(pParent)
 	, m_pController(new SpaceController(this))
+	, m_pAudioService(nullptr)
 	, m_pScoreLabel(nullptr)
 	, m_pLifeLabel(nullptr)
 	, m_pCountdownLabel(nullptr)
@@ -365,9 +368,9 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pHighScoreButton(nullptr)
 	, m_pSettingsButton(nullptr)
 	, m_pExitButton(nullptr)
+	, m_enemySpawnSoundTimer()
 	, m_animationFrame(0)
 {
-	m_highScoreBoard.load();
 	initUi();
 }
 
@@ -934,6 +937,7 @@ void SpaceView::updateScene()
 
 	updateHud();
 	updateControls();
+	updateAudioState();
 	layoutChildren();
 	update();
 }
@@ -1024,6 +1028,100 @@ void SpaceView::updateControls()
 	m_pHighScoreButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::Paused);
 	m_pSettingsButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::Paused);
 	m_pExitButton->setVisible(state == SpaceGameState::Initial || state == SpaceGameState::Paused);
+}
+
+void SpaceView::ensureAudio()
+{
+	if (m_pAudioService != nullptr)
+	{
+		return;
+	}
+
+	m_pAudioService = new AudioService(this);
+	m_pAudioService->setLoopingBackground(ResourceId::SpaceSoundBackground, 30);
+	m_pAudioService->registerEffect(ResourceId::SpaceSoundShoot, 0.65);
+	m_pAudioService->registerEffect(ResourceId::SpaceSoundBlast, 0.70);
+	m_pAudioService->registerEffect(ResourceId::SpaceSoundPlaneOut, 0.32);
+	m_pAudioService->registerEffect(ResourceId::SpaceSoundWordOut, 0.70);
+	m_pAudioService->registerEffect(ResourceId::SpaceSoundUpgrade, 0.75);
+
+	connect(m_pController, &SpaceController::bulletFired, this, [this]()
+	{
+		playSpaceEffect(ResourceId::SpaceSoundShoot);
+	});
+	connect(m_pController, &SpaceController::enemySpawned, this, [this](SpaceEnemyType type)
+	{
+		Q_UNUSED(type);
+		playEnemySpawnSound();
+	});
+	connect(m_pController, &SpaceController::enemyExplosionStarted, this, [this]()
+	{
+		playSpaceEffect(ResourceId::SpaceSoundBlast);
+	});
+	connect(m_pController, &SpaceController::rewardWordSpawned, this, [this]()
+	{
+		playSpaceEffect(ResourceId::SpaceSoundWordOut);
+	});
+	connect(m_pController, &SpaceController::difficultyUpgraded, this, [this]()
+	{
+		playSpaceEffect(ResourceId::SpaceSoundUpgrade);
+	});
+}
+
+void SpaceView::updateAudioState()
+{
+	if (m_pController->model().state() == SpaceGameState::Initial
+		|| m_pController->model().state() == SpaceGameState::End)
+	{
+		if (m_pAudioService != nullptr)
+		{
+			m_pAudioService->stopBackground();
+		}
+		return;
+	}
+
+	ensureAudio();
+
+	if (m_showHighScore)
+	{
+		m_pAudioService->pauseBackground();
+		return;
+	}
+
+	switch (m_pController->model().state())
+	{
+	case SpaceGameState::Playing:
+		m_pAudioService->playBackground();
+		break;
+	case SpaceGameState::Paused:
+		m_pAudioService->pauseBackground();
+		break;
+	case SpaceGameState::Initial:
+	case SpaceGameState::End:
+		m_pAudioService->stopBackground();
+		break;
+	}
+}
+
+void SpaceView::playSpaceEffect(ResourceId resourceId)
+{
+	ensureAudio();
+	if (m_pAudioService != nullptr)
+	{
+		m_pAudioService->playEffect(resourceId);
+	}
+}
+
+void SpaceView::playEnemySpawnSound()
+{
+	if (m_enemySpawnSoundTimer.isValid()
+		&& m_enemySpawnSoundTimer.elapsed() < gs_enemySpawnSoundCooldownMilliseconds)
+	{
+		return;
+	}
+
+	m_enemySpawnSoundTimer.restart();
+	playSpaceEffect(ResourceId::SpaceSoundPlaneOut);
 }
 
 } // namespace typegame

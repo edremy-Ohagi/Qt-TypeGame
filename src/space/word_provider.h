@@ -32,9 +32,10 @@ struct SiliconFlowConfig
 	QString provider = QStringLiteral("siliconflow");
 	QString endpoint = QStringLiteral("https://api.siliconflow.cn/v1/chat/completions");
 	QString model = QStringLiteral("Qwen/Qwen3.5-4B");
+	QStringList fallbackModels = QStringList() << QStringLiteral("Qwen/Qwen3.5-9B");
 	QString apiKey;
 	int timeoutMilliseconds = 3000;
-	int maximumWordLength = 8;
+	int maximumWordLength = 10;
 	int maxTokens = 12;
 	double temperature = 0.3;
 	double topP = 0.8;
@@ -101,8 +102,10 @@ public:
 
 private:
 	void cancelCurrentRequest();
+	void requestNextModel();
 	void handleTimeout();
 	void handleReplyFinished(QNetworkReply *pReply);
+	void retryNextModelOrFail(const QString &reason);
 	void emitFailureLater(const QString &reason);
 
 	SiliconFlowConfig m_config;
@@ -110,6 +113,8 @@ private:
 	QNetworkReply *m_pCurrentReply;
 	QTimer *m_pTimeoutTimer;
 	WordProviderRequest m_currentRequest;
+	QStringList m_pendingModels;
+	QString m_currentModel;
 };
 
 } // namespace typegame

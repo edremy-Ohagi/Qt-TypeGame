@@ -12,6 +12,7 @@
 #include <QTimer>
 #include <QToolButton>
 
+#include "common/audio/audio_service.h"
 #include "common/ui/sprite_slider.h"
 #include "space/space_controller.h"
 #include "space/space_view.h"
@@ -191,6 +192,7 @@ void SpaceViewTest::escapeRoutesThroughPauseMenu()
 
 	SpaceController *pController = FindController(&view);
 	QVERIFY(pController != nullptr);
+	QVERIFY(view.findChild<AudioService *>() == nullptr);
 
 	QToolButton *pStartButton = FindMenuButton(&view, QStringLiteral("Start Game"));
 	QToolButton *pReturnButton = FindMenuButton(&view, QStringLiteral("Return"));
@@ -207,6 +209,7 @@ void SpaceViewTest::escapeRoutesThroughPauseMenu()
 	QTest::mouseClick(pStartButton, Qt::LeftButton);
 	QCoreApplication::processEvents();
 	QCOMPARE(pController->model().state(), SpaceGameState::Playing);
+	QVERIFY(view.findChild<AudioService *>() != nullptr);
 	QVERIFY(!pStartButton->isVisible());
 	QVERIFY(!pReturnButton->isVisible());
 
