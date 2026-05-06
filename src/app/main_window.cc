@@ -1,6 +1,7 @@
 #include "app/main_window.h"
 
 #include <QColor>
+#include <QEvent>
 #include <QFrame>
 #include <QFont>
 #include <QGridLayout>
@@ -14,9 +15,12 @@
 #include <QSize>
 #include <QSizePolicy>
 #include <QStackedWidget>
+#include <QStyleOptionToolButton>
 #include <QString>
 #include <QToolButton>
 #include <QTimer>
+#include <QVariant>
+#include <QVector>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QtGlobal>
@@ -36,8 +40,11 @@ namespace typegame {
 namespace {
 
 const int MAIN_MENU_PAGE_INDEX = 0;
-const int DEFERRED_MAIN_MENU_RESOURCE_DELAY_MS = 225;
+const int DEFERRED_MAIN_MENU_IMAGE_DELAY_MS = 100;
+const int DEFERRED_GAME_PRELOAD_DELAY_MS = 225;
 const double gs_windowAspectRatio = 4.0 / 3.0;
+const char *gs_menuImageResourceIdProperty = "menuImageResourceId";
+const char *gs_menuThumbnailResourceIdProperty = "menuThumbnailResourceId";
 
 #ifdef Q_OS_WIN
 bool IsLeftSizingEdge(WPARAM edge)
@@ -139,6 +146,66 @@ private:
 	ResourceId m_backgroundId;
 };
 
+class MainMenuCardButton : public QToolButton
+{
+public:
+	explicit MainMenuCardButton(QWidget *pParent = nullptr)
+		: QToolButton(pParent)
+	{
+		setMouseTracking(true);
+	}
+
+protected:
+	void enterEvent(QEvent *pEvent) override
+	{
+		QToolButton::enterEvent(pEvent);
+		update();
+	}
+
+	void leaveEvent(QEvent *pEvent) override
+	{
+		QToolButton::leaveEvent(pEvent);
+		update();
+	}
+
+	void paintEvent(QPaintEvent *pEvent) override
+	{
+		Q_UNUSED(pEvent);
+
+		QStyleOptionToolButton option;
+		initStyleOption(&option);
+
+		const bool pressed = (option.state & QStyle::State_Sunken) != 0;
+		const bool hovered = (option.state & QStyle::State_MouseOver) != 0;
+		const QColor backgroundColor = pressed ? QColor(232, 244, 255) : QColor(251, 253, 255);
+		const QColor borderColor = hovered ? QColor(76, 157, 240) : QColor(210, 229, 245);
+
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::Antialiasing, true);
+		painter.setPen(QPen(borderColor, 2));
+		painter.setBrush(backgroundColor);
+		painter.drawRoundedRect(QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), 4.0, 4.0);
+
+		const QSize cardIconSize = iconSize();
+		if (!icon().isNull() && cardIconSize.isValid())
+		{
+			const QPixmap pixmap = icon().pixmap(cardIconSize);
+			if (!pixmap.isNull())
+			{
+				const QRect iconRect((width() - cardIconSize.width()) / 2, 10,
+					cardIconSize.width(), cardIconSize.height());
+				const QPoint pixmapTopLeft(iconRect.center().x() - pixmap.width() / 2,
+					iconRect.center().y() - pixmap.height() / 2);
+				painter.drawPixmap(pixmapTopLeft, pixmap);
+			}
+		}
+
+		painter.setPen(QColor(17, 17, 17));
+		painter.setFont(font());
+		painter.drawText(QRect(12, 132, width() - 24, 28), Qt::AlignCenter, text());
+	}
+};
+
 QLabel *CreateImageLabel(const QSize &targetSize, QWidget *pParent)
 {
 	QLabel *pImageLabel = new QLabel(pParent);
@@ -170,26 +237,6 @@ void ApplyLabelTextColor(QLabel *pLabel, const QColor &color)
 	QPalette palette = pLabel->palette();
 	palette.setColor(QPalette::WindowText, color);
 	pLabel->setPalette(palette);
-}
-
-void ApplyGameCardStyle(QToolButton *pCardButton)
-{
-	if (pCardButton == nullptr)
-	{
-		return;
-	}
-
-	pCardButton->setStyleSheet(QStringLiteral(
-		"QToolButton {"
-		"  background-color: #fbfdff;"
-		"  border: 2px solid #d2e5f5;"
-		"  border-radius: 4px;"
-		"  color: #111111;"
-		"  font-size: 16px;"
-		"  padding: 8px;"
-		"}"
-		"QToolButton:hover { border-color: #4c9df0; background-color: #ffffff; }"
-		"QToolButton:pressed { background-color: #e8f4ff; }"));
 }
 
 void ApplyMainMenuTextStyle(QLabel *pBrandTitleLabel, QLabel *pSectionTitleLabel, QToolButton *pAppleCardButton,
@@ -225,20 +272,38 @@ void ApplyMainMenuTextStyle(QLabel *pBrandTitleLabel, QLabel *pSectionTitleLabel
 	}
 }
 
-void PreloadDeferredGamePixmaps()
+const QVector<ResourceId> &DeferredGamePixmapIds()
 {
-	const ResourceService &resourceService = ResourceService::instance();
-	resourceService.preloadPixmap(ResourceId::AppleBackground);
-	resourceService.preloadPixmap(ResourceId::AppleBasket);
-	resourceService.preloadPixmap(ResourceId::AppleNormal);
-	resourceService.preloadPixmap(ResourceId::AppleSmall);
-	resourceService.preloadPixmap(ResourceId::SpaceBackground);
-	resourceService.preloadPixmap(ResourceId::SpaceShip);
-	resourceService.preloadPixmap(ResourceId::SpaceEnemyAircraft);
-	resourceService.preloadPixmap(ResourceId::SpaceEnemyMeteor);
-	resourceService.preloadPixmap(ResourceId::SpaceStart);
-	resourceService.preloadPixmap(ResourceId::SpaceOption);
-	resourceService.preloadPixmap(ResourceId::SpaceExit);
+	static const QVector<ResourceId> s_resourceIds = QVector<ResourceId>()
+		<< ResourceId::AppleBackground
+		<< ResourceId::AppleBasket
+		<< ResourceId::AppleNormal
+		<< ResourceId::AppleSmall
+		<< ResourceId::SpaceBackground
+		<< ResourceId::SpaceShip
+		<< ResourceId::SpaceEnemyAircraft
+		<< ResourceId::SpaceEnemyMeteor
+		<< ResourceId::SpaceStart
+		<< ResourceId::SpaceOption
+		<< ResourceId::SpaceExit;
+	return s_resourceIds;
+}
+
+void ApplyMenuCardIcon(QToolButton *pCardButton)
+{
+	if (pCardButton == nullptr)
+	{
+		return;
+	}
+
+	const QVariant resourceIdValue = pCardButton->property(gs_menuThumbnailResourceIdProperty);
+	if (!resourceIdValue.isValid())
+	{
+		return;
+	}
+
+	const ResourceId resourceId = static_cast<ResourceId>(resourceIdValue.toInt());
+	pCardButton->setIcon(ResourceService::instance().icon(resourceId));
 }
 
 } // namespace
@@ -254,7 +319,8 @@ MainWindow::MainWindow(QWidget *pParent)
 	, m_pSpaceCardButton(nullptr)
 	, m_pApplePage(nullptr)
 	, m_pSpacePage(nullptr)
-	, m_deferredMainMenuResourcesScheduled(false)
+	, m_deferredMainMenuImagesScheduled(false)
+	, m_deferredGamePreloadScheduled(false)
 {
 	initUi();
 }
@@ -300,7 +366,8 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *pMessage, long *
 void MainWindow::showEvent(QShowEvent *pEvent)
 {
 	QMainWindow::showEvent(pEvent);
-	scheduleDeferredMainMenuResources();
+	scheduleDeferredMainMenuImages();
+	scheduleDeferredGamePreload();
 }
 
 QWidget *MainWindow::createMainMenuPage()
@@ -328,8 +395,10 @@ QWidget *MainWindow::createMainMenuPage()
 	pGameGridLayout->setVerticalSpacing(24);
 	pGameGridLayout->setContentsMargins(32, 0, 0, 0);
 
-	m_pAppleCardButton = createGameCard(tr("Apple"), pContentWidget);
-	m_pSpaceCardButton = createGameCard(tr("Space"), pContentWidget);
+	m_pAppleCardButton = createGameCard(ResourceId::AppleMenuThumbnail, tr("Apple"), pContentWidget);
+	m_pSpaceCardButton = createGameCard(ResourceId::SpaceMenuThumbnail, tr("Space"), pContentWidget);
+	m_pAppleCardButton->setObjectName(QStringLiteral("appleCardButton"));
+	m_pSpaceCardButton->setObjectName(QStringLiteral("spaceCardButton"));
 	connect(m_pAppleCardButton, &QToolButton::clicked, this, [this]()
 	{
 		showApplePage();
@@ -364,6 +433,7 @@ QWidget *MainWindow::createHeader(QWidget *pParent)
 	pHeaderLayout->setSpacing(26);
 
 	m_pHeaderIconLabel = CreateImageLabel(QSize(82, 82), pHeaderFrame);
+	m_pHeaderIconLabel->setObjectName(QStringLiteral("mainHeaderIconLabel"));
 	pHeaderLayout->addWidget(m_pHeaderIconLabel);
 
 	m_pBrandTitleLabel = new QLabel(tr("Kingsoft Typewriting Qt"), pHeaderFrame);
@@ -426,10 +496,11 @@ QWidget *MainWindow::createScenePage(const QString &title, const QString &center
 	return pPage;
 }
 
-QToolButton *MainWindow::createGameCard(const QString &title, QWidget *pParent)
+QToolButton *MainWindow::createGameCard(ResourceId imageId, const QString &title, QWidget *pParent)
 {
-	QToolButton *pCardButton = new QToolButton(pParent);
+	QToolButton *pCardButton = new MainMenuCardButton(pParent);
 	pCardButton->setText(title);
+	pCardButton->setProperty(gs_menuThumbnailResourceIdProperty, static_cast<int>(imageId));
 	pCardButton->setIconSize(QSize(190, 116));
 	pCardButton->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
 	pCardButton->setCursor(Qt::PointingHandCursor);
@@ -483,44 +554,63 @@ void MainWindow::showSpacePage()
 	pSpacePage->setFocus();
 }
 
-void MainWindow::scheduleDeferredMainMenuResources()
+void MainWindow::scheduleDeferredMainMenuImages()
 {
-	if (m_deferredMainMenuResourcesScheduled)
+	if (m_deferredMainMenuImagesScheduled)
 	{
 		return;
 	}
 
-	m_deferredMainMenuResourcesScheduled = true;
-	QTimer::singleShot(DEFERRED_MAIN_MENU_RESOURCE_DELAY_MS, this, [this]()
+	m_deferredMainMenuImagesScheduled = true;
+	QTimer::singleShot(DEFERRED_MAIN_MENU_IMAGE_DELAY_MS, this, [this]()
 	{
-		loadDeferredMainMenuResources();
+		loadDeferredMainMenuImages();
 	});
 }
 
-void MainWindow::loadDeferredMainMenuResources()
+void MainWindow::loadDeferredMainMenuImages()
 {
 	const ResourceService &resourceService = ResourceService::instance();
 
 	ApplyMainMenuTextStyle(m_pBrandTitleLabel, m_pSectionTitleLabel, m_pAppleCardButton, m_pSpaceCardButton);
-	setWindowIcon(resourceService.icon(ResourceId::AppIconMenu));
+	setWindowIcon(resourceService.icon(ResourceId::AppIcon));
 	if (m_pHeaderIconLabel != nullptr)
 	{
-		m_pHeaderIconLabel->setPixmap(resourceService.pixmap(ResourceId::AppIconMenu));
+		const QPixmap appIconPixmap = resourceService.pixmap(ResourceId::AppIcon);
+		m_pHeaderIconLabel->setPixmap(appIconPixmap.scaled(m_pHeaderIconLabel->size(),
+			Qt::KeepAspectRatio, Qt::SmoothTransformation));
+		m_pHeaderIconLabel->setProperty(gs_menuImageResourceIdProperty, static_cast<int>(ResourceId::AppIcon));
 	}
-	if (m_pAppleCardButton != nullptr)
+	ApplyMenuCardIcon(m_pAppleCardButton);
+	ApplyMenuCardIcon(m_pSpaceCardButton);
+}
+
+void MainWindow::scheduleDeferredGamePreload()
+{
+	if (m_deferredGamePreloadScheduled)
 	{
-		m_pAppleCardButton->setIcon(resourceService.icon(ResourceId::AppleMenuThumbnail));
-		ApplyGameCardStyle(m_pAppleCardButton);
-	}
-	if (m_pSpaceCardButton != nullptr)
-	{
-		m_pSpaceCardButton->setIcon(resourceService.icon(ResourceId::SpaceMenuThumbnail));
-		ApplyGameCardStyle(m_pSpaceCardButton);
+		return;
 	}
 
-	QTimer::singleShot(0, this, []()
+	m_deferredGamePreloadScheduled = true;
+	QTimer::singleShot(DEFERRED_GAME_PRELOAD_DELAY_MS, this, [this]()
 	{
-		PreloadDeferredGamePixmaps();
+		preloadNextGamePixmap(0);
+	});
+}
+
+void MainWindow::preloadNextGamePixmap(int resourceIndex)
+{
+	const QVector<ResourceId> &resourceIds = DeferredGamePixmapIds();
+	if (resourceIndex < 0 || resourceIndex >= resourceIds.size())
+	{
+		return;
+	}
+
+	ResourceService::instance().preloadPixmap(resourceIds.at(resourceIndex));
+	QTimer::singleShot(0, this, [this, resourceIndex]()
+	{
+		preloadNextGamePixmap(resourceIndex + 1);
 	});
 }
 

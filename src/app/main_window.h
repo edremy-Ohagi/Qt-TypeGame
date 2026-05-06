@@ -57,15 +57,17 @@ private:
 	QWidget *createMainMenuPage();
 	QWidget *createHeader(QWidget *pParent);
 	QWidget *createScenePage(const QString &title, const QString &centerText, ResourceId backgroundId);
-	QToolButton *createGameCard(const QString &title, QWidget *pParent);
+	QToolButton *createGameCard(ResourceId imageId, const QString &title, QWidget *pParent);
 	QToolButton *createBackButton(QWidget *pParent);
 	void showMainMenuPage();
 	void showApplePage();
 	void showSpacePage();
 	AppleView *ensureApplePage();
 	SpaceView *ensureSpacePage();
-	void scheduleDeferredMainMenuResources();
-	void loadDeferredMainMenuResources();
+	void scheduleDeferredMainMenuImages();
+	void loadDeferredMainMenuImages();
+	void scheduleDeferredGamePreload();
+	void preloadNextGamePixmap(int resourceIndex);
 
 	QStackedWidget *m_pStackedWidget;
 	QWidget *m_pMainMenuPage;
@@ -76,7 +78,8 @@ private:
 	QToolButton *m_pSpaceCardButton;
 	AppleView *m_pApplePage;
 	SpaceView *m_pSpacePage;
-	bool m_deferredMainMenuResourcesScheduled;
+	bool m_deferredMainMenuImagesScheduled;
+	bool m_deferredGamePreloadScheduled;
 };
 
 } // namespace typegame

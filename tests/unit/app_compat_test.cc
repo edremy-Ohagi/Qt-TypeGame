@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QLabel>
 #include <QPixmap>
 #include <QScreen>
 #include <QSet>
@@ -35,6 +36,9 @@ namespace {
 const int MAIN_WINDOW_CONSTRUCTION_BUDGET_MS = 200;
 const int FIRST_EXPOSE_BUDGET_MS = 200;
 const int RESOURCE_LOAD_BUDGET_MS = 1500;
+const int DEFERRED_MENU_COMPLETION_TIMEOUT_MS = 1000;
+const char *gs_menuImageResourceIdProperty = "menuImageResourceId";
+const char *gs_menuThumbnailResourceIdProperty = "menuThumbnailResourceId";
 
 QVector<ResourceId> ImageResourceIds()
 {
@@ -190,6 +194,22 @@ void ResizeAndVerifyGameViews(const QSize &resolution)
 		.arg(resolution.height()));
 }
 
+bool LabelHasPixmap(const QLabel *pLabel)
+{
+	if (pLabel == nullptr)
+	{
+		return false;
+	}
+
+	const QPixmap pixmap = pLabel->pixmap(Qt::ReturnByValue);
+	return !pixmap.isNull();
+}
+
+bool ButtonHasIcon(const QToolButton *pButton)
+{
+	return pButton != nullptr && !pButton->icon().isNull();
+}
+
 } // namespace
 
 class AppCompatTest : public QObject
@@ -199,6 +219,7 @@ class AppCompatTest : public QObject
 private slots:
 	void highDpiAttributesAreEnabled();
 	void mainWindowStartsWithinBudget();
+	void mainMenuDeferredAssetsComplete();
 	void resourcesLoadWithinBudget();
 	void gameViewsAdaptToRequiredResolutions();
 };
@@ -295,6 +316,32 @@ void AppCompatTest::mainWindowStartsWithinBudget()
 		qPrintable(QStringLiteral("First expose exceeded %1 ms: %2 ms")
 			.arg(FIRST_EXPOSE_BUDGET_MS)
 			.arg(exposeMs)));
+}
+
+void AppCompatTest::mainMenuDeferredAssetsComplete()
+{
+	MainWindow mainWindow;
+	mainWindow.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&mainWindow));
+
+	QLabel *pHeaderIconLabel = mainWindow.findChild<QLabel *>(QStringLiteral("mainHeaderIconLabel"));
+	QToolButton *pAppleCardButton = mainWindow.findChild<QToolButton *>(QStringLiteral("appleCardButton"));
+	QToolButton *pSpaceCardButton = mainWindow.findChild<QToolButton *>(QStringLiteral("spaceCardButton"));
+	QVERIFY(pHeaderIconLabel != nullptr);
+	QVERIFY(pAppleCardButton != nullptr);
+	QVERIFY(pSpaceCardButton != nullptr);
+
+	QTRY_VERIFY_WITH_TIMEOUT(LabelHasPixmap(pHeaderIconLabel), DEFERRED_MENU_COMPLETION_TIMEOUT_MS);
+	QTRY_VERIFY_WITH_TIMEOUT(!mainWindow.windowIcon().isNull(), DEFERRED_MENU_COMPLETION_TIMEOUT_MS);
+	QTRY_VERIFY_WITH_TIMEOUT(ButtonHasIcon(pAppleCardButton), DEFERRED_MENU_COMPLETION_TIMEOUT_MS);
+	QTRY_VERIFY_WITH_TIMEOUT(ButtonHasIcon(pSpaceCardButton), DEFERRED_MENU_COMPLETION_TIMEOUT_MS);
+
+	QCOMPARE(pHeaderIconLabel->property(gs_menuImageResourceIdProperty).toInt(),
+		static_cast<int>(ResourceId::AppIcon));
+	QCOMPARE(pAppleCardButton->property(gs_menuThumbnailResourceIdProperty).toInt(),
+		static_cast<int>(ResourceId::AppleMenuThumbnail));
+	QCOMPARE(pSpaceCardButton->property(gs_menuThumbnailResourceIdProperty).toInt(),
+		static_cast<int>(ResourceId::SpaceMenuThumbnail));
 }
 
 void AppCompatTest::gameViewsAdaptToRequiredResolutions()
