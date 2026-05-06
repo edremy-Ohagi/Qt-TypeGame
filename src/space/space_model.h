@@ -12,6 +12,8 @@
 #include <QString>
 #include <QVector>
 
+#include "common/core/game_lifecycle.h"
+
 namespace typegame {
 
 enum class SpaceGameState
@@ -182,7 +184,7 @@ private:
 	int scoreForDestroyedEnemy() const;
 
 	SpaceSettings m_settings;
-	SpaceGameState m_state;
+	GameLifecycle m_lifecycle;
 	QVector<SpaceEnemy> m_enemies;
 	QVector<SpaceBullet> m_bullets;
 	SpacePlayerShip m_playerShip;

@@ -59,8 +59,14 @@ set(TYPEGAME_SOURCES
 	src/app/application.cc
 	src/app/main_window.h
 	src/app/main_window.cc
+	src/common/config/json_config.h
+	src/common/config/json_config.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/logging/logger.h
+	src/common/logging/logger.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
 	src/common/resources/translation_service.h
@@ -135,6 +141,12 @@ enable_testing()
 
 add_executable(common_core_test
 	tests/unit/common_core_test.cc
+	src/common/config/json_config.h
+	src/common/config/json_config.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
+	src/common/logging/logger.h
+	src/common/logging/logger.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
 	src/common/test/command_line_options.h
@@ -177,6 +189,10 @@ add_executable(apple_model_test
 	src/apple/apple_model.cc
 	src/apple/apple_test_runner.h
 	src/apple/apple_test_runner.cc
+	src/common/config/json_config.h
+	src/common/config/json_config.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
 )
@@ -222,6 +238,8 @@ add_executable(apple_view_test
 	src/apple/apple_model.cc
 	src/apple/apple_view.h
 	src/apple/apple_view.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
 	src/common/resources/resource_service.h
@@ -268,6 +286,10 @@ add_executable(space_model_test
 	tests/unit/space_model_test.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/config/json_config.h
+	src/common/config/json_config.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
 	src/space/space_high_score.h
 	src/space/space_high_score.cc
 	src/space/space_model.h
@@ -321,6 +343,8 @@ add_executable(space_view_test
 	src/common/ui/sprite_slider.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
 	src/space/space_high_score.h
@@ -376,6 +400,8 @@ add_executable(app_compat_test
 	src/apple/apple_model.cc
 	src/apple/apple_view.h
 	src/apple/apple_view.cc
+	src/common/core/game_lifecycle.h
+	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
 	src/common/resources/resource_service.h

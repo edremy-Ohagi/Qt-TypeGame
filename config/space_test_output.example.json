@@ -1,0 +1,136 @@
+{
+    "allPassed": true,
+    "coverage": {
+        "aircraft": true,
+        "bullet": true,
+        "life": true,
+        "meteor": true,
+        "rewardWord": true,
+        "upgrade": true
+    },
+    "errors": [
+    ],
+    "gameName": "Space",
+    "inputSequenceSummary": {
+        "letters": 52,
+        "networkEnabled": false,
+        "randomSeed": 7,
+        "rewardWords": 3,
+        "wordProvider": "local-deterministic"
+    },
+    "modeStats": {
+        "Combat": "1/1",
+        "Life": "1/1",
+        "UpgradeReward": "1/1"
+    },
+    "result": "3/3 passed",
+    "rounds": [
+        {
+            "advancedRewardLetters": 0,
+            "bulletsFired": 1,
+            "comparison": {
+                "aircraft": "1/1",
+                "bulletsFired": "1/1",
+                "destroyedEnemies": "1/1",
+                "meteor": "1/1"
+            },
+            "currentSpeedLevel": 3,
+            "destroyedEnemies": 1,
+            "difficultyLevel": 1,
+            "difficultyUpgrades": 0,
+            "errors": [
+            ],
+            "life": 18,
+            "lifeDamage": 0,
+            "mode": "Combat",
+            "networkEnabled": false,
+            "passed": true,
+            "rewardWord": "",
+            "rewardWordsCompleted": 0,
+            "round": 1,
+            "score": 10,
+            "spawnedAircraft": 1,
+            "spawnedMeteors": 1,
+            "suppressedWrongInputs": 0,
+            "wordProvider": "local-deterministic",
+            "wrongInputs": 0
+        },
+        {
+            "advancedRewardLetters": 0,
+            "bulletsFired": 0,
+            "comparison": {
+                "lifeDamage": "1/1",
+                "meteor": "1/1"
+            },
+            "currentSpeedLevel": 3,
+            "destroyedEnemies": 0,
+            "difficultyLevel": 1,
+            "difficultyUpgrades": 0,
+            "errors": [
+            ],
+            "life": 17,
+            "lifeDamage": 1,
+            "mode": "Life",
+            "networkEnabled": false,
+            "passed": true,
+            "rewardWord": "",
+            "rewardWordsCompleted": 0,
+            "round": 2,
+            "score": 0,
+            "spawnedAircraft": 0,
+            "spawnedMeteors": 1,
+            "suppressedWrongInputs": 0,
+            "wordProvider": "local-deterministic",
+            "wrongInputs": 0
+        },
+        {
+            "advancedRewardLetters": 5,
+            "bulletsFired": 1,
+            "comparison": {
+                "advancedRewardLetters": "5/5",
+                "difficultyUpgrades": "1/1",
+                "rewardArbitrationBullets": "1/1",
+                "rewardWordsCompleted": "1/1"
+            },
+            "currentSpeedLevel": 4,
+            "destroyedEnemies": 0,
+            "difficultyLevel": 2,
+            "difficultyUpgrades": 1,
+            "errors": [
+            ],
+            "life": 18,
+            "lifeDamage": 1,
+            "mode": "UpgradeReward",
+            "networkEnabled": false,
+            "passed": true,
+            "rewardWord": "LASER",
+            "rewardWordsCompleted": 1,
+            "round": 3,
+            "score": 0,
+            "spawnedAircraft": 1,
+            "spawnedMeteors": 1,
+            "suppressedWrongInputs": 4,
+            "wordProvider": "local-deterministic",
+            "wrongInputs": 0
+        }
+    ],
+    "scene": {
+        "height": 600,
+        "width": 800
+    },
+    "settings": {
+        "hitScoreBase": 10,
+        "hitScoreDifficultyBonus": 4,
+        "maxVisibleEnemies": 3,
+        "rewardDomain": "science",
+        "rewardEnabled": true,
+        "rewardIntervalSeconds": 10,
+        "rewardWordMaximumLength": 8,
+        "rewardWordSpeed": 118,
+        "speedLevel": 3,
+        "upgradeIntervalSeconds": 5,
+        "wrongInputPenalty": 5
+    },
+    "testDuration": 12
+}
+

@@ -18,6 +18,7 @@
 
 #include "apple/apple_test_runner.h"
 #include "app/main_window.h"
+#include "common/logging/logger.h"
 #include "common/resources/resource_service.h"
 #include "common/resources/translation_service.h"
 #include "common/test/command_line_options.h"
@@ -44,6 +45,8 @@ int RunTestMode(int argc, char *argv[], const CommandLineOptions &options)
 	QCoreApplication coreApplication(argc, argv);
 	QCoreApplication::setApplicationName(QStringLiteral("Kingsoft Typewriting Qt"));
 	QCoreApplication::setOrganizationName(QStringLiteral("TypeGame"));
+	Logger::install(LoggerOutput::FileAndConsole);
+	qInfo() << "Starting TypeGame command-line test mode";
 
 	QTextStream out(stdout);
 	QTextStream err(stderr);
@@ -104,6 +107,8 @@ int Application::run(int argc, char *argv[])
 	QApplication qtApplication(argc, argv);
 	QCoreApplication::setApplicationName(QStringLiteral("Kingsoft Typewriting Qt"));
 	QCoreApplication::setOrganizationName(QStringLiteral("TypeGame"));
+	Logger::install(LoggerOutput::FileOnly);
+	qInfo() << "Starting TypeGame GUI mode";
 	QApplication::setWindowIcon(ResourceService::instance().icon(ResourceId::AppIcon));
 
 	TranslationService translationService;

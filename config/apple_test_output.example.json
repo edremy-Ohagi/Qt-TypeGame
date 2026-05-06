@@ -1,0 +1,93 @@
+{
+    "allPassed": true,
+    "errors": [
+    ],
+    "gameName": "Apple",
+    "inputSequenceSummary": {
+        "inputs": 0,
+        "letters": 46,
+        "randomSeed": 7,
+        "spawnPositions": 6,
+        "speedFactors": 4
+    },
+    "modeStats": {
+        "AllCorrect": "1/1",
+        "AllWrong": "1/1",
+        "WithErrors": "1/1"
+    },
+    "result": "3/3 passed",
+    "rounds": [
+        {
+            "accuracy": 100,
+            "comparison": {
+                "accuracy": "100.0/100.0",
+                "correctInputs": "10/10",
+                "failure": "0/0",
+                "success": "10/10",
+                "wrongInputs": "0/0"
+            },
+            "errors": [
+            ],
+            "failureCount": 0,
+            "inputSource": "generated",
+            "missed": 0,
+            "mode": "AllCorrect",
+            "passed": true,
+            "round": 1,
+            "scriptedInputsUsed": 0,
+            "spawned": 10,
+            "successCount": 10
+        },
+        {
+            "accuracy": 100,
+            "comparison": {
+                "accuracy": "100.0/100.0",
+                "correctInputs": "10/10",
+                "failure": "0/0",
+                "success": "10/10",
+                "wrongInputs": "2/2"
+            },
+            "errors": [
+            ],
+            "failureCount": 0,
+            "inputSource": "generated",
+            "missed": 0,
+            "mode": "WithErrors",
+            "passed": true,
+            "round": 2,
+            "scriptedInputsUsed": 0,
+            "spawned": 10,
+            "successCount": 10
+        },
+        {
+            "accuracy": 0,
+            "comparison": {
+                "accuracy": "0.0/0.0",
+                "correctInputs": "0/0",
+                "failure": "10/10",
+                "success": "0/0",
+                "wrongInputs": "70/70"
+            },
+            "errors": [
+            ],
+            "failureCount": 10,
+            "inputSource": "generated",
+            "missed": 10,
+            "mode": "AllWrong",
+            "passed": true,
+            "round": 3,
+            "scriptedInputsUsed": 0,
+            "spawned": 12,
+            "successCount": 0
+        }
+    ],
+    "settings": {
+        "failureLimit": 10,
+        "level": 3,
+        "maxVisibleApples": 3,
+        "soundEnabled": false,
+        "targetSuccessCount": 10
+    },
+    "testDuration": 30
+}
+

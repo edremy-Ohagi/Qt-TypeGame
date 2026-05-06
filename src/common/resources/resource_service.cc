@@ -1,6 +1,7 @@
 #include "common/resources/resource_service.h"
 
 #include <QColor>
+#include <QDebug>
 #include <QFile>
 #include <QPainter>
 #include <QPen>
@@ -193,6 +194,7 @@ QPixmap ResourceService::pixmap(ResourceId resourceId) const
 	QPixmap loadedPixmap(resourcePath);
 	if (loadedPixmap.isNull())
 	{
+		qWarning() << "Missing or invalid pixmap resource" << static_cast<int>(resourceId) << resourcePath;
 		loadedPixmap = missingPixmap();
 	}
 

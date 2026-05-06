@@ -42,6 +42,25 @@ const double gs_rewardWordRightMargin = 18.0;
 const double gs_rewardWordCharacterWidth = 22.0;
 const double gs_rewardWordHorizontalPadding = 28.0;
 
+SpaceGameState SpaceStateFromLifecycle(GameLifecycleState state)
+{
+	switch (state)
+	{
+	case GameLifecycleState::Initial:
+		return SpaceGameState::Initial;
+	case GameLifecycleState::Idle:
+		return SpaceGameState::Initial;
+	case GameLifecycleState::Playing:
+		return SpaceGameState::Playing;
+	case GameLifecycleState::Paused:
+		return SpaceGameState::Paused;
+	case GameLifecycleState::End:
+		return SpaceGameState::End;
+	}
+
+	return SpaceGameState::Initial;
+}
+
 double ClampSpeed(double speed, double speedCap)
 {
 	const double safeSpeedCap = qMax(0.0, speedCap);
@@ -128,7 +147,7 @@ SpaceModel::SpaceModel()
 
 SpaceModel::SpaceModel(const SpaceSettings &settings)
 	: m_settings(settings)
-	, m_state(SpaceGameState::Initial)
+	, m_lifecycle(GameLifecycleState::Initial)
 	, m_enemies()
 	, m_bullets()
 	, m_playerShip()
@@ -165,7 +184,7 @@ const SpaceSettings &SpaceModel::settings() const
 
 void SpaceModel::reset(int sceneWidth, int sceneHeight)
 {
-	m_state = SpaceGameState::Initial;
+	m_lifecycle.reset();
 	m_enemies.clear();
 	m_bullets.clear();
 	clearRewardWord();
@@ -180,31 +199,22 @@ void SpaceModel::reset(int sceneWidth, int sceneHeight)
 
 void SpaceModel::start()
 {
-	if (m_state == SpaceGameState::Initial || m_state == SpaceGameState::End)
-	{
-		m_state = SpaceGameState::Playing;
-	}
+	m_lifecycle.start();
 }
 
 void SpaceModel::pause()
 {
-	if (m_state == SpaceGameState::Playing)
-	{
-		m_state = SpaceGameState::Paused;
-	}
+	m_lifecycle.pause();
 }
 
 void SpaceModel::resume()
 {
-	if (m_state == SpaceGameState::Paused)
-	{
-		m_state = SpaceGameState::Playing;
-	}
+	m_lifecycle.resume();
 }
 
 void SpaceModel::end()
 {
-	m_state = SpaceGameState::End;
+	m_lifecycle.end();
 	m_enemies.clear();
 	m_bullets.clear();
 	clearRewardWord();
@@ -212,7 +222,7 @@ void SpaceModel::end()
 
 SpaceGameState SpaceModel::state() const
 {
-	return m_state;
+	return SpaceStateFromLifecycle(m_lifecycle.state());
 }
 
 const QVector<SpaceEnemy> &SpaceModel::enemies() const
@@ -267,7 +277,7 @@ double SpaceModel::upgradeCountdownSeconds() const
 
 bool SpaceModel::canSpawnEnemy() const
 {
-	return m_state == SpaceGameState::Playing
+	return state() == SpaceGameState::Playing
 		&& m_life > 0
 		&& m_enemies.size() < m_settings.maxVisibleEnemies
 		&& !availableLetters().isEmpty();
@@ -325,7 +335,7 @@ bool SpaceModel::spawnEnemy(SpaceEnemyType type, double x, double y, double widt
 
 bool SpaceModel::spawnRewardWord(const QString &word, int sceneWidth, int sceneHeight)
 {
-	if (m_state != SpaceGameState::Playing || !m_settings.rewardEnabled || m_rewardWord.active)
+	if (state() != SpaceGameState::Playing || !m_settings.rewardEnabled || m_rewardWord.active)
 	{
 		return false;
 	}
@@ -358,7 +368,7 @@ void SpaceModel::clearRewardWord()
 SpaceInputResult SpaceModel::handleKey(QChar letter)
 {
 	SpaceInputResult result;
-	if (m_state != SpaceGameState::Playing)
+	if (state() != SpaceGameState::Playing)
 	{
 		return result;
 	}
@@ -401,7 +411,7 @@ SpaceInputResult SpaceModel::handleKey(QChar letter)
 
 bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 {
-	if (m_state != SpaceGameState::Playing)
+	if (state() != SpaceGameState::Playing)
 	{
 		return false;
 	}
@@ -414,7 +424,7 @@ bool SpaceModel::advance(double elapsedSeconds, int sceneWidth, int sceneHeight)
 
 	bool changed = false;
 	double remainingSeconds = safeElapsedSeconds;
-	while (remainingSeconds > 0.0001 && m_state == SpaceGameState::Playing)
+	while (remainingSeconds > 0.0001 && state() == SpaceGameState::Playing)
 	{
 		const double stepSeconds = qMin(gs_maximumAdvanceStepSeconds, remainingSeconds);
 		changed = advanceStep(stepSeconds, sceneWidth, sceneHeight) || changed;
@@ -466,7 +476,7 @@ bool SpaceModel::advanceStep(double elapsedSeconds, int sceneWidth, int sceneHei
 		if (enemyCollidesWithPlayer(enemy))
 		{
 			applyLifeDamage(1);
-			if (m_state == SpaceGameState::End)
+			if (state() == SpaceGameState::End)
 			{
 				changed = true;
 				break;
@@ -493,14 +503,14 @@ bool SpaceModel::advanceStep(double elapsedSeconds, int sceneWidth, int sceneHei
 
 	m_enemies = activeEnemies;
 
-	if (m_state == SpaceGameState::End)
+	if (state() == SpaceGameState::End)
 	{
 		clearForGameOver();
 		return true;
 	}
 
 	updateBullets(elapsedSeconds, sceneWidth, sceneHeight);
-	if (m_state == SpaceGameState::End)
+	if (state() == SpaceGameState::End)
 	{
 		clearForGameOver();
 		return true;
@@ -849,7 +859,7 @@ bool SpaceModel::enemyEscaped(const SpaceEnemy &enemy, int sceneHeight) const
 
 void SpaceModel::applyLifeDamage(int damage)
 {
-	if (damage <= 0 || m_state == SpaceGameState::End)
+	if (damage <= 0 || state() == SpaceGameState::End)
 	{
 		return;
 	}
@@ -857,7 +867,7 @@ void SpaceModel::applyLifeDamage(int damage)
 	m_life = qMax(0, m_life - damage);
 	if (m_life <= 0)
 	{
-		m_state = SpaceGameState::End;
+		m_lifecycle.end();
 	}
 }
 

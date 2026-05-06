@@ -1,10 +1,6 @@
 #include "apple/apple_test_runner.h"
 
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
 #include <QTextStream>
@@ -12,6 +8,7 @@
 #include <QtGlobal>
 
 #include "apple/apple_model.h"
+#include "common/config/json_config.h"
 
 namespace typegame {
 namespace {
@@ -112,105 +109,40 @@ QString AccuracyRatioString(double actualAccuracy, double expectedAccuracy)
 
 QString FilterLetters(const QString &letters)
 {
-	QString filteredLetters;
-	for (const QChar character : letters)
-	{
-		if (character.isLetter())
-		{
-			filteredLetters.append(character.toUpper());
-		}
-	}
-
-	return filteredLetters;
+	return JsonConfig::filterLetters(letters);
 }
 
 bool ReadJsonFile(const QString &filePath, QJsonObject *pObject, QStringList *pErrors)
 {
-	QFile file(filePath);
-	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+	const JsonConfigReadResult result = JsonConfig::readObjectFile(filePath);
+	if (!result.ok())
 	{
-		pErrors->append(QStringLiteral("Failed to open input file: %1").arg(file.errorString()));
+		*pErrors += result.errors;
 		return false;
 	}
 
-	QJsonParseError parseError;
-	const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-	if (parseError.error != QJsonParseError::NoError)
-	{
-		pErrors->append(QStringLiteral("Invalid input JSON: %1 at offset %2")
-			.arg(parseError.errorString())
-			.arg(parseError.offset));
-		return false;
-	}
-
-	if (!document.isObject())
-	{
-		pErrors->append(QStringLiteral("Input JSON root must be an object."));
-		return false;
-	}
-
-	*pObject = document.object();
+	*pObject = result.object;
 	return true;
 }
 
 int ReadInt(const QJsonObject &object, const QStringList &keys, int defaultValue)
 {
-	for (const QString &key : keys)
-	{
-		if (object.contains(key) && object.value(key).isDouble())
-		{
-			return object.value(key).toInt();
-		}
-	}
-
-	return defaultValue;
+	return JsonConfig::readInt(object, keys, defaultValue);
 }
 
 bool ReadBool(const QJsonObject &object, const QStringList &keys, bool defaultValue)
 {
-	for (const QString &key : keys)
-	{
-		if (object.contains(key) && object.value(key).isBool())
-		{
-			return object.value(key).toBool();
-		}
-	}
-
-	return defaultValue;
+	return JsonConfig::readBool(object, keys, defaultValue);
 }
 
 double ReadDouble(const QJsonObject &object, const QStringList &keys, double defaultValue)
 {
-	for (const QString &key : keys)
-	{
-		if (object.contains(key) && object.value(key).isDouble())
-		{
-			return object.value(key).toDouble();
-		}
-	}
-
-	return defaultValue;
+	return JsonConfig::readDouble(object, keys, defaultValue);
 }
 
 QVector<double> ReadDoubleArray(const QJsonObject &object, const QString &key)
 {
-	QVector<double> values;
-	if (!object.contains(key) || !object.value(key).isArray())
-	{
-		return values;
-	}
-
-	const QJsonArray array = object.value(key).toArray();
-	values.reserve(array.size());
-	for (const QJsonValue &value : array)
-	{
-		if (value.isDouble())
-		{
-			values.append(value.toDouble());
-		}
-	}
-
-	return values;
+	return JsonConfig::readDoubleArray(object, key);
 }
 
 AppleRunnerConfig ParseConfig(const QJsonObject &rootObject, QStringList *pErrors)
@@ -679,23 +611,7 @@ QJsonObject BuildResultJson(const AppleRunnerConfig &config, const QVector<Round
 
 bool WriteJsonFile(const QString &filePath, const QJsonObject &object, QStringList *pErrors)
 {
-	QFileInfo fileInfo(filePath);
-	if (!fileInfo.absoluteDir().exists() && !QDir().mkpath(fileInfo.absolutePath()))
-	{
-		pErrors->append(QStringLiteral("Failed to create output directory: %1").arg(fileInfo.absolutePath()));
-		return false;
-	}
-
-	QFile file(filePath);
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
-	{
-		pErrors->append(QStringLiteral("Failed to open output file: %1").arg(file.errorString()));
-		return false;
-	}
-
-	file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
-	file.write("\n");
-	return true;
+	return JsonConfig::writeObjectFile(filePath, object, pErrors);
 }
 
 void PrintConfigSummary(const AppleRunnerConfig &config)

@@ -1,17 +1,13 @@
 #include "space/space_test_runner.h"
 
-#include <QByteArray>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QTextStream>
 #include <QVector>
 #include <QtGlobal>
 
+#include "common/config/json_config.h"
 #include "space/space_model.h"
 #include "space/word_provider.h"
 
@@ -98,16 +94,7 @@ QString RatioString(int actual, int expected)
 
 QString FilterLetters(const QString &letters)
 {
-	QString filteredLetters;
-	for (const QChar character : letters)
-	{
-		if (character.isLetter())
-		{
-			filteredLetters.append(character.toUpper());
-		}
-	}
-
-	return filteredLetters;
+	return JsonConfig::filterLetters(letters);
 }
 
 QStringList DefaultRewardWords(int maximumLength)
@@ -171,70 +158,30 @@ QStringList FilterRewardWords(const QJsonValue &value, int maximumLength)
 
 bool ReadJsonFile(const QString &filePath, QJsonObject *pObject, QStringList *pErrors)
 {
-	QFile file(filePath);
-	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+	const JsonConfigReadResult result = JsonConfig::readObjectFile(filePath);
+	if (!result.ok())
 	{
-		pErrors->append(QStringLiteral("Failed to open input file: %1").arg(file.errorString()));
+		*pErrors += result.errors;
 		return false;
 	}
 
-	QJsonParseError parseError;
-	const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-	if (parseError.error != QJsonParseError::NoError)
-	{
-		pErrors->append(QStringLiteral("Invalid input JSON: %1 at offset %2")
-			.arg(parseError.errorString())
-			.arg(parseError.offset));
-		return false;
-	}
-
-	if (!document.isObject())
-	{
-		pErrors->append(QStringLiteral("Input JSON root must be an object."));
-		return false;
-	}
-
-	*pObject = document.object();
+	*pObject = result.object;
 	return true;
 }
 
 int ReadInt(const QJsonObject &object, const QStringList &keys, int defaultValue)
 {
-	for (const QString &key : keys)
-	{
-		if (object.contains(key) && object.value(key).isDouble())
-		{
-			return object.value(key).toInt();
-		}
-	}
-
-	return defaultValue;
+	return JsonConfig::readInt(object, keys, defaultValue);
 }
 
 bool ReadBool(const QJsonObject &object, const QStringList &keys, bool defaultValue)
 {
-	for (const QString &key : keys)
-	{
-		if (object.contains(key) && object.value(key).isBool())
-		{
-			return object.value(key).toBool();
-		}
-	}
-
-	return defaultValue;
+	return JsonConfig::readBool(object, keys, defaultValue);
 }
 
 QString ReadString(const QJsonObject &object, const QStringList &keys, const QString &defaultValue)
 {
-	for (const QString &key : keys)
-	{
-		if (object.contains(key) && object.value(key).isString())
-		{
-			return object.value(key).toString();
-		}
-	}
-
-	return defaultValue;
+	return JsonConfig::readString(object, keys, defaultValue);
 }
 
 SpaceSettings ParseSettings(const QJsonObject &settingsObject)
@@ -847,35 +794,7 @@ QJsonObject BuildResultJson(const SpaceRunnerConfig &config, const QVector<Space
 
 bool WriteJsonFile(const QString &filePath, const QJsonObject &object, QStringList *pErrors)
 {
-	QFileInfo fileInfo(filePath);
-	if (!fileInfo.absoluteDir().exists() && !QDir().mkpath(fileInfo.absolutePath()))
-	{
-		pErrors->append(QStringLiteral("Failed to create output directory: %1").arg(fileInfo.absolutePath()));
-		return false;
-	}
-
-	QFile file(filePath);
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
-	{
-		pErrors->append(QStringLiteral("Failed to open output file: %1").arg(file.errorString()));
-		return false;
-	}
-
-	QByteArray content = QJsonDocument(object).toJson(QJsonDocument::Indented);
-	content.append('\n');
-	const qint64 bytesWritten = file.write(content);
-	if (bytesWritten != content.size())
-	{
-		pErrors->append(QStringLiteral("Failed to write complete output file: %1").arg(file.errorString()));
-		return false;
-	}
-	if (!file.flush())
-	{
-		pErrors->append(QStringLiteral("Failed to flush output file: %1").arg(file.errorString()));
-		return false;
-	}
-
-	return true;
+	return JsonConfig::writeObjectFile(filePath, object, pErrors);
 }
 
 void PrintConfigSummary(const SpaceRunnerConfig &config)

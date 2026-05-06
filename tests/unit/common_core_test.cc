@@ -1,7 +1,13 @@
 #include <QtTest/QtTest>
 
+#include <QFile>
+#include <QJsonObject>
 #include <QStringList>
+#include <QTemporaryDir>
 
+#include "common/config/json_config.h"
+#include "common/core/game_lifecycle.h"
+#include "common/logging/logger.h"
 #include "common/resources/resource_service.h"
 #include "common/test/command_line_options.h"
 
@@ -16,6 +22,9 @@ private slots:
 	void parserParsesTestMode();
 	void parserRejectsIncompleteTestArguments();
 	void parserRejectsUnknownArgument();
+	void jsonConfigReadsWritesAndFiltersSharedValues();
+	void gameLifecycleGuardsTransitions();
+	void loggerWritesQtMessagesToConfiguredFile();
 	void resourceServiceReturnsQrcPathsAndMissingState();
 };
 
@@ -87,6 +96,87 @@ void CommonCoreTest::parserRejectsUnknownArgument()
 
 	QVERIFY(options.isTestMode);
 	QVERIFY(options.error.contains(QStringLiteral("Unknown argument")));
+}
+
+void CommonCoreTest::jsonConfigReadsWritesAndFiltersSharedValues()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString inputPath = temporaryDir.filePath(QStringLiteral("input.json"));
+	QFile inputFile(inputPath);
+	QVERIFY(inputFile.open(QIODevice::WriteOnly | QIODevice::Text));
+	inputFile.write("{\"letters\":\"a-1b C\",\"settings\":{\"level\":4,\"sound\":false},\"values\":[1,2.5,\"bad\"]}");
+	inputFile.close();
+
+	const JsonConfigReadResult result = JsonConfig::readObjectFile(inputPath);
+	QVERIFY(result.ok());
+	QCOMPARE(JsonConfig::filterLetters(result.object.value(QStringLiteral("letters")).toString()),
+		QStringLiteral("ABC"));
+
+	const QJsonObject settingsObject = result.object.value(QStringLiteral("settings")).toObject();
+	QCOMPARE(JsonConfig::readInt(settingsObject, {QStringLiteral("missing"), QStringLiteral("level")}, 1), 4);
+	QVERIFY(!JsonConfig::readBool(settingsObject, {QStringLiteral("sound")}, true));
+
+	const QVector<double> values = JsonConfig::readDoubleArray(result.object, QStringLiteral("values"));
+	QCOMPARE(values.size(), 2);
+	QCOMPARE(values.at(0), 1.0);
+	QCOMPARE(values.at(1), 2.5);
+
+	QJsonObject outputObject;
+	outputObject.insert(QStringLiteral("ok"), true);
+	QStringList errors;
+	const QString outputPath = temporaryDir.filePath(QStringLiteral("nested/output.json"));
+	QVERIFY(JsonConfig::writeObjectFile(outputPath, outputObject, &errors));
+	QVERIFY(errors.isEmpty());
+	QVERIFY(QFile::exists(outputPath));
+
+	const JsonConfigReadResult invalidResult = JsonConfig::readObjectFile(temporaryDir.filePath(
+		QStringLiteral("missing.json")));
+	QVERIFY(!invalidResult.ok());
+	QVERIFY(!invalidResult.errors.isEmpty());
+}
+
+void CommonCoreTest::gameLifecycleGuardsTransitions()
+{
+	GameLifecycle lifecycle(GameLifecycleState::Idle);
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Idle);
+	QVERIFY(!lifecycle.pause());
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Idle);
+
+	QVERIFY(lifecycle.start());
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Playing);
+	QVERIFY(lifecycle.isActiveRound());
+	QVERIFY(lifecycle.pause());
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Paused);
+	QVERIFY(lifecycle.resume());
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Playing);
+
+	lifecycle.end();
+	QCOMPARE(lifecycle.state(), GameLifecycleState::End);
+	QVERIFY(lifecycle.start());
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Playing);
+	lifecycle.reset();
+	QCOMPARE(lifecycle.state(), GameLifecycleState::Idle);
+}
+
+void CommonCoreTest::loggerWritesQtMessagesToConfiguredFile()
+{
+	QTemporaryDir temporaryDir;
+	QVERIFY(temporaryDir.isValid());
+
+	const QString logPath = temporaryDir.filePath(QStringLiteral("typegame-test.log"));
+	qputenv("TYPEGAME_LOG_FILE", logPath.toLocal8Bit());
+	Logger::install(LoggerOutput::FileOnly);
+	qInfo("logger smoke test message");
+	Logger::uninstall();
+	qunsetenv("TYPEGAME_LOG_FILE");
+
+	QFile logFile(logPath);
+	QVERIFY(logFile.open(QIODevice::ReadOnly | QIODevice::Text));
+	const QString content = QString::fromUtf8(logFile.readAll());
+	QVERIFY(content.contains(QStringLiteral("logger smoke test message")));
+	QVERIFY(content.contains(QStringLiteral("[INFO]")));
 }
 
 void CommonCoreTest::resourceServiceReturnsQrcPathsAndMissingState()

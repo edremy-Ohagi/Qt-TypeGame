@@ -29,9 +29,12 @@ void EnsureTestConsole()
 	}
 
 	FILE *pStream = nullptr;
-	freopen_s(&pStream, "CONOUT$", "w", stdout);
-	freopen_s(&pStream, "CONOUT$", "w", stderr);
-	freopen_s(&pStream, "CONIN$", "r", stdin);
+	const errno_t stdoutResult = freopen_s(&pStream, "CONOUT$", "w", stdout);
+	const errno_t stderrResult = freopen_s(&pStream, "CONOUT$", "w", stderr);
+	const errno_t stdinResult = freopen_s(&pStream, "CONIN$", "r", stdin);
+	Q_UNUSED(stdoutResult);
+	Q_UNUSED(stderrResult);
+	Q_UNUSED(stdinResult);
 #endif
 }
 

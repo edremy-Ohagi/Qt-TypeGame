@@ -11,6 +11,8 @@
 #include <QChar>
 #include <QVector>
 
+#include "common/core/game_lifecycle.h"
+
 namespace typegame {
 
 enum class AppleGameState
@@ -84,7 +86,7 @@ private:
 	bool hasActiveLetter(QChar letter) const;
 
 	AppleSettings m_settings;
-	AppleGameState m_state;
+	GameLifecycle m_lifecycle;
 	QVector<AppleEntity> m_apples;
 	int m_successCount;
 	int m_failureCount;

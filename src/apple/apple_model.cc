@@ -8,6 +8,24 @@ namespace {
 const double gs_failureHeightRatio = 0.70;
 const double gs_breakAnimationSeconds = 0.70;
 
+AppleGameState AppleStateFromLifecycle(GameLifecycleState state)
+{
+	switch (state)
+	{
+	case GameLifecycleState::Initial:
+	case GameLifecycleState::Idle:
+		return AppleGameState::Idle;
+	case GameLifecycleState::Playing:
+		return AppleGameState::Playing;
+	case GameLifecycleState::Paused:
+		return AppleGameState::Paused;
+	case GameLifecycleState::End:
+		return AppleGameState::End;
+	}
+
+	return AppleGameState::Idle;
+}
+
 } // namespace
 
 AppleSettings AppleSettings::defaults()
@@ -44,7 +62,7 @@ AppleModel::AppleModel()
 
 AppleModel::AppleModel(const AppleSettings &settings)
 	: m_settings(settings)
-	, m_state(AppleGameState::Idle)
+	, m_lifecycle(GameLifecycleState::Idle)
 	, m_apples()
 	, m_successCount(0)
 	, m_failureCount(0)
@@ -66,7 +84,7 @@ const AppleSettings &AppleModel::settings() const
 
 void AppleModel::reset()
 {
-	m_state = AppleGameState::Idle;
+	m_lifecycle.reset();
 	m_apples.clear();
 	m_successCount = 0;
 	m_failureCount = 0;
@@ -75,37 +93,28 @@ void AppleModel::reset()
 
 void AppleModel::start()
 {
-	if (m_state == AppleGameState::Idle || m_state == AppleGameState::End)
-	{
-		m_state = AppleGameState::Playing;
-	}
+	m_lifecycle.start();
 }
 
 void AppleModel::pause()
 {
-	if (m_state == AppleGameState::Playing)
-	{
-		m_state = AppleGameState::Paused;
-	}
+	m_lifecycle.pause();
 }
 
 void AppleModel::resume()
 {
-	if (m_state == AppleGameState::Paused)
-	{
-		m_state = AppleGameState::Playing;
-	}
+	m_lifecycle.resume();
 }
 
 void AppleModel::end()
 {
-	m_state = AppleGameState::End;
+	m_lifecycle.end();
 	m_apples.clear();
 }
 
 AppleGameState AppleModel::state() const
 {
-	return m_state;
+	return AppleStateFromLifecycle(m_lifecycle.state());
 }
 
 const QVector<AppleEntity> &AppleModel::apples() const
@@ -141,7 +150,7 @@ double AppleModel::failureThreshold(int sceneHeight) const
 
 bool AppleModel::canSpawn() const
 {
-	return m_state == AppleGameState::Playing
+	return state() == AppleGameState::Playing
 		&& m_failureCount < m_settings.failureLimit
 		&& m_apples.size() < m_settings.maxVisibleApples
 		&& !availableLetters().isEmpty();
@@ -189,7 +198,7 @@ bool AppleModel::spawnApple(double x, double y, double speed, QChar letter)
 
 bool AppleModel::matchLetter(QChar letter)
 {
-	if (m_state != AppleGameState::Playing || m_failureCount >= m_settings.failureLimit)
+	if (state() != AppleGameState::Playing || m_failureCount >= m_settings.failureLimit)
 	{
 		return false;
 	}
@@ -214,7 +223,7 @@ bool AppleModel::matchLetter(QChar letter)
 
 bool AppleModel::advance(double elapsedSeconds, int sceneHeight)
 {
-	if (m_state != AppleGameState::Playing)
+	if (state() != AppleGameState::Playing)
 	{
 		return false;
 	}
