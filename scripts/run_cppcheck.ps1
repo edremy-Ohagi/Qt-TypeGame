@@ -14,19 +14,16 @@ if ($reportDirectory -and -not (Test-Path $reportDirectory)) {
 }
 
 $arguments = @(
+	"--quiet",
 	"--enable=warning,performance,portability",
 	"--std=c++17",
 	"--language=c++",
 	"--inline-suppr",
 	"--error-exitcode=2",
 	"--suppress=missingIncludeSystem",
-	"--suppress=syntaxError:src\app\application.cc",
-	"--suppress=syntaxError:tests\unit\app_compat_test.cc",
-	"--suppress=unknownMacro:tests\unit\apple_model_test.cc",
-	"--suppress=unknownMacro:tests\unit\apple_view_test.cc",
-	"--suppress=unknownMacro:tests\unit\common_core_test.cc",
-	"--suppress=unknownMacro:tests\unit\space_model_test.cc",
-	"--suppress=unknownMacro:tests\unit\space_view_test.cc",
+	"-DQT_VERSION=0x050F00",
+	"-DQT_VERSION_CHECK(a,b,c)=((a<<16)|(b<<8)|(c))",
+	"-Dslots=",
 	"-I",
 	"src",
 	"src",
