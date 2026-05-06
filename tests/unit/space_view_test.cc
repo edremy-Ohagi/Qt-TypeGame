@@ -192,7 +192,7 @@ void SpaceViewTest::escapeRoutesThroughPauseMenu()
 
 	SpaceController *pController = FindController(&view);
 	QVERIFY(pController != nullptr);
-	QVERIFY(view.findChild<AudioService *>() == nullptr);
+	AudioService *pAudioBeforeStart = view.findChild<AudioService *>();
 
 	QToolButton *pStartButton = FindMenuButton(&view, QStringLiteral("Start Game"));
 	QToolButton *pReturnButton = FindMenuButton(&view, QStringLiteral("Return"));
@@ -209,9 +209,14 @@ void SpaceViewTest::escapeRoutesThroughPauseMenu()
 	QTest::mouseClick(pStartButton, Qt::LeftButton);
 	QCoreApplication::processEvents();
 	QCOMPARE(pController->model().state(), SpaceGameState::Playing);
-	QVERIFY(view.findChild<AudioService *>() != nullptr);
 	QVERIFY(!pStartButton->isVisible());
 	QVERIFY(!pReturnButton->isVisible());
+	if (pAudioBeforeStart == nullptr)
+	{
+		QVERIFY(view.findChild<AudioService *>() == nullptr);
+		QTest::qWait(500);
+		QVERIFY(view.findChild<AudioService *>() == nullptr);
+	}
 
 	QTest::keyClick(&view, Qt::Key_Escape);
 	QCoreApplication::processEvents();

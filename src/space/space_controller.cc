@@ -212,12 +212,11 @@ void SpaceController::startGame()
 	m_pendingPrefetchRequest = WordProviderRequest();
 	m_cachedRemoteRewardWords.clear();
 	startTimers();
-	prefetchRewardWords();
 
 	const int initialEnemyCount = qMin(m_model.settings().maxVisibleEnemies, 3);
 	for (int index = 0; index < initialEnemyCount; ++index)
 	{
-		spawnEnemy();
+		spawnEnemy(false);
 	}
 
 	emit sceneChanged();
@@ -351,7 +350,7 @@ void SpaceController::updateFrame()
 	emit sceneChanged();
 }
 
-void SpaceController::spawnEnemy()
+void SpaceController::spawnEnemy(bool notifyView)
 {
 	if (!m_model.canSpawnEnemy() || m_sceneSize.width() <= 0 || m_sceneSize.height() <= 0)
 	{
@@ -411,8 +410,11 @@ void SpaceController::spawnEnemy()
 		horizontalSpeedCap, horizontalAcceleration, letter))
 	{
 		++m_spawnCount;
-		emit enemySpawned(type);
-		emit sceneChanged();
+		if (notifyView)
+		{
+			emit enemySpawned(type);
+			emit sceneChanged();
+		}
 	}
 }
 

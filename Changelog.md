@@ -4,7 +4,11 @@
 
 已完成项：
 
-- 完成最终修补阶段的范围收束：本阶段没有进入 P2 README/技术文档/GIF 等后续文档阶段，集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题，并把对应状态更新到 `.User/llm-docs/TASKS.md` 与验收说明中。
+- 完成最终修补阶段的范围收束：本阶段没有进入 P2 README/技术文档/GIF 等后续文档阶段，集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题，并把对应状态更新到 `TASKS.md` 与验收说明中。
+- 完成最终上传前的构建脚本去本机化：`build_win.bat` 不再写死本机 WPS Qt 绝对路径，而是通过 `scripts/resolve_qt5_env.bat` 从 `Qt5_DIR`、`QTDIR`、`CMAKE_PREFIX_PATH` 或 PATH 中的 Qt5 `qmake` 定位 Qt5。脚本会明确提示 Qt6 不兼容，避免下载者机器上 PATH 默认 Qt6 时误配成功；配置时向 CMake 传入解析出的 `Qt5_DIR` 和 `CMAKE_PREFIX_PATH`，构建后继续用对应 Qt5 的 `windeployqt` 部署运行时依赖。
+- 保留本机 WPS Qt 构建备份但避免误提交：原先写死本机 WPS 路径的 `build_win.bat` 已备份为 `build_win_local.bat`，并加入 `.gitignore`，用于本机快速构建但不应上传。提交用的 `build_win.bat`、`CMakeLists.txt` 和覆盖率脚本都不再依赖个人用户目录下的绝对路径。
+- 调整 CMake 的 Qt 定位策略：`CMakeLists.txt` 现在默认只要求 Qt5，不再默认强制 WPS 绝对路径；如确实要复现本机 WPS 包，可显式传入 `TYPEGAME_WPS_THIRDPARTY_ROOT`，必要时再打开 `TYPEGAME_REQUIRE_WPS_QT5` 做根路径校验。这样既保留项目必须使用 Qt5 的要求，也让源码上传后能在其他 Qt5/MSVC2019 环境自行配置。
+- 同步覆盖率脚本的 Qt 定位方式：`scripts/run_coverage_win.bat` 改为复用同一个 Qt5 环境解析脚本，不再写死 WPS vcpkg bin 路径；OpenCppCoverage 的默认安装目录探测保留，Qt DLL 解析则使用当前解析出的 Qt5 bin。
 - 隐藏 Apple 70% 高度红色虚线：Apple 的失败阈值仍然在模型层按当前窗口高度 70% 严格计算，苹果达到该线会触发失败和破碎流程；但视图层不再绘制原先用于调试/观察的红色虚线，最终界面更接近正式游戏画面，不暴露内部规则辅助线。
 - 检查并巩固缺失资源不崩溃策略：图片统一通过 `ResourceService` 的语义资源 ID 和 qrc alias 读取，缺失图片会返回安全占位 pixmap/icon 并记录 warning；音频通过共享 `AudioService` 注册和播放，缺失声音只禁用对应音效并记录 warning，不影响游戏继续运行。兼容性测试中也覆盖了缺失资源 fallback pixmap/icon 不崩溃路径。
 - 修正状态条/精灵图使用方式：公共按钮、Space 菜单按钮、OK/Cancel/Default 等三态横向 strip 不再作为整张图直接塞进 `QIcon` 或控件背景，而是通过 `ResourceService::statePixmap()` 或 `StateStripButton` 按 `Normal | Hover | Pressed` 裁剪。通用 slider handle `SLIDER_SLIDER.png` 被确认为 `Normal | Pressed` 两帧精灵图，Apple/Space 设置页滑块手柄现在使用共享裁剪式 slider 控件，避免把两帧图整体绘制出来。
@@ -17,7 +21,9 @@
 - 抽取共享音频服务：Apple 和 Space 的音频播放都走 `common/audio/AudioService`，由服务统一注册多路音效、循环背景音乐、音量、暂停/恢复和缺失声音容错。模型层只发 gameplay event，不直接依赖音频对象；视图层按状态调用服务，符合模型/视图职责分离。
 - 接入 Space 音频资源：Space 现在注册并播放 `SPACE_BG.wav` 背景音乐、`SPACE_SHOOT.wav` 射击/正确输入音效、`SPACE_BLAST.wav` 爆炸音效、`SPACE_PLANEOUT.wav` 敌人生成音效、`SPACE_WORDOUT.wav` 奖励词出现音效和 `UPGRADE.wav` 升级音效。音效由 `SpaceController` 发出的 `bulletFired`、`enemySpawned`、`enemyExplosionStarted`、`rewardWordSpawned`、`difficultyUpgraded` 等信号驱动，避免把音频逻辑放进模型。
 - 降低 Space 刷怪音效堆叠：敌人生成音效改为最多每 5 秒播放一次，并降低 `SPACE_PLANEOUT.wav` 对应音量。这样在敌人频繁刷新的高难度场景中，不会每个敌人都触发叠加音效，也不会造成刺耳或“鬼畜”的播放效果。
-- Space 音频初始化改为懒加载：进入 Space 标题页时不再立即构造音频后端；只有进入游戏、暂停/恢复或需要播放音效时才创建 `AudioService`。这减少了从主界面点击太空大战进入标题页时的同步初始化压力，也避免未开始游戏时提前加载音频资源。
+- Space 音频初始化从“战斗中补加载”改为“非战斗分片预热”：进入 Space 标题页后不会同步构造完整音频后端，而是在标题、暂停或 GameOver 等非战斗状态下延迟约 180 ms 开始预热；预热按背景音乐、射击音效、爆炸音效、敌机生成音效、奖励词音效、升级音效 6 个步骤逐项执行，每步之间留出 idle 间隔，避免一次性创建 `QMediaPlayer`、`QMediaPlaylist` 和多个 `QSoundEffect` 造成 UI 卡顿。
+- 修复 Space 点击 Start 后敌机先动几帧再卡住的问题：之前为了避免“开始前卡顿”把音频初始化延后到开局后约 100 ms，实际效果是在战斗开始后加载音频文件和音频后端，导致画面中途冻结。现在 `SpaceView::updateAudioState()` 在 Playing 状态不会创建音频对象，也不会注册或加载音效；如果用户进入 Space 后立刻点 Start，当前战斗先保持无声，等返回标题、暂停或 GameOver 时再继续预热音频，从根源上避免战斗帧期间执行音频资源初始化。
+- 调整 Space 首批敌机生成的视图通知：`SpaceController::startGame()` 生成初始敌机时改为 `spawnEnemy(false)`，只更新模型和最终场景，不为每个初始敌机发送 `enemySpawned` 音效信号。这样开局第一帧不会因为刷怪音效去触发音频服务创建，也减少多次无意义的 `sceneChanged()`。
 - 修复主界面进入 Space 的明显卡顿：Space 标题入口不再同步加载高分榜文件、LLM 配置、在线/本地词库 provider 或音频后端；高分榜只在打开高分榜或 GameOver 需要登记时读取，在线/本地奖励词 provider 只在奖励词预取或 fallback 需要时创建。主窗口的延迟资源预热队列补充了 Space 标题页/菜单页资源，让首屏进入更顺滑。
 - 保持主启动性能优化策略：主窗口继续懒创建 Apple/Space 页面，先显示轻量主菜单，正式 app icon、logo、缩略图和字体细化延后应用；游戏 pixmap 通过 idle 分片逐张预热，避免启动后集中解码多张背景和精灵图造成 UI 瞬间卡顿。
 - 加快 Space 奖励词滚动速度：默认 `rewardWordSpeed` 从 118 调整到 132 scene pixels/s，奖励词在画面中移动稍快，降低提示词停留过久的拖沓感；命令行示例或显式配置仍可覆盖该速度，测试路径保持确定性。
@@ -26,7 +32,7 @@
 - 完成 SiliconFlow provider fallback 模型链：`SiliconFlowWordProvider` 会按主模型加 `fallbackModels` 构造请求队列。主模型超时、网络错误、HTTP 错误、JSON 无法解析、返回词非法或命中排除词时，会继续尝试下一个 fallback；所有模型失败后才发出 `wordFailed`，由控制器保持本地词库降级。
 - 实测并重选奖励词模型：按同一短词提示词测试 `Qwen/Qwen3.5-4B`、`deepseek-ai/DeepSeek-R1-0528-Qwen3-8B`、`Qwen/Qwen3-8B`、`THUDM/GLM-Z1-9B-0414`、`THUDM/GLM-4-9B-0414` 和 `Qwen/Qwen2.5-7B-Instruct`。结果显示 `Qwen/Qwen3.5-4B` 多次 10 秒超时，DeepSeek R1 候选后续多领域请求超时，`THUDM/GLM-Z1-9B-0414` API 层报错，`Qwen/Qwen2.5-7B-Instruct` 出现过短无效输出；`THUDM/GLM-4-9B-0414` 多领域稳定返回且延迟约 0.2-0.4 秒，最终作为主模型，`Qwen/Qwen3-8B` 作为第一 fallback。
 - 更新 LLM 配置：`config/llm_config.json` 与 `config/llm_config.example.json` 现在使用主模型 `THUDM/GLM-4-9B-0414`，fallback 为 `Qwen/Qwen3-8B`，超时回到 3000 ms，`enableThinking=false`，`maxTokens=12`，`temperature=0.3`，`topP=0.8`。示例配置继续使用占位 API key，不把真实 key 写进示例文件。
-- 保持奖励词异步预取不阻塞：Space 开局、恢复游戏和缓存不足时会后台预取远端词，最多缓存 3 个；真正需要奖励词时先消费远端缓存，缓存为空则立即用本地 Wordbank fallback，同时继续后台预取。远端词如果比本地 fallback 先回来，且当前仍在等待显示词，会直接填入画面；如果本地词已经显示，远端词会进缓存供下一轮使用，不会覆盖正在飞行的词。
+- 保持奖励词异步预取不阻塞，并移除开局即时预取：为了避免 HTTPS、LLM 配置读取、`QNetworkAccessManager` 初始化或 provider 构造在战斗开始后的前几帧抢占 UI 线程，`SpaceController::startGame()` 不再立即调用远端奖励词预取。奖励词仍然保持后台缓存策略：恢复游戏、奖励词计时触发、缓存不足或需要 fallback 时会异步补充远端词，最多缓存 3 个；真正需要奖励词时先消费远端缓存，缓存为空则立即用本地 Wordbank fallback，同时继续后台预取。远端词如果比本地 fallback 先回来，且当前仍在等待显示词，会直接填入画面；如果本地词已经显示，远端词会进缓存供下一轮使用，不会覆盖正在飞行的词。
 - 处理奖励词迟到结果和状态切换：暂停期间计时器停止，迟到的远端词最多进入缓存，不会直接显示；Initial/End 状态、奖励模式关闭、领域或词长设置变化后，旧请求结果会被忽略或缓存被清空，避免旧领域、旧长度或游戏结束后的 API 返回误注入画面。
 - 保持命令行测试模式无网络依赖：Space CLI reward 测试仍只使用输入 JSON 中的本地 `rewardWords`，不会构造 SiliconFlow provider，不读取在线 API，不受网络和密钥影响；输出继续报告 `networkEnabled: false`，满足命令行验收要求。
 - 增加可选 live API 单测：`space_model_test` 中的 `liveSiliconFlowRequestWhenEnabled` 默认跳过，只有设置 `TYPEGAME_LIVE_LLM_TEST=1` 时才真实调用 SiliconFlow。该测试会读取当前配置，等待 `wordReady` 或 `wordFailed`，验证返回词符合当前最大长度和字母规则，用于人工确认交付配置可用。
@@ -41,7 +47,7 @@
 
 - 完成阶段 12 的 Qt Test 与 CTest 集成：非 UI 核心逻辑继续使用 Qt Test 作为默认单元测试框架，`common_core_test`、`apple_model_test`、`space_model_test` 在 CMake/CTest 中标记为 `non_ui;unit`，可通过 `ctest -L non_ui` 单独运行。测试覆盖面对应验收文档中的核心区域，包括状态机切换、设置归一化与边界值、字母唯一性、生成边界、Apple 计分/准确率/70% 失败线、Space 移动/碰撞/生命、奖励词校验和降级、命令行 JSON 配置解析与结果写出。
 - 增加兼容性测试目标 `app_compat_test`：该测试构造主窗口、等待首屏暴露、遍历资源服务中登记的 qrc 资源、验证 Apple/Space 控件在多分辨率下的几何关系，并补充延迟主菜单资源完成测试。延迟测试会等过 100 ms 的主菜单补全窗口，确认最终窗口图标和头部 logo 使用正式 `AppIcon`，Apple/Space 卡片按钮使用各自缩略图资源 ID，避免再次出现 `icon_menu` 被当成最终大图标显示的回归。
-- 增加 OpenCppCoverage 覆盖率脚本：`scripts/run_coverage_win.bat` 会配置/构建测试目标，通过 OpenCppCoverage 执行 `ctest -L non_ui --output-on-failure`，导出 Cobertura/XML 和 HTML 报告，并在非 UI 行覆盖率低于 80% 时直接失败。脚本会优先使用 PATH 中的 OpenCppCoverage，也会探测默认安装目录，并补充 WPS vcpkg bin 到运行时 PATH，减少 RelWithDebInfo 测试找不到 Qt DLL 的问题。
+- 增加 OpenCppCoverage 覆盖率脚本：`scripts/run_coverage_win.bat` 会配置/构建测试目标，通过 OpenCppCoverage 执行 `ctest -L non_ui --output-on-failure`，导出 Cobertura/XML 和 HTML 报告，并在非 UI 行覆盖率低于 80% 时直接失败。脚本会优先使用 PATH 中的 OpenCppCoverage，也会探测默认安装目录，并补充当前解析出的 Qt5 bin 到运行时 PATH，减少 RelWithDebInfo 测试找不到 Qt DLL 的问题。
 - 明确 OpenCppCoverage 的指标口径：本项目用它说明“非 UI 逻辑行覆盖率”是否超过 80%，可以作为阶段 12 覆盖率验收证据；它不能证明 UI 视觉、交互体验、线程卡顿或所有状态组合都已经被完整验证，所以 UI 对齐、启动流畅度和 DPI 适配仍保留人工手测项。
 - 覆盖率结果已达标：本地使用 `scripts/run_coverage_win.bat build\vs2019-x64 RelWithDebInfo` 验证，非 UI line coverage 为 82%（3581/4367 lines），超过 80% 目标。覆盖率统计不把 widget 级视觉测试当作主要依据，避免 UI 绘制代码把核心逻辑覆盖率口径混杂掉。
 - 完成阶段 13 的 Apple 界面对齐补全：Apple 主场景保持参考图里的底部控制区，Start、Settings、Pause、End、Exit 继续使用 qrc 中三态状态条资源并裁剪绘制；Apple 设置界面不再是默认 Qt 空白弹窗，而是绘制参考 setup 背景，OK、Cancel、Default 按钮裁剪三态图并对齐到右下角背景槽位，同时保留项目要求的等级、最大苹果数、目标成功数、失败数和音效设置。
@@ -66,7 +72,7 @@
 - 实现本地 Wordbank 降级词库：`LocalWordProvider` 从 qrc 的 `:/wordbank/*.txt` 读取 `resources/Wordbank/` 文章语料，按英文 token 提取候选词，过滤常见停用词和非法长度，再按文件名关键字归入 finance、medicine、science、technology、travel、culture、history、food、environment、art 等领域；如果 qrc 词库为空，则降级到内置太空主题短词列表，保证奖励模式不会因为资源异常直接失效。
 - 实现 SiliconFlow 异步奖励词调用：`SiliconFlowWordProvider` 读取 `llm-config.json` / `llm_config.json` 或 `TYPEGAME_SILICONFLOW_API_KEY`，默认使用 `https://api.siliconflow.cn/v1/chat/completions`、模型 `Qwen/Qwen3.5-4B`、`stream=false`、`enable_thinking=false`、较小 `max_tokens` 和低温度参数，请求提示词明确要求“只返回一个指定领域、指定长度范围内的英文单词”。网络通过 `QNetworkAccessManager::post()` 发起，不阻塞 UI 线程。
 - 实现 SiliconFlow 超时和失败降级：网络请求启动后由单次 `QTimer` 控制超时，超时会 abort 当前 reply 并发出 `wordFailed`；网络错误、JSON 解析失败、返回词不合法或命中排除列表也都会失败退出。实际出词流程不会等待网络结果，缓存未命中时立即请求本地词库，因此 LLM 慢、超时或未配置 API key 都不会卡住游戏。
-- 实现后台异步预取和缓存优先策略：Space 开局、恢复游戏、奖励相关设置变化后会调用 `prefetchRewardWords()`，后台最多预取到 3 个远端奖励词。每次奖励词计时触发时，控制器先尝试消费 `m_cachedRemoteRewardWords`；缓存里合法词能生成则直接显示，同时继续补充预取。缓存没有可用词时，立即使用本地 Wordbank 词，同时后台继续预取 LLM 词给后续轮次使用。
+- 实现后台异步预取和缓存优先策略：Space 恢复游戏、奖励相关设置变化、奖励词计时触发或缓存不足时会调用 `prefetchRewardWords()`，后台最多预取到 3 个远端奖励词。每次奖励词计时触发时，控制器先尝试消费 `m_cachedRemoteRewardWords`；缓存里合法词能生成则直接显示，同时继续补充预取。缓存没有可用词时，立即使用本地 Wordbank 词，同时后台继续预取 LLM 词给后续轮次使用。后续最终修补阶段已进一步移除 Start 开局路径上的即时远端预取，避免战斗第一批帧被 provider/HTTPS 初始化打断。
 - 实现随机领域和用户领域选择：`SpaceSettings::rewardDomain` 默认 `random`；当设置为 random 时，每次请求会从具体领域列表中随机选一个领域交给 LLM 和本地词库。Space Option 对话框新增 Reward Domain 下拉框，支持 Random、Finance、Medicine、Science、Technology、Travel、Culture、History、Food、Environment、Art，用户选择会保存到设置并清空旧预取缓存，避免领域切换后继续用旧领域词。
 - 实现奖励词横向飞行：`SpaceModel::spawnRewardWord()` 会在屏幕右侧外生成奖励词，按 `rewardWordSpeed` 向左移动；词条宽度按字母数和固定 padding 计算，离开左边界后自动清理。奖励词只在 Playing、奖励模式开启且当前没有活动奖励词时生成。
 - 实现奖励词视觉区分：Space 绘制时把已输入前缀和未输入后缀拆开渲染，已输入部分使用红色，未输入部分使用蓝色，并带有阴影底字，玩家能清楚看到当前输入进度。
@@ -162,8 +168,8 @@
 已完成项：
 
 - 将占位 `CMakeLists.txt` 替换为真实 Qt5/CMake 工程，目标为 `typegame.exe`。
-- CMake 优先使用 WPS 提供的 Qt5：
-  `C:\Users\Administrator\Documents\AllPrograms2\WPS\thirdparty_install`。
+- CMake 使用 Qt5；最终上传前已改为通过环境变量或 Qt5 `qmake`
+  解析 Qt5 路径，不再提交本机绝对路径。
 
 > 后续完成开发后替换为使用默认环境，便于在别的环境下编译。
 

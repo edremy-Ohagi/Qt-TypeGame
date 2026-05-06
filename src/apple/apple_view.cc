@@ -20,7 +20,6 @@
 #include <QRectF>
 #include <QResizeEvent>
 #include <QSize>
-#include <QSizeF>
 #include <QSlider>
 #include <QSpinBox>
 #include <QString>
@@ -32,6 +31,8 @@
 #include "apple/apple_controller.h"
 #include "common/audio/audio_service.h"
 #include "common/resources/resource_service.h"
+#include "common/ui/scene_geometry.h"
+#include "common/ui/settings_dialog_helpers.h"
 #include "common/ui/sprite_slider.h"
 #include "common/ui/state_strip_button.h"
 
@@ -55,20 +56,6 @@ const ButtonSlot gs_settingsButtonSlot = {150, 553};
 const ButtonSlot gs_pauseButtonSlot = {118, 514};
 const ButtonSlot gs_endButtonSlot = {163, 483};
 const ButtonSlot gs_exitButtonSlot = {18, 532};
-
-QRectF SceneRectForSize(const QSize &size)
-{
-	QSizeF backgroundSize(gs_backgroundWidth, gs_backgroundHeight);
-	backgroundSize.scale(QSizeF(size), Qt::KeepAspectRatio);
-	return QRectF((static_cast<double>(size.width()) - backgroundSize.width()) / 2.0,
-		(static_cast<double>(size.height()) - backgroundSize.height()) / 2.0,
-		backgroundSize.width(), backgroundSize.height());
-}
-
-double SceneScaleForSize(const QSize &size)
-{
-	return SceneRectForSize(size).width() / static_cast<double>(gs_backgroundWidth);
-}
 
 class AppleSettingsDialog : public QDialog
 {
@@ -121,7 +108,7 @@ private:
 	{
 		setWindowTitle(tr("Apple Settings"));
 		setModal(true);
-		setFixedSize(454, 314);
+		setFixedSize(SettingsDialogHelpers::referenceDialogSize());
 		setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
 		setAttribute(Qt::WA_StyledBackground, false);
 
@@ -148,30 +135,29 @@ private:
 		m_pSoundCheckBox = new QCheckBox(tr("Sound Enabled"), this);
 		m_pSoundCheckBox->setObjectName(QStringLiteral("appleSettingsCheckBox"));
 
-		initSlider(m_pLevelSlider);
-		initSlider(m_pMaxApplesSlider);
-		initSlider(m_pTargetSlider);
-		initSlider(m_pFailureLimitSlider);
-		initSpinBox(m_pLevelSpinBox);
-		initSpinBox(m_pMaxApplesSpinBox);
-		initSpinBox(m_pTargetSpinBox);
-		initSpinBox(m_pFailureLimitSpinBox);
+		SettingsDialogHelpers::initSlider(m_pLevelSlider);
+		SettingsDialogHelpers::initSlider(m_pMaxApplesSlider);
+		SettingsDialogHelpers::initSlider(m_pTargetSlider);
+		SettingsDialogHelpers::initSlider(m_pFailureLimitSlider);
+		SettingsDialogHelpers::initSpinBox(m_pLevelSpinBox);
+		SettingsDialogHelpers::initSpinBox(m_pMaxApplesSpinBox);
+		SettingsDialogHelpers::initSpinBox(m_pTargetSpinBox);
+		SettingsDialogHelpers::initSpinBox(m_pFailureLimitSpinBox);
 
-		createRow(tr("Level"), 72, m_pLevelSlider, m_pLevelSpinBox);
-		createRow(tr("Max Visible Apples"), 108, m_pMaxApplesSlider, m_pMaxApplesSpinBox);
-		createRow(tr("Target Success Count"), 144, m_pTargetSlider, m_pTargetSpinBox);
-		createRow(tr("Failure Limit"), 180, m_pFailureLimitSlider, m_pFailureLimitSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Level"), 72, m_pLevelSlider, m_pLevelSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Max Visible Apples"), 108, m_pMaxApplesSlider,
+			m_pMaxApplesSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Target Success Count"), 144, m_pTargetSlider,
+			m_pTargetSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Failure Limit"), 180, m_pFailureLimitSlider,
+			m_pFailureLimitSpinBox);
 		m_pSoundCheckBox->setGeometry(214, 217, 190, 24);
 
-		m_pOkButton = new StateStripButton(ResourceId::CommonOk, tr("OK"), this);
-		m_pCancelButton = new StateStripButton(ResourceId::CommonCancel, tr("Cancel"), this);
-		m_pDefaultButton = new StateStripButton(ResourceId::CommonDefault, tr("Default"), this);
-		m_pOkButton->setFixedSize(m_pOkButton->naturalSize());
-		m_pCancelButton->setFixedSize(m_pCancelButton->naturalSize());
-		m_pDefaultButton->setFixedSize(m_pDefaultButton->naturalSize());
-		m_pOkButton->move(185, 266);
-		m_pCancelButton->move(276, 266);
-		m_pDefaultButton->move(367, 266);
+		const SettingsDialogButtons buttons = SettingsDialogHelpers::createStandardButtons(this, tr("OK"),
+			tr("Cancel"), tr("Default"));
+		m_pOkButton = buttons.pOkButton;
+		m_pCancelButton = buttons.pCancelButton;
+		m_pDefaultButton = buttons.pDefaultButton;
 
 		setStyleSheet(QStringLiteral(
 			"AppleSettingsDialog, QLabel { background: transparent; color: #000000; font-size: 13px; }"
@@ -194,38 +180,6 @@ private:
 		{
 			setControlsFromSettings(AppleSettings::defaults());
 		});
-	}
-
-	void initSlider(QSlider *pSlider)
-	{
-		if (pSlider == nullptr)
-		{
-			return;
-		}
-
-		pSlider->setFixedHeight(24);
-		pSlider->setStyleSheet(QString());
-	}
-
-	void initSpinBox(QSpinBox *pSpinBox)
-	{
-		if (pSpinBox == nullptr)
-		{
-			return;
-		}
-
-		pSpinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
-		pSpinBox->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pSpinBox->setFixedSize(58, 22);
-	}
-
-	void createRow(const QString &labelText, int y, QSlider *pSlider, QSpinBox *pSpinBox)
-	{
-		QLabel *pLabel = new QLabel(labelText, this);
-		pLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pLabel->setGeometry(70, y, 152, 24);
-		pSlider->setGeometry(230, y, 146, 24);
-		pSpinBox->setGeometry(382, y + 1, 58, 22);
 	}
 
 	void setControlsFromSettings(const AppleSettings &settings)
@@ -285,7 +239,8 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 	QPainter painter(this);
 	painter.fillRect(rect(), QColor(235, 247, 255));
 
-	const QRectF sceneRect = SceneRectForSize(size());
+	const QSize referenceSize(gs_backgroundWidth, gs_backgroundHeight);
+	const QRectF sceneRect = SceneGeometry::sceneRectForSize(size(), referenceSize);
 	const QPixmap backgroundPixmap = ResourceService::instance().pixmap(ResourceId::AppleBackground);
 	if (!backgroundPixmap.isNull())
 	{
@@ -299,7 +254,7 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 		return;
 	}
 
-	const double sceneScale = SceneScaleForSize(size());
+	const double sceneScale = SceneGeometry::sceneScaleForRect(sceneRect, gs_backgroundWidth);
 	const int appleSize = m_pController->appleDrawSize();
 	const int scaledAppleSize = qMax(1, static_cast<int>(appleSize * sceneScale));
 	const QPixmap applePixmap = ResourceService::instance().pixmap(ResourceId::AppleNormal)
@@ -315,8 +270,8 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 
 	for (const AppleEntity &apple : model.apples())
 	{
-		const QRectF appleRect(sceneRect.left() + apple.x * sceneScale, sceneRect.top() + apple.y * sceneScale,
-			appleSize * sceneScale, appleSize * sceneScale);
+		const QRectF appleRect = SceneGeometry::scaledRect(sceneRect, sceneScale, apple.x, apple.y,
+			appleSize, appleSize);
 		if (apple.state == AppleEntityState::Breaking && apple.breakElapsedSeconds >= gs_breakPauseSeconds)
 		{
 			const double progress = qBound(0.0,
@@ -514,43 +469,17 @@ void AppleView::showSettingsDialog()
 	}
 
 	const AppleSettings newSettings = dialog.settings();
-	if (newSettings == dialogSettings)
-	{
-		if (shouldResumeAfterDialog)
-		{
-			m_pController->resumeGame();
-		}
-		setFocus();
-		return;
-	}
-
-	if (!hasActiveRound)
-	{
-		m_pendingSettings = newSettings;
-		m_hasPendingSettings = true;
-		applyPendingSettings();
-		setFocus();
-		return;
-	}
-
-	const QMessageBox::StandardButton reply = QMessageBox::question(this, tr("Restart Game"),
+	SettingsDialogHelpers::handleAcceptedSettings(this, newSettings, dialogSettings, hasActiveRound,
+		shouldResumeAfterDialog, tr("Restart Game"),
 		tr("Settings changed. Restart now?\nChoose Cancel to apply these settings to the next game."),
-		QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Yes);
-	if (reply == QMessageBox::Yes)
-	{
-		m_pendingSettings = newSettings;
-		m_hasPendingSettings = true;
-		startGameWithPendingSettings();
-	}
-	else
-	{
-		m_pendingSettings = newSettings;
-		m_hasPendingSettings = true;
-		if (shouldResumeAfterDialog)
+		[this](const AppleSettings &settings)
 		{
-			m_pController->resumeGame();
-		}
-	}
+			m_pendingSettings = settings;
+			m_hasPendingSettings = true;
+		},
+		[this]() { applyPendingSettings(); },
+		[this]() { startGameWithPendingSettings(); },
+		[this]() { m_pController->resumeGame(); });
 
 	setFocus();
 }
@@ -625,8 +554,9 @@ void AppleView::showExitConfirmation()
 
 void AppleView::layoutChildren()
 {
-	const QRectF sceneRect = SceneRectForSize(size());
-	const double sceneScale = SceneScaleForSize(size());
+	const QSize referenceSize(gs_backgroundWidth, gs_backgroundHeight);
+	const QRectF sceneRect = SceneGeometry::sceneRectForSize(size(), referenceSize);
+	const double sceneScale = SceneGeometry::sceneScaleForRect(sceneRect, gs_backgroundWidth);
 
 	m_pStatsLabel->adjustSize();
 	m_pStatsLabel->setGeometry(static_cast<int>(sceneRect.left() + gs_statsMargin * sceneScale),

@@ -9,6 +9,7 @@
 
 #include "apple/apple_model.h"
 #include "common/config/json_config.h"
+#include "common/test/json_test_io.h"
 
 namespace typegame {
 namespace {
@@ -107,92 +108,54 @@ QString AccuracyRatioString(double actualAccuracy, double expectedAccuracy)
 	return QStringLiteral("%1/%2").arg(actualAccuracy, 0, 'f', 1).arg(expectedAccuracy, 0, 'f', 1);
 }
 
-QString FilterLetters(const QString &letters)
-{
-	return JsonConfig::filterLetters(letters);
-}
-
-bool ReadJsonFile(const QString &filePath, QJsonObject *pObject, QStringList *pErrors)
-{
-	const JsonConfigReadResult result = JsonConfig::readObjectFile(filePath);
-	if (!result.ok())
-	{
-		*pErrors += result.errors;
-		return false;
-	}
-
-	*pObject = result.object;
-	return true;
-}
-
-int ReadInt(const QJsonObject &object, const QStringList &keys, int defaultValue)
-{
-	return JsonConfig::readInt(object, keys, defaultValue);
-}
-
-bool ReadBool(const QJsonObject &object, const QStringList &keys, bool defaultValue)
-{
-	return JsonConfig::readBool(object, keys, defaultValue);
-}
-
-double ReadDouble(const QJsonObject &object, const QStringList &keys, double defaultValue)
-{
-	return JsonConfig::readDouble(object, keys, defaultValue);
-}
-
-QVector<double> ReadDoubleArray(const QJsonObject &object, const QString &key)
-{
-	return JsonConfig::readDoubleArray(object, key);
-}
-
 AppleRunnerConfig ParseConfig(const QJsonObject &rootObject, QStringList *pErrors)
 {
 	AppleRunnerConfig config;
-	config.letters = FilterLetters(rootObject.value(QStringLiteral("letters")).toString());
+	config.letters = JsonConfig::filterLetters(rootObject.value(QStringLiteral("letters")).toString());
 	if (config.letters.isEmpty())
 	{
 		pErrors->append(QStringLiteral("Input JSON must provide a non-empty alphabetic letters string."));
 	}
 
-	config.inputs = FilterLetters(rootObject.value(QStringLiteral("inputs")).toString());
+	config.inputs = JsonConfig::filterLetters(rootObject.value(QStringLiteral("inputs")).toString());
 	config.testGameDuration = qMax(1, rootObject.value(QStringLiteral("testGameDuration")).toInt(30));
 	config.tickMilliseconds = qBound(10, rootObject.value(QStringLiteral("tickMilliseconds")).toInt(
 		gs_defaultTickMilliseconds), 1000);
 	config.inputIntervalMilliseconds = qBound(10, rootObject.value(QStringLiteral("inputIntervalMs")).toInt(
 		gs_defaultInputIntervalMilliseconds), 5000);
 	config.randomSeed = static_cast<quint32>(qMax(1, rootObject.value(QStringLiteral("randomSeed")).toInt(1)));
-	config.spawnPositions = ReadDoubleArray(rootObject, QStringLiteral("spawnXs"));
-	config.speedFactors = ReadDoubleArray(rootObject, QStringLiteral("speedFactors"));
+	config.spawnPositions = JsonConfig::readDoubleArray(rootObject, QStringLiteral("spawnXs"));
+	config.speedFactors = JsonConfig::readDoubleArray(rootObject, QStringLiteral("speedFactors"));
 
 	const QJsonObject settingsObject = rootObject.value(QStringLiteral("settings")).toObject();
-	config.settings.level = ReadInt(settingsObject,
+	config.settings.level = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("level"), QStringLiteral("speedLevel"), QStringLiteral("appleSpeed"), QStringLiteral("enemysSpeed")},
 		config.settings.level);
-	config.settings.maxVisibleApples = ReadInt(settingsObject,
+	config.settings.maxVisibleApples = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("maxVisibleApples"), QStringLiteral("applesNum"), QStringLiteral("appleNum"),
 			QStringLiteral("enemysNum")},
 		config.settings.maxVisibleApples);
-	config.settings.targetSuccessCount = ReadInt(settingsObject,
+	config.settings.targetSuccessCount = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("targetSuccessCount"), QStringLiteral("targetApples"), QStringLiteral("passApples")},
 		config.settings.targetSuccessCount);
-	config.settings.failureLimit = ReadInt(settingsObject,
+	config.settings.failureLimit = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("failureLimit"), QStringLiteral("failureCount"), QStringLiteral("lifeCount")},
 		config.settings.failureLimit);
-	config.settings.soundEnabled = ReadBool(settingsObject,
+	config.settings.soundEnabled = JsonConfig::readBool(settingsObject,
 		{QStringLiteral("soundEnabled"), QStringLiteral("sound"), QStringLiteral("isSound")},
 		config.settings.soundEnabled);
 	config.settings.normalize();
 
 	const QJsonObject testConfigObject = rootObject.value(QStringLiteral("testConfig")).toObject();
-	config.testConfig.correctRounds = qMax(0, ReadInt(testConfigObject, {QStringLiteral("correctRounds")},
+	config.testConfig.correctRounds = qMax(0, JsonConfig::readInt(testConfigObject, {QStringLiteral("correctRounds")},
 		config.testConfig.correctRounds));
-	config.testConfig.errorRounds = qMax(0, ReadInt(testConfigObject, {QStringLiteral("errorRounds")},
+	config.testConfig.errorRounds = qMax(0, JsonConfig::readInt(testConfigObject, {QStringLiteral("errorRounds")},
 		config.testConfig.errorRounds));
-	config.testConfig.allWrongRounds = qMax(0, ReadInt(testConfigObject, {QStringLiteral("allWrongRounds")},
+	config.testConfig.allWrongRounds = qMax(0, JsonConfig::readInt(testConfigObject, {QStringLiteral("allWrongRounds")},
 		config.testConfig.allWrongRounds));
-	config.testConfig.errorFrequency = qMax(1, ReadInt(testConfigObject, {QStringLiteral("errorFrequency")},
+	config.testConfig.errorFrequency = qMax(1, JsonConfig::readInt(testConfigObject, {QStringLiteral("errorFrequency")},
 		config.testConfig.errorFrequency));
-	config.testConfig.errorToleranceRatioForWithErrors = qMax(0.0, ReadDouble(testConfigObject,
+	config.testConfig.errorToleranceRatioForWithErrors = qMax(0.0, JsonConfig::readDouble(testConfigObject,
 		{QStringLiteral("errorToleranceRatioForWithErrors")},
 		config.testConfig.errorToleranceRatioForWithErrors));
 
@@ -275,26 +238,6 @@ QChar FirstFallingAppleLetter(const AppleModel &model)
 	return QChar();
 }
 
-QChar NextConfiguredLetter(const AppleRunnerConfig &config, int *pLetterIndex, const QVector<QChar> &availableLetters)
-{
-	if (config.letters.isEmpty() || availableLetters.isEmpty())
-	{
-		return QChar();
-	}
-
-	for (int attempt = 0; attempt < config.letters.size(); ++attempt)
-	{
-		const QChar letter = config.letters.at(*pLetterIndex % config.letters.size()).toUpper();
-		++(*pLetterIndex);
-		if (availableLetters.contains(letter))
-		{
-			return letter;
-		}
-	}
-
-	return QChar();
-}
-
 double NextSpawnX(const AppleRunnerConfig &config, int spawnedCount, QRandomGenerator *pRandom)
 {
 	const double minX = gs_minimumSpawnMargin;
@@ -327,12 +270,13 @@ bool HasFallingApple(const AppleModel &model)
 	return !FirstFallingAppleLetter(model).isNull();
 }
 
-void SpawnIfDue(const AppleRunnerConfig &config, AppleModel *pModel, int elapsedMilliseconds, int *pNextSpawnMilliseconds,
-	int *pLetterIndex, int *pSpawnedCount, QRandomGenerator *pRandom)
+void SpawnIfDue(const AppleRunnerConfig &config, AppleModel *pModel, int elapsedMilliseconds,
+	int *pNextSpawnMilliseconds, int *pLetterIndex, int *pSpawnedCount, QRandomGenerator *pRandom)
 {
 	while (elapsedMilliseconds >= *pNextSpawnMilliseconds && pModel->canSpawn())
 	{
-		const QChar letter = NextConfiguredLetter(config, pLetterIndex, pModel->availableLetters());
+		const QChar letter = JsonTestIo::nextConfiguredLetter(config.letters, pLetterIndex,
+			pModel->availableLetters());
 		if (letter.isNull())
 		{
 			break;
@@ -523,7 +467,8 @@ QJsonObject RoundToJson(const RoundResult &round)
 	object.insert(QStringLiteral("successCount"), round.successCount);
 	object.insert(QStringLiteral("failureCount"), round.failureCount);
 	object.insert(QStringLiteral("accuracy"), round.accuracy);
-	object.insert(QStringLiteral("inputSource"), round.usedScriptedInputs ? QStringLiteral("scripted") : QStringLiteral("generated"));
+	object.insert(QStringLiteral("inputSource"),
+		round.usedScriptedInputs ? QStringLiteral("scripted") : QStringLiteral("generated"));
 	object.insert(QStringLiteral("scriptedInputsUsed"), round.scriptedInputsUsed);
 	object.insert(QStringLiteral("missed"), round.failureCount);
 	object.insert(QStringLiteral("comparison"), comparison);
@@ -543,46 +488,13 @@ void AddRounds(const AppleRunnerConfig &config, TestRoundMode mode, int count, i
 
 QString ModeStatsString(TestRoundMode mode, const QVector<RoundResult> &rounds)
 {
-	int passedCount = 0;
-	int totalCount = 0;
-	for (const RoundResult &round : rounds)
-	{
-		if (round.mode == mode)
-		{
-			++totalCount;
-			if (round.passed)
-			{
-				++passedCount;
-			}
-		}
-	}
-
-	return RatioString(passedCount, totalCount);
+	return BuildModeStatsString(mode, rounds);
 }
 
 QJsonObject BuildResultJson(const AppleRunnerConfig &config, const QVector<RoundResult> &rounds,
 	const QStringList &topLevelErrors)
 {
-	int passedCount = 0;
-	QJsonArray roundArray;
-	QJsonArray errors;
-	for (const RoundResult &round : rounds)
-	{
-		if (round.passed)
-		{
-			++passedCount;
-		}
-		for (const QString &error : round.errors)
-		{
-			errors.append(error);
-		}
-		roundArray.append(RoundToJson(round));
-	}
-
-	for (const QString &error : topLevelErrors)
-	{
-		errors.append(error);
-	}
+	const TestRoundJsonSummary roundSummary = BuildTestRoundJsonSummary(rounds, RoundToJson, topLevelErrors);
 
 	QJsonObject modeStats;
 	modeStats.insert(ModeName(TestRoundMode::AllCorrect), ModeStatsString(TestRoundMode::AllCorrect, rounds));
@@ -597,21 +509,17 @@ QJsonObject BuildResultJson(const AppleRunnerConfig &config, const QVector<Round
 	inputSummary.insert(QStringLiteral("randomSeed"), static_cast<int>(config.randomSeed));
 
 	QJsonObject object;
-	object.insert(QStringLiteral("allPassed"), errors.isEmpty() && passedCount == rounds.size());
+	object.insert(QStringLiteral("allPassed"), roundSummary.errors.isEmpty() && roundSummary.passedCount == rounds.size());
 	object.insert(QStringLiteral("gameName"), QStringLiteral("Apple"));
 	object.insert(QStringLiteral("modeStats"), modeStats);
-	object.insert(QStringLiteral("result"), QStringLiteral("%1/%2 passed").arg(passedCount).arg(rounds.size()));
+	object.insert(QStringLiteral("result"),
+		QStringLiteral("%1/%2 passed").arg(roundSummary.passedCount).arg(rounds.size()));
 	object.insert(QStringLiteral("testDuration"), config.testGameDuration);
 	object.insert(QStringLiteral("settings"), SettingsToJson(config.settings));
 	object.insert(QStringLiteral("inputSequenceSummary"), inputSummary);
-	object.insert(QStringLiteral("rounds"), roundArray);
-	object.insert(QStringLiteral("errors"), errors);
+	object.insert(QStringLiteral("rounds"), roundSummary.roundArray);
+	object.insert(QStringLiteral("errors"), roundSummary.errors);
 	return object;
-}
-
-bool WriteJsonFile(const QString &filePath, const QJsonObject &object, QStringList *pErrors)
-{
-	return JsonConfig::writeObjectFile(filePath, object, pErrors);
 }
 
 void PrintConfigSummary(const AppleRunnerConfig &config)
@@ -645,14 +553,12 @@ int AppleTestRunner::run(const QString &inputFilePath, const QString &outputFile
 
 	QStringList errors;
 	QJsonObject rootObject;
-	if (!ReadJsonFile(inputFilePath, &rootObject, &errors))
+	if (!JsonTestIo::readObjectFile(inputFilePath, &rootObject, &errors))
 	{
 		AppleRunnerConfig emptyConfig;
-		QStringList writeErrors;
-		WriteJsonFile(outputFilePath, BuildResultJson(emptyConfig, {}, errors), &writeErrors);
-		for (const QString &error : writeErrors)
+		if (!JsonTestIo::writeObjectFileAndReport(outputFilePath, BuildResultJson(emptyConfig, {}, errors), &out))
 		{
-			errors.append(error);
+			return 3;
 		}
 		return 2;
 	}
@@ -660,8 +566,10 @@ int AppleTestRunner::run(const QString &inputFilePath, const QString &outputFile
 	const AppleRunnerConfig config = ParseConfig(rootObject, &errors);
 	if (!errors.isEmpty())
 	{
-		QStringList writeErrors;
-		WriteJsonFile(outputFilePath, BuildResultJson(config, {}, errors), &writeErrors);
+		if (!JsonTestIo::writeObjectFileAndReport(outputFilePath, BuildResultJson(config, {}, errors), &out))
+		{
+			return 3;
+		}
 		return 2;
 	}
 
@@ -674,14 +582,8 @@ int AppleTestRunner::run(const QString &inputFilePath, const QString &outputFile
 	AddRounds(config, TestRoundMode::AllWrong, config.testConfig.allWrongRounds, &roundNumber, &rounds);
 
 	const QJsonObject resultObject = BuildResultJson(config, rounds, {});
-	QStringList writeErrors;
-	if (!WriteJsonFile(outputFilePath, resultObject, &writeErrors))
+	if (!JsonTestIo::writeObjectFileAndReport(outputFilePath, resultObject, &out))
 	{
-		for (const QString &error : writeErrors)
-		{
-			out << error << "\n";
-		}
-		out.flush();
 		return 3;
 	}
 

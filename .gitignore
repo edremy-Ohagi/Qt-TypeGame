@@ -5,6 +5,7 @@ resources/Readme_Resources.md
 .User/
 
 .ui-reference/
+build_win_local.bat
 
 # Build products and generated IDE files
 build*/

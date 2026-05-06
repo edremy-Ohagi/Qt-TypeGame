@@ -5,11 +5,7 @@ for %%I in ("%~dp0..") do set "ROOT_DIR=%%~fI"
 set "BUILD_DIR=%ROOT_DIR%\build\vs2019-x64"
 set "CONFIG=Debug"
 set "MIN_LINE_RATE=0.80"
-set "WPS_THIRDPARTY_ROOT=C:\Users\Administrator\Documents\AllPrograms2\WPS\thirdparty_install"
-set "QT5_PREFIX=%WPS_THIRDPARTY_ROOT%\vcpkg\installed\x64-windows"
-set "QT5_DIR=%QT5_PREFIX%\share\cmake\Qt5"
 set "OPENCPPCOVERAGE_EXE=OpenCppCoverage.exe"
-set "PATH=%QT5_PREFIX%\bin;%PATH%"
 
 if not "%~1"=="" set "BUILD_DIR=%~f1"
 if not "%~2"=="" set "CONFIG=%~2"
@@ -18,9 +14,13 @@ set "COVERAGE_DIR=%BUILD_DIR%\coverage"
 set "COVERAGE_XML=%COVERAGE_DIR%\non_ui_coverage.xml"
 set "COVERAGE_HTML=%COVERAGE_DIR%\html"
 
-if not exist "%QT5_DIR%\Qt5Config.cmake" (
-	echo WPS Qt5 was not found at "%QT5_DIR%".
+call "%ROOT_DIR%\scripts\resolve_qt5_env.bat"
+if errorlevel 1 (
 	exit /b 1
+)
+
+if defined TYPEGAME_QT_BIN (
+	set "PATH=%TYPEGAME_QT_BIN%;%PATH%"
 )
 
 where cmake >nul 2>nul
@@ -47,7 +47,7 @@ if errorlevel 1 (
 
 if not exist "%BUILD_DIR%\CMakeCache.txt" (
 	echo Configuring coverage build at "%BUILD_DIR%".
-	cmake -S "%ROOT_DIR%" -B "%BUILD_DIR%" -G "Visual Studio 16 2019" -A x64 "-DTYPEGAME_WPS_THIRDPARTY_ROOT:PATH=%WPS_THIRDPARTY_ROOT%" "-DQt5_DIR:PATH=%QT5_DIR%"
+	cmake -S "%ROOT_DIR%" -B "%BUILD_DIR%" -G "Visual Studio 16 2019" -A x64 "-DQt5_DIR:PATH=%TYPEGAME_QT5_DIR%" "-DCMAKE_PREFIX_PATH:PATH=%TYPEGAME_QT_PREFIX%"
 	if errorlevel 1 exit /b 1
 )
 

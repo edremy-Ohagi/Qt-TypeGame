@@ -63,7 +63,7 @@ private:
 	void startTimers();
 	void stopTimers();
 	void updateFrame();
-	void spawnEnemy();
+	void spawnEnemy(bool notifyView = true);
 	void requestRewardWord();
 	void requestLocalRewardWord();
 	void prefetchRewardWords();

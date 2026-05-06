@@ -9,39 +9,57 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-set(TYPEGAME_WPS_THIRDPARTY_ROOT
-	"C:/Users/Administrator/Documents/AllPrograms2/WPS/thirdparty_install"
-	CACHE PATH "Root of the WPS-provided third-party installation")
-set(TYPEGAME_WPS_QT5_PREFIX "${TYPEGAME_WPS_THIRDPARTY_ROOT}/vcpkg/installed/x64-windows")
-set(TYPEGAME_WPS_QT5_DIR "${TYPEGAME_WPS_QT5_PREFIX}/share/cmake/Qt5")
-option(TYPEGAME_ALLOW_NON_WPS_QT5 "Allow configuring against a non-WPS Qt5 installation." OFF)
+set(TYPEGAME_WPS_THIRDPARTY_ROOT "" CACHE PATH
+	"Optional root of the WPS-provided third-party installation")
+option(TYPEGAME_REQUIRE_WPS_QT5
+	"Require the resolved Qt5 package to live under TYPEGAME_WPS_THIRDPARTY_ROOT." OFF)
 
-if(EXISTS "${TYPEGAME_WPS_QT5_DIR}/Qt5Config.cmake")
-	list(PREPEND CMAKE_PREFIX_PATH "${TYPEGAME_WPS_QT5_PREFIX}")
-	set(Qt5_DIR "${TYPEGAME_WPS_QT5_DIR}" CACHE PATH "WPS Qt5 CMake package directory" FORCE)
-elseif(NOT TYPEGAME_ALLOW_NON_WPS_QT5)
-	message(FATAL_ERROR
-		"WPS Qt5 was not found at ${TYPEGAME_WPS_QT5_DIR}. "
-		"Install the WPS third-party package or configure with "
-		"-DTYPEGAME_ALLOW_NON_WPS_QT5=ON -DQt5_DIR=<path-to-Qt5Config.cmake>.")
+if(TYPEGAME_WPS_THIRDPARTY_ROOT)
+	set(TYPEGAME_WPS_QT5_PREFIX "${TYPEGAME_WPS_THIRDPARTY_ROOT}/vcpkg/installed/x64-windows")
+	set(TYPEGAME_WPS_QT5_DIR "${TYPEGAME_WPS_QT5_PREFIX}/share/cmake/Qt5")
+	if(EXISTS "${TYPEGAME_WPS_QT5_DIR}/Qt5Config.cmake")
+		list(PREPEND CMAKE_PREFIX_PATH "${TYPEGAME_WPS_QT5_PREFIX}")
+		set(Qt5_DIR "${TYPEGAME_WPS_QT5_DIR}" CACHE PATH "WPS Qt5 CMake package directory" FORCE)
+	elseif(TYPEGAME_REQUIRE_WPS_QT5)
+		message(FATAL_ERROR
+			"WPS Qt5 was not found at ${TYPEGAME_WPS_QT5_DIR}. "
+			"Check TYPEGAME_WPS_THIRDPARTY_ROOT or provide Qt5_DIR directly.")
+	endif()
+endif()
+
+if(NOT Qt5_DIR AND DEFINED ENV{Qt5_DIR})
+	set(Qt5_DIR "$ENV{Qt5_DIR}" CACHE PATH "Qt5 CMake package directory")
+endif()
+
+if(DEFINED ENV{QTDIR})
+	file(TO_CMAKE_PATH "$ENV{QTDIR}" TYPEGAME_ENV_QTDIR)
+	if(EXISTS "${TYPEGAME_ENV_QTDIR}/lib/cmake/Qt5/Qt5Config.cmake")
+		list(PREPEND CMAKE_PREFIX_PATH "${TYPEGAME_ENV_QTDIR}")
+	elseif(EXISTS "${TYPEGAME_ENV_QTDIR}/share/cmake/Qt5/Qt5Config.cmake")
+		list(PREPEND CMAKE_PREFIX_PATH "${TYPEGAME_ENV_QTDIR}")
+	endif()
 endif()
 
 find_package(Qt5 5 CONFIG REQUIRED COMPONENTS Widgets Multimedia Network Test LinguistTools)
 
 if(DEFINED CMAKE_SIZEOF_VOID_P AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 	message(FATAL_ERROR
-		"The detected WPS Qt5 package is x64-windows. Configure this project for x64, "
+		"The detected Qt5 package is not compatible with this build. Configure this project for x64, "
 		"for example with the Visual Studio generator option -A x64.")
 endif()
 
-if(NOT TYPEGAME_ALLOW_NON_WPS_QT5)
+if(TYPEGAME_REQUIRE_WPS_QT5)
+	if(NOT TYPEGAME_WPS_THIRDPARTY_ROOT)
+		message(FATAL_ERROR
+			"TYPEGAME_REQUIRE_WPS_QT5 is ON, but TYPEGAME_WPS_THIRDPARTY_ROOT is empty.")
+	endif()
 	file(TO_CMAKE_PATH "${Qt5_DIR}" TYPEGAME_FOUND_QT5_DIR)
 	file(TO_CMAKE_PATH "${TYPEGAME_WPS_THIRDPARTY_ROOT}" TYPEGAME_EXPECTED_QT_ROOT)
 	string(FIND "${TYPEGAME_FOUND_QT5_DIR}" "${TYPEGAME_EXPECTED_QT_ROOT}" TYPEGAME_QT_ROOT_INDEX)
 	if(NOT TYPEGAME_QT_ROOT_INDEX EQUAL 0)
 		message(FATAL_ERROR
 			"Qt5 was found outside the WPS third-party root: ${Qt5_DIR}. "
-			"Use the WPS Qt5 package or set TYPEGAME_ALLOW_NON_WPS_QT5=ON explicitly.")
+			"Use the WPS Qt5 package or set TYPEGAME_REQUIRE_WPS_QT5=OFF explicitly.")
 	endif()
 endif()
 
@@ -80,8 +98,14 @@ set(TYPEGAME_SOURCES
 	src/common/resources/translation_service.cc
 	src/common/test/command_line_options.h
 	src/common/test/command_line_options.cc
+	src/common/test/json_test_io.h
+	src/common/test/json_test_io.cc
 	src/common/test/test_console.h
 	src/common/test/test_console.cc
+	src/common/ui/scene_geometry.h
+	src/common/ui/scene_geometry.cc
+	src/common/ui/settings_dialog_helpers.h
+	src/common/ui/settings_dialog_helpers.cc
 	src/common/ui/state_strip_button.h
 	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h
@@ -207,6 +231,8 @@ add_executable(apple_model_test
 	src/common/core/game_lifecycle.cc
 	src/common/core/letter_deck.h
 	src/common/core/letter_deck.cc
+	src/common/test/json_test_io.h
+	src/common/test/json_test_io.cc
 )
 
 add_dependencies(apple_model_test typegame)
@@ -262,6 +288,10 @@ add_executable(apple_view_test
 	src/common/core/spawn_lane_deck.cc
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/scene_geometry.h
+	src/common/ui/scene_geometry.cc
+	src/common/ui/settings_dialog_helpers.h
+	src/common/ui/settings_dialog_helpers.cc
 	src/common/ui/state_strip_button.h
 	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h
@@ -310,6 +340,8 @@ add_executable(space_model_test
 	src/common/config/json_config.cc
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
+	src/common/test/json_test_io.h
+	src/common/test/json_test_io.cc
 	src/space/space_high_score.h
 	src/space/space_high_score.cc
 	src/space/space_model.h
@@ -374,6 +406,10 @@ add_executable(space_view_test
 	src/common/core/weighted_deck.h
 	src/common/core/game_lifecycle.h
 	src/common/core/game_lifecycle.cc
+	src/common/ui/scene_geometry.h
+	src/common/ui/scene_geometry.cc
+	src/common/ui/settings_dialog_helpers.h
+	src/common/ui/settings_dialog_helpers.cc
 	src/space/space_controller.h
 	src/space/space_controller.cc
 	src/space/space_high_score.h
@@ -444,6 +480,10 @@ add_executable(app_compat_test
 	src/common/core/weighted_deck.h
 	src/common/resources/resource_service.h
 	src/common/resources/resource_service.cc
+	src/common/ui/scene_geometry.h
+	src/common/ui/scene_geometry.cc
+	src/common/ui/settings_dialog_helpers.h
+	src/common/ui/settings_dialog_helpers.cc
 	src/common/ui/state_strip_button.h
 	src/common/ui/state_strip_button.cc
 	src/common/ui/sprite_slider.h

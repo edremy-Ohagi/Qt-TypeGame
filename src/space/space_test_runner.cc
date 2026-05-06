@@ -8,6 +8,7 @@
 #include <QtGlobal>
 
 #include "common/config/json_config.h"
+#include "common/test/json_test_io.h"
 #include "space/space_model.h"
 #include "space/word_provider.h"
 
@@ -92,11 +93,6 @@ QString RatioString(int actual, int expected)
 	return QStringLiteral("%1/%2").arg(actual).arg(expected);
 }
 
-QString FilterLetters(const QString &letters)
-{
-	return JsonConfig::filterLetters(letters);
-}
-
 QStringList DefaultRewardWords(int maximumLength)
 {
 	const QStringList candidates = QStringList()
@@ -156,66 +152,38 @@ QStringList FilterRewardWords(const QJsonValue &value, int maximumLength)
 	return words;
 }
 
-bool ReadJsonFile(const QString &filePath, QJsonObject *pObject, QStringList *pErrors)
-{
-	const JsonConfigReadResult result = JsonConfig::readObjectFile(filePath);
-	if (!result.ok())
-	{
-		*pErrors += result.errors;
-		return false;
-	}
-
-	*pObject = result.object;
-	return true;
-}
-
-int ReadInt(const QJsonObject &object, const QStringList &keys, int defaultValue)
-{
-	return JsonConfig::readInt(object, keys, defaultValue);
-}
-
-bool ReadBool(const QJsonObject &object, const QStringList &keys, bool defaultValue)
-{
-	return JsonConfig::readBool(object, keys, defaultValue);
-}
-
-QString ReadString(const QJsonObject &object, const QStringList &keys, const QString &defaultValue)
-{
-	return JsonConfig::readString(object, keys, defaultValue);
-}
-
 SpaceSettings ParseSettings(const QJsonObject &settingsObject)
 {
 	SpaceSettings settings = SpaceSettings::defaults();
-	settings.maxVisibleEnemies = ReadInt(settingsObject,
+	settings.maxVisibleEnemies = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("maxVisibleEnemies"), QStringLiteral("enemyCount"), QStringLiteral("enemysNum")},
 		settings.maxVisibleEnemies);
-	settings.speedLevel = ReadInt(settingsObject,
+	settings.speedLevel = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("speedLevel"), QStringLiteral("enemySpeed"), QStringLiteral("enemysSpeed")},
 		settings.speedLevel);
-	settings.upgradeIntervalSeconds = ReadInt(settingsObject,
+	settings.upgradeIntervalSeconds = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("upgradeIntervalSeconds"), QStringLiteral("upgradeInterval"), QStringLiteral("upgradeTime")},
 		settings.upgradeIntervalSeconds);
-	settings.rewardEnabled = ReadBool(settingsObject,
+	settings.rewardEnabled = JsonConfig::readBool(settingsObject,
 		{QStringLiteral("rewardEnabled"), QStringLiteral("rewardMode"), QStringLiteral("isReward")},
 		settings.rewardEnabled);
-	settings.hitScoreBase = ReadInt(settingsObject, {QStringLiteral("hitScoreBase")}, settings.hitScoreBase);
-	settings.hitScoreDifficultyBonus = ReadInt(settingsObject,
+	settings.hitScoreBase = JsonConfig::readInt(settingsObject, {QStringLiteral("hitScoreBase")}, settings.hitScoreBase);
+	settings.hitScoreDifficultyBonus = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("hitScoreDifficultyBonus")},
 		settings.hitScoreDifficultyBonus);
-	settings.wrongInputPenalty = ReadInt(settingsObject,
+	settings.wrongInputPenalty = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("wrongInputPenalty")},
 		settings.wrongInputPenalty);
-	settings.rewardIntervalSeconds = ReadInt(settingsObject,
+	settings.rewardIntervalSeconds = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("rewardIntervalSeconds")},
 		settings.rewardIntervalSeconds);
-	settings.rewardWordMaximumLength = ReadInt(settingsObject,
+	settings.rewardWordMaximumLength = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("rewardWordMaximumLength"), QStringLiteral("maximumRewardWordLength")},
 		settings.rewardWordMaximumLength);
-	settings.rewardWordSpeed = ReadInt(settingsObject,
+	settings.rewardWordSpeed = JsonConfig::readInt(settingsObject,
 		{QStringLiteral("rewardWordSpeed")},
 		settings.rewardWordSpeed);
-	settings.rewardDomain = ReadString(settingsObject,
+	settings.rewardDomain = JsonConfig::readString(settingsObject,
 		{QStringLiteral("rewardDomain"), QStringLiteral("domain")},
 		settings.rewardDomain);
 	settings.normalize();
@@ -225,7 +193,7 @@ SpaceSettings ParseSettings(const QJsonObject &settingsObject)
 SpaceRunnerConfig ParseConfig(const QJsonObject &rootObject, QStringList *pErrors)
 {
 	SpaceRunnerConfig config;
-	config.letters = FilterLetters(rootObject.value(QStringLiteral("letters")).toString());
+	config.letters = JsonConfig::filterLetters(rootObject.value(QStringLiteral("letters")).toString());
 	if (config.letters.isEmpty())
 	{
 		pErrors->append(QStringLiteral("Input JSON must provide a non-empty alphabetic letters string."));
@@ -241,19 +209,19 @@ SpaceRunnerConfig ParseConfig(const QJsonObject &rootObject, QStringList *pError
 		config.settings.rewardWordMaximumLength);
 
 	const QJsonObject sceneObject = rootObject.value(QStringLiteral("scene")).toObject();
-	config.sceneWidth = qMax(320, ReadInt(sceneObject, {QStringLiteral("width")},
+	config.sceneWidth = qMax(320, JsonConfig::readInt(sceneObject, {QStringLiteral("width")},
 		rootObject.value(QStringLiteral("sceneWidth")).toInt(gs_sceneWidth)));
-	config.sceneHeight = qMax(240, ReadInt(sceneObject, {QStringLiteral("height")},
+	config.sceneHeight = qMax(240, JsonConfig::readInt(sceneObject, {QStringLiteral("height")},
 		rootObject.value(QStringLiteral("sceneHeight")).toInt(gs_sceneHeight)));
 
 	const QJsonObject testConfigObject = rootObject.value(QStringLiteral("testConfig")).toObject();
-	config.testConfig.combatRounds = qMax(0, ReadInt(testConfigObject,
+	config.testConfig.combatRounds = qMax(0, JsonConfig::readInt(testConfigObject,
 		{QStringLiteral("combatRounds")},
 		config.testConfig.combatRounds));
-	config.testConfig.lifeRounds = qMax(0, ReadInt(testConfigObject,
+	config.testConfig.lifeRounds = qMax(0, JsonConfig::readInt(testConfigObject,
 		{QStringLiteral("lifeRounds")},
 		config.testConfig.lifeRounds));
-	config.testConfig.upgradeRewardRounds = qMax(0, ReadInt(testConfigObject,
+	config.testConfig.upgradeRewardRounds = qMax(0, JsonConfig::readInt(testConfigObject,
 		{QStringLiteral("upgradeRewardRounds"), QStringLiteral("rewardRounds")},
 		config.testConfig.upgradeRewardRounds));
 
@@ -289,26 +257,6 @@ QJsonObject SettingsToJson(const SpaceSettings &settings)
 	object.insert(QStringLiteral("rewardWordSpeed"), settings.rewardWordSpeed);
 	object.insert(QStringLiteral("rewardDomain"), settings.rewardDomain);
 	return object;
-}
-
-QChar NextConfiguredLetter(const SpaceRunnerConfig &config, int *pLetterIndex, const QVector<QChar> &availableLetters)
-{
-	if (config.letters.isEmpty() || availableLetters.isEmpty())
-	{
-		return QChar();
-	}
-
-	for (int attempt = 0; attempt < config.letters.size(); ++attempt)
-	{
-		const QChar letter = config.letters.at(*pLetterIndex % config.letters.size()).toUpper();
-		++(*pLetterIndex);
-		if (availableLetters.contains(letter))
-		{
-			return letter;
-		}
-	}
-
-	return QChar();
 }
 
 QString NextRewardWord(const SpaceRunnerConfig &config, int *pRewardWordIndex)
@@ -362,7 +310,8 @@ SpaceRoundResult RunCombatRound(const SpaceRunnerConfig &config, int roundNumber
 	model.start();
 	int letterIndex = (roundNumber - 1) * 7;
 
-	const QChar aircraftLetter = NextConfiguredLetter(config, &letterIndex, model.availableLetters());
+	const QChar aircraftLetter = JsonTestIo::nextConfiguredLetter(config.letters, &letterIndex,
+		model.availableLetters());
 	if (aircraftLetter.isNull())
 	{
 		AppendRoundFailure(&result, QStringLiteral("No deterministic aircraft letter available."));
@@ -383,7 +332,8 @@ SpaceRoundResult RunCombatRound(const SpaceRunnerConfig &config, int roundNumber
 		AppendRoundFailure(&result, QStringLiteral("Failed to spawn deterministic aircraft."));
 	}
 
-	const QChar meteorLetter = NextConfiguredLetter(config, &letterIndex, model.availableLetters());
+	const QChar meteorLetter = JsonTestIo::nextConfiguredLetter(config.letters, &letterIndex,
+		model.availableLetters());
 	if (meteorLetter.isNull())
 	{
 		AppendRoundFailure(&result, QStringLiteral("No deterministic meteor letter available."));
@@ -463,7 +413,8 @@ SpaceRoundResult RunLifeRound(const SpaceRunnerConfig &config, int roundNumber)
 	model.start();
 	int letterIndex = (roundNumber - 1) * 11;
 
-	const QChar meteorLetter = NextConfiguredLetter(config, &letterIndex, model.availableLetters());
+	const QChar meteorLetter = JsonTestIo::nextConfiguredLetter(config.letters, &letterIndex,
+		model.availableLetters());
 	if (meteorLetter.isNull())
 	{
 		AppendRoundFailure(&result, QStringLiteral("No deterministic collision meteor letter available."));
@@ -514,7 +465,8 @@ SpaceRoundResult RunUpgradeRewardRound(const SpaceRunnerConfig &config, int roun
 	int letterIndex = (roundNumber - 1) * 13;
 	int rewardWordIndex = roundNumber - 1;
 
-	const QChar damageLetter = NextConfiguredLetter(config, &letterIndex, model.availableLetters());
+	const QChar damageLetter = JsonTestIo::nextConfiguredLetter(config.letters, &letterIndex,
+		model.availableLetters());
 	if (damageLetter.isNull())
 	{
 		AppendRoundFailure(&result, QStringLiteral("No deterministic damage letter available."));
@@ -691,21 +643,7 @@ void AddRounds(const SpaceRunnerConfig &config, SpaceTestRoundMode mode, int cou
 
 QString ModeStatsString(SpaceTestRoundMode mode, const QVector<SpaceRoundResult> &rounds)
 {
-	int passedCount = 0;
-	int totalCount = 0;
-	for (const SpaceRoundResult &round : rounds)
-	{
-		if (round.mode == mode)
-		{
-			++totalCount;
-			if (round.passed)
-			{
-				++passedCount;
-			}
-		}
-	}
-
-	return RatioString(passedCount, totalCount);
+	return BuildModeStatsString(mode, rounds);
 }
 
 QJsonObject BuildCoverageJson(const QVector<SpaceRoundResult> &rounds)
@@ -739,26 +677,7 @@ QJsonObject BuildCoverageJson(const QVector<SpaceRoundResult> &rounds)
 QJsonObject BuildResultJson(const SpaceRunnerConfig &config, const QVector<SpaceRoundResult> &rounds,
 	const QStringList &topLevelErrors)
 {
-	int passedCount = 0;
-	QJsonArray roundArray;
-	QJsonArray errors;
-	for (const SpaceRoundResult &round : rounds)
-	{
-		if (round.passed)
-		{
-			++passedCount;
-		}
-		for (const QString &error : round.errors)
-		{
-			errors.append(error);
-		}
-		roundArray.append(RoundToJson(round));
-	}
-
-	for (const QString &error : topLevelErrors)
-	{
-		errors.append(error);
-	}
+	const TestRoundJsonSummary roundSummary = BuildTestRoundJsonSummary(rounds, RoundToJson, topLevelErrors);
 
 	QJsonObject modeStats;
 	modeStats.insert(ModeName(SpaceTestRoundMode::Combat), ModeStatsString(SpaceTestRoundMode::Combat, rounds));
@@ -778,23 +697,19 @@ QJsonObject BuildResultJson(const SpaceRunnerConfig &config, const QVector<Space
 	scene.insert(QStringLiteral("height"), config.sceneHeight);
 
 	QJsonObject object;
-	object.insert(QStringLiteral("allPassed"), errors.isEmpty() && passedCount == rounds.size());
+	object.insert(QStringLiteral("allPassed"), roundSummary.errors.isEmpty() && roundSummary.passedCount == rounds.size());
 	object.insert(QStringLiteral("gameName"), QStringLiteral("Space"));
 	object.insert(QStringLiteral("modeStats"), modeStats);
-	object.insert(QStringLiteral("result"), QStringLiteral("%1/%2 passed").arg(passedCount).arg(rounds.size()));
+	object.insert(QStringLiteral("result"),
+		QStringLiteral("%1/%2 passed").arg(roundSummary.passedCount).arg(rounds.size()));
 	object.insert(QStringLiteral("testDuration"), config.testGameDuration);
 	object.insert(QStringLiteral("settings"), SettingsToJson(config.settings));
 	object.insert(QStringLiteral("scene"), scene);
 	object.insert(QStringLiteral("inputSequenceSummary"), inputSummary);
 	object.insert(QStringLiteral("coverage"), BuildCoverageJson(rounds));
-	object.insert(QStringLiteral("rounds"), roundArray);
-	object.insert(QStringLiteral("errors"), errors);
+	object.insert(QStringLiteral("rounds"), roundSummary.roundArray);
+	object.insert(QStringLiteral("errors"), roundSummary.errors);
 	return object;
-}
-
-bool WriteJsonFile(const QString &filePath, const QJsonObject &object, QStringList *pErrors)
-{
-	return JsonConfig::writeObjectFile(filePath, object, pErrors);
 }
 
 void PrintConfigSummary(const SpaceRunnerConfig &config)
@@ -828,17 +743,11 @@ int SpaceTestRunner::run(const QString &inputFilePath, const QString &outputFile
 
 	QStringList errors;
 	QJsonObject rootObject;
-	if (!ReadJsonFile(inputFilePath, &rootObject, &errors))
+	if (!JsonTestIo::readObjectFile(inputFilePath, &rootObject, &errors))
 	{
 		SpaceRunnerConfig emptyConfig;
-		QStringList writeErrors;
-		if (!WriteJsonFile(outputFilePath, BuildResultJson(emptyConfig, {}, errors), &writeErrors))
+		if (!JsonTestIo::writeObjectFileAndReport(outputFilePath, BuildResultJson(emptyConfig, {}, errors), &out))
 		{
-			for (const QString &error : writeErrors)
-			{
-				out << error << "\n";
-			}
-			out.flush();
 			return 3;
 		}
 		return 2;
@@ -847,14 +756,8 @@ int SpaceTestRunner::run(const QString &inputFilePath, const QString &outputFile
 	const SpaceRunnerConfig config = ParseConfig(rootObject, &errors);
 	if (!errors.isEmpty())
 	{
-		QStringList writeErrors;
-		if (!WriteJsonFile(outputFilePath, BuildResultJson(config, {}, errors), &writeErrors))
+		if (!JsonTestIo::writeObjectFileAndReport(outputFilePath, BuildResultJson(config, {}, errors), &out))
 		{
-			for (const QString &error : writeErrors)
-			{
-				out << error << "\n";
-			}
-			out.flush();
 			return 3;
 		}
 		return 2;
@@ -869,14 +772,8 @@ int SpaceTestRunner::run(const QString &inputFilePath, const QString &outputFile
 	AddRounds(config, SpaceTestRoundMode::UpgradeReward, config.testConfig.upgradeRewardRounds, &roundNumber, &rounds);
 
 	const QJsonObject resultObject = BuildResultJson(config, rounds, {});
-	QStringList writeErrors;
-	if (!WriteJsonFile(outputFilePath, resultObject, &writeErrors))
+	if (!JsonTestIo::writeObjectFileAndReport(outputFilePath, resultObject, &out))
 	{
-		for (const QString &error : writeErrors)
-		{
-			out << error << "\n";
-		}
-		out.flush();
 		return 3;
 	}
 

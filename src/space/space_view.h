@@ -9,6 +9,7 @@
 #define __TYPEGAME_SPACE_VIEW_H__
 
 #include <QElapsedTimer>
+#include <QSet>
 #include <QWidget>
 
 #include "space/space_high_score.h"
@@ -62,8 +63,10 @@ private:
 	void updateHud();
 	void updateControls();
 	void ensureAudio();
+	void scheduleAudioWarmup(int delayMilliseconds);
+	void warmupNextAudioResource();
 	void updateAudioState();
-	void playSpaceEffect(ResourceId resourceId);
+	bool playSpaceEffect(ResourceId resourceId);
 	void playEnemySpawnSound();
 	void paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect, double sceneScale);
 
@@ -84,6 +87,10 @@ private:
 	QToolButton *m_pSettingsButton;
 	QToolButton *m_pExitButton;
 	QElapsedTimer m_enemySpawnSoundTimer;
+	bool m_audioWarmupScheduled;
+	bool m_backgroundAudioPrepared;
+	int m_audioWarmupStep;
+	QSet<int> m_preparedAudioEffects;
 	int m_animationFrame;
 };
 

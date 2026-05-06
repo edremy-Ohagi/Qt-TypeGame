@@ -26,16 +26,18 @@
 #include <QRectF>
 #include <QResizeEvent>
 #include <QSize>
-#include <QSizeF>
 #include <QSlider>
 #include <QSpinBox>
 #include <QString>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtGlobal>
 
 #include "common/audio/audio_service.h"
 #include "common/resources/resource_service.h"
+#include "common/ui/scene_geometry.h"
+#include "common/ui/settings_dialog_helpers.h"
 #include "common/ui/sprite_slider.h"
 #include "common/ui/state_strip_button.h"
 #include "space/space_controller.h"
@@ -62,26 +64,9 @@ const double gs_highScoreFirstRowY = 153.0;
 const double gs_highScoreRowHeight = 36.0;
 const double gs_highScoreRowTextHeight = 34.0;
 const int gs_enemySpawnSoundCooldownMilliseconds = 5000;
-
-QRectF SceneRectForSize(const QSize &size)
-{
-	QSizeF backgroundSize(gs_backgroundWidth, gs_backgroundHeight);
-	backgroundSize.scale(QSizeF(size), Qt::KeepAspectRatio);
-	return QRectF((static_cast<double>(size.width()) - backgroundSize.width()) / 2.0,
-		(static_cast<double>(size.height()) - backgroundSize.height()) / 2.0,
-		backgroundSize.width(), backgroundSize.height());
-}
-
-double SceneScaleForSize(const QSize &size)
-{
-	return SceneRectForSize(size).width() / static_cast<double>(gs_backgroundWidth);
-}
-
-QRectF ScaledSceneRect(const QRectF &sceneRect, double sceneScale, double x, double y, double width, double height)
-{
-	return QRectF(sceneRect.left() + x * sceneScale, sceneRect.top() + y * sceneScale, width * sceneScale,
-		height * sceneScale);
-}
+const int gs_audioWarmupInitialDelayMilliseconds = 180;
+const int gs_audioWarmupStepDelayMilliseconds = 90;
+const int gs_audioWarmupStepCount = 6;
 
 void DrawScaledPixmap(QPainter *pPainter, ResourceId resourceId, const QRectF &targetRect)
 {
@@ -203,7 +188,7 @@ private:
 	{
 		setWindowTitle(tr("Space Settings"));
 		setModal(true);
-		setFixedSize(454, 314);
+		setFixedSize(SettingsDialogHelpers::referenceDialogSize());
 		setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
 		setAttribute(Qt::WA_StyledBackground, false);
 
@@ -223,16 +208,19 @@ private:
 		m_pUpgradeIntervalSpinBox->setRange(5, 120);
 		m_pUpgradeIntervalSpinBox->setSuffix(tr(" s"));
 
-		initSlider(m_pMaxEnemiesSlider);
-		initSlider(m_pSpeedLevelSlider);
-		initSlider(m_pUpgradeIntervalSlider);
-		initSpinBox(m_pMaxEnemiesSpinBox);
-		initSpinBox(m_pSpeedLevelSpinBox);
-		initSpinBox(m_pUpgradeIntervalSpinBox);
+		SettingsDialogHelpers::initSlider(m_pMaxEnemiesSlider);
+		SettingsDialogHelpers::initSlider(m_pSpeedLevelSlider);
+		SettingsDialogHelpers::initSlider(m_pUpgradeIntervalSlider);
+		SettingsDialogHelpers::initSpinBox(m_pMaxEnemiesSpinBox);
+		SettingsDialogHelpers::initSpinBox(m_pSpeedLevelSpinBox);
+		SettingsDialogHelpers::initSpinBox(m_pUpgradeIntervalSpinBox);
 
-		createRow(tr("Max Visible Enemies"), 72, m_pMaxEnemiesSlider, m_pMaxEnemiesSpinBox);
-		createRow(tr("Enemy Speed Level"), 111, m_pSpeedLevelSlider, m_pSpeedLevelSpinBox);
-		createRow(tr("Upgrade Interval"), 150, m_pUpgradeIntervalSlider, m_pUpgradeIntervalSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Max Visible Enemies"), 72, m_pMaxEnemiesSlider,
+			m_pMaxEnemiesSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Enemy Speed Level"), 111, m_pSpeedLevelSlider,
+			m_pSpeedLevelSpinBox);
+		SettingsDialogHelpers::createSliderSpinBoxRow(this, tr("Upgrade Interval"), 150, m_pUpgradeIntervalSlider,
+			m_pUpgradeIntervalSpinBox);
 
 		m_pRewardModeCheckBox = new SpriteCheckBox(tr("Reward Mode Enabled"), this);
 		m_pRewardModeCheckBox->setGeometry(120, 187, 270, 30);
@@ -254,15 +242,11 @@ private:
 		pDomainLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 		pDomainLabel->setGeometry(70, 224, 152, 24);
 
-		m_pOkButton = new StateStripButton(ResourceId::CommonOk, tr("OK"), this);
-		m_pCancelButton = new StateStripButton(ResourceId::CommonCancel, tr("Cancel"), this);
-		m_pDefaultButton = new StateStripButton(ResourceId::CommonDefault, tr("Default"), this);
-		m_pOkButton->setFixedSize(m_pOkButton->naturalSize());
-		m_pCancelButton->setFixedSize(m_pCancelButton->naturalSize());
-		m_pDefaultButton->setFixedSize(m_pDefaultButton->naturalSize());
-		m_pOkButton->move(185, 266);
-		m_pCancelButton->move(276, 266);
-		m_pDefaultButton->move(367, 266);
+		const SettingsDialogButtons buttons = SettingsDialogHelpers::createStandardButtons(this, tr("OK"),
+			tr("Cancel"), tr("Default"));
+		m_pOkButton = buttons.pOkButton;
+		m_pCancelButton = buttons.pCancelButton;
+		m_pDefaultButton = buttons.pDefaultButton;
 
 		setStyleSheet(QStringLiteral(
 			"SpaceSettingsDialog, QLabel { background: transparent; color: #000000; font-size: 13px; }"
@@ -285,38 +269,6 @@ private:
 		{
 			setControlsFromSettings(SpaceSettings::defaults());
 		});
-	}
-
-	void initSlider(QSlider *pSlider)
-	{
-		if (pSlider == nullptr)
-		{
-			return;
-		}
-
-		pSlider->setFixedHeight(24);
-		pSlider->setStyleSheet(QString());
-	}
-
-	void initSpinBox(QSpinBox *pSpinBox)
-	{
-		if (pSpinBox == nullptr)
-		{
-			return;
-		}
-
-		pSpinBox->setButtonSymbols(QAbstractSpinBox::NoButtons);
-		pSpinBox->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pSpinBox->setFixedSize(58, 22);
-	}
-
-	void createRow(const QString &labelText, int y, QSlider *pSlider, QSpinBox *pSpinBox)
-	{
-		QLabel *pLabel = new QLabel(labelText, this);
-		pLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		pLabel->setGeometry(70, y, 152, 24);
-		pSlider->setGeometry(230, y, 146, 24);
-		pSpinBox->setGeometry(382, y + 1, 58, 22);
 	}
 
 	void setControlsFromSettings(const SpaceSettings &settings)
@@ -369,9 +321,14 @@ SpaceView::SpaceView(QWidget *pParent)
 	, m_pSettingsButton(nullptr)
 	, m_pExitButton(nullptr)
 	, m_enemySpawnSoundTimer()
+	, m_audioWarmupScheduled(false)
+	, m_backgroundAudioPrepared(false)
+	, m_audioWarmupStep(0)
+	, m_preparedAudioEffects()
 	, m_animationFrame(0)
 {
 	initUi();
+	scheduleAudioWarmup(gs_audioWarmupInitialDelayMilliseconds);
 }
 
 SpaceView::~SpaceView() = default;
@@ -385,8 +342,9 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 	painter.fillRect(rect(), QColor(5, 10, 28));
 
-	const QRectF sceneRect = SceneRectForSize(size());
-	const double sceneScale = SceneScaleForSize(size());
+	const QSize referenceSize(gs_backgroundWidth, gs_backgroundHeight);
+	const QRectF sceneRect = SceneGeometry::sceneRectForSize(size(), referenceSize);
+	const double sceneScale = SceneGeometry::sceneScaleForRect(sceneRect, gs_backgroundWidth);
 	const SpaceModel &model = m_pController->model();
 	if (m_showHighScore)
 	{
@@ -440,7 +398,7 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	const SpaceRewardWord &rewardWord = model.rewardWord();
 	if (rewardWord.active)
 	{
-		const QRectF rewardRect = ScaledSceneRect(sceneRect, sceneScale, rewardWord.x, rewardWord.y,
+		const QRectF rewardRect = SceneGeometry::scaledRect(sceneRect, sceneScale, rewardWord.x, rewardWord.y,
 			rewardWord.width, rewardWord.height);
 		QFont rewardFont = font();
 		rewardFont.setPointSize(qMax(14, static_cast<int>(24.0 * sceneScale)));
@@ -471,7 +429,8 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 
 	for (const SpaceEnemy &enemy : model.enemies())
 	{
-		const QRectF enemyRect = ScaledSceneRect(sceneRect, sceneScale, enemy.x, enemy.y, enemy.width, enemy.height);
+		const QRectF enemyRect = SceneGeometry::scaledRect(sceneRect, sceneScale, enemy.x, enemy.y,
+			enemy.width, enemy.height);
 		if (enemy.state == SpaceEnemyState::Exploding)
 		{
 			const QPixmap explosionFrame = ExplosionFrame(enemy.explosionElapsedSeconds);
@@ -515,7 +474,8 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 			continue;
 		}
 
-		const QRectF bulletRect = ScaledSceneRect(sceneRect, sceneScale, bullet.x, bullet.y, bullet.width, bullet.height);
+		const QRectF bulletRect = SceneGeometry::scaledRect(sceneRect, sceneScale, bullet.x, bullet.y,
+			bullet.width, bullet.height);
 		if (!bulletPixmap.isNull())
 		{
 			painter.drawPixmap(bulletRect.toRect(), bulletPixmap);
@@ -523,7 +483,7 @@ void SpaceView::paintEvent(QPaintEvent *pEvent)
 	}
 
 	const SpacePlayerShip &ship = model.playerShip();
-	const QRectF shipRect = ScaledSceneRect(sceneRect, sceneScale, ship.x, ship.y, ship.width, ship.height);
+	const QRectF shipRect = SceneGeometry::scaledRect(sceneRect, sceneScale, ship.x, ship.y, ship.width, ship.height);
 	const QPixmap shipFrame = SpaceSpriteFrame(ResourceId::SpaceShip, gs_shipFrameCount, spriteFrameIndex);
 	if (!shipFrame.isNull())
 	{
@@ -774,43 +734,17 @@ void SpaceView::showSettingsDialog()
 	}
 
 	const SpaceSettings newSettings = dialog.settings();
-	if (newSettings == dialogSettings)
-	{
-		if (shouldResumeAfterDialog)
-		{
-			m_pController->resumeGame();
-		}
-		setFocus();
-		return;
-	}
-
-	if (!hasActiveRound)
-	{
-		m_pendingSettings = newSettings;
-		m_hasPendingSettings = true;
-		applyPendingSettings();
-		setFocus();
-		return;
-	}
-
-	const QMessageBox::StandardButton reply = QMessageBox::question(this, tr("Restart Game"),
+	SettingsDialogHelpers::handleAcceptedSettings(this, newSettings, dialogSettings, hasActiveRound,
+		shouldResumeAfterDialog, tr("Restart Game"),
 		tr("Settings changed. Restart now?\nChoose Cancel to apply these settings to the next game."),
-		QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Yes);
-	if (reply == QMessageBox::Yes)
-	{
-		m_pendingSettings = newSettings;
-		m_hasPendingSettings = true;
-		startGameWithPendingSettings();
-	}
-	else
-	{
-		m_pendingSettings = newSettings;
-		m_hasPendingSettings = true;
-		if (shouldResumeAfterDialog)
+		[this](const SpaceSettings &settings)
 		{
-			m_pController->resumeGame();
-		}
-	}
+			m_pendingSettings = settings;
+			m_hasPendingSettings = true;
+		},
+		[this]() { applyPendingSettings(); },
+		[this]() { startGameWithPendingSettings(); },
+		[this]() { m_pController->resumeGame(); });
 
 	setFocus();
 }
@@ -859,8 +793,9 @@ void SpaceView::maybePromptHighScore()
 
 void SpaceView::layoutChildren()
 {
-	const QRectF sceneRect = SceneRectForSize(size());
-	const double sceneScale = SceneScaleForSize(size());
+	const QSize referenceSize(gs_backgroundWidth, gs_backgroundHeight);
+	const QRectF sceneRect = SceneGeometry::sceneRectForSize(size(), referenceSize);
+	const double sceneScale = SceneGeometry::sceneScaleForRect(sceneRect, gs_backgroundWidth);
 	const int margin = static_cast<int>(gs_hudMargin * sceneScale);
 	const SpaceGameState state = m_pController->model().state();
 
@@ -984,7 +919,7 @@ void SpaceView::paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect,
 	const QVector<SpaceHighScoreEntry> entries = m_highScoreBoard.entries();
 	if (entries.isEmpty())
 	{
-		const QRectF emptyRect = ScaledSceneRect(sceneRect, sceneScale, gs_highScoreTextX,
+		const QRectF emptyRect = SceneGeometry::scaledRect(sceneRect, sceneScale, gs_highScoreTextX,
 			gs_highScoreFirstRowY, 330.0, gs_highScoreRowTextHeight);
 		pPainter->drawText(emptyRect.toRect(), Qt::AlignLeft | Qt::AlignVCenter, tr("No high scores yet"));
 		return;
@@ -993,7 +928,7 @@ void SpaceView::paintHighScoreBoard(QPainter *pPainter, const QRectF &sceneRect,
 	for (int index = 0; index < entries.size(); ++index)
 	{
 		const SpaceHighScoreEntry &entry = entries.at(index);
-		const QRectF rowRect = ScaledSceneRect(sceneRect, sceneScale, gs_highScoreTextX,
+		const QRectF rowRect = SceneGeometry::scaledRect(sceneRect, sceneScale, gs_highScoreTextX,
 			gs_highScoreFirstRowY + static_cast<double>(index) * gs_highScoreRowHeight, 330.0,
 			gs_highScoreRowTextHeight);
 		pPainter->drawText(rowRect.toRect(), Qt::AlignLeft | Qt::AlignVCenter,
@@ -1038,12 +973,6 @@ void SpaceView::ensureAudio()
 	}
 
 	m_pAudioService = new AudioService(this);
-	m_pAudioService->setLoopingBackground(ResourceId::SpaceSoundBackground, 30);
-	m_pAudioService->registerEffect(ResourceId::SpaceSoundShoot, 0.65);
-	m_pAudioService->registerEffect(ResourceId::SpaceSoundBlast, 0.70);
-	m_pAudioService->registerEffect(ResourceId::SpaceSoundPlaneOut, 0.32);
-	m_pAudioService->registerEffect(ResourceId::SpaceSoundWordOut, 0.70);
-	m_pAudioService->registerEffect(ResourceId::SpaceSoundUpgrade, 0.75);
 
 	connect(m_pController, &SpaceController::bulletFired, this, [this]()
 	{
@@ -1068,19 +997,96 @@ void SpaceView::ensureAudio()
 	});
 }
 
+void SpaceView::scheduleAudioWarmup(int delayMilliseconds)
+{
+	if (m_audioWarmupScheduled || m_audioWarmupStep >= gs_audioWarmupStepCount
+		|| m_pController->model().state() == SpaceGameState::Playing)
+	{
+		return;
+	}
+
+	m_audioWarmupScheduled = true;
+	QTimer::singleShot(delayMilliseconds, this, [this]()
+	{
+		warmupNextAudioResource();
+	});
+}
+
+void SpaceView::warmupNextAudioResource()
+{
+	m_audioWarmupScheduled = false;
+	if (m_audioWarmupStep >= gs_audioWarmupStepCount
+		|| m_pController->model().state() == SpaceGameState::Playing)
+	{
+		return;
+	}
+
+	ensureAudio();
+	switch (m_audioWarmupStep)
+	{
+	case 0:
+		m_pAudioService->setLoopingBackground(ResourceId::SpaceSoundBackground, 30);
+		m_backgroundAudioPrepared = true;
+		break;
+	case 1:
+		m_pAudioService->registerEffect(ResourceId::SpaceSoundShoot, 0.65);
+		m_preparedAudioEffects.insert(static_cast<int>(ResourceId::SpaceSoundShoot));
+		break;
+	case 2:
+		m_pAudioService->registerEffect(ResourceId::SpaceSoundBlast, 0.70);
+		m_preparedAudioEffects.insert(static_cast<int>(ResourceId::SpaceSoundBlast));
+		break;
+	case 3:
+		m_pAudioService->registerEffect(ResourceId::SpaceSoundPlaneOut, 0.32);
+		m_preparedAudioEffects.insert(static_cast<int>(ResourceId::SpaceSoundPlaneOut));
+		break;
+	case 4:
+		m_pAudioService->registerEffect(ResourceId::SpaceSoundWordOut, 0.70);
+		m_preparedAudioEffects.insert(static_cast<int>(ResourceId::SpaceSoundWordOut));
+		break;
+	case 5:
+		m_pAudioService->registerEffect(ResourceId::SpaceSoundUpgrade, 0.75);
+		m_preparedAudioEffects.insert(static_cast<int>(ResourceId::SpaceSoundUpgrade));
+		break;
+	default:
+		break;
+	}
+
+	++m_audioWarmupStep;
+	if (m_audioWarmupStep < gs_audioWarmupStepCount)
+	{
+		scheduleAudioWarmup(gs_audioWarmupStepDelayMilliseconds);
+	}
+	updateAudioState();
+}
+
 void SpaceView::updateAudioState()
 {
-	if (m_pController->model().state() == SpaceGameState::Initial
-		|| m_pController->model().state() == SpaceGameState::End)
+	const SpaceGameState state = m_pController->model().state();
+	if (state == SpaceGameState::Initial || state == SpaceGameState::End)
 	{
 		if (m_pAudioService != nullptr)
 		{
 			m_pAudioService->stopBackground();
 		}
+		scheduleAudioWarmup(gs_audioWarmupInitialDelayMilliseconds);
 		return;
 	}
 
-	ensureAudio();
+	if (state == SpaceGameState::Paused)
+	{
+		scheduleAudioWarmup(0);
+		if (m_pAudioService != nullptr && m_backgroundAudioPrepared)
+		{
+			m_pAudioService->pauseBackground();
+		}
+		return;
+	}
+
+	if (m_pAudioService == nullptr || !m_backgroundAudioPrepared)
+	{
+		return;
+	}
 
 	if (m_showHighScore)
 	{
@@ -1088,7 +1094,7 @@ void SpaceView::updateAudioState()
 		return;
 	}
 
-	switch (m_pController->model().state())
+	switch (state)
 	{
 	case SpaceGameState::Playing:
 		m_pAudioService->playBackground();
@@ -1103,13 +1109,17 @@ void SpaceView::updateAudioState()
 	}
 }
 
-void SpaceView::playSpaceEffect(ResourceId resourceId)
+bool SpaceView::playSpaceEffect(ResourceId resourceId)
 {
-	ensureAudio();
-	if (m_pAudioService != nullptr)
+	if (m_pAudioService == nullptr
+		|| !m_preparedAudioEffects.contains(static_cast<int>(resourceId)))
 	{
-		m_pAudioService->playEffect(resourceId);
+		scheduleAudioWarmup(gs_audioWarmupInitialDelayMilliseconds);
+		return false;
 	}
+
+	m_pAudioService->playEffect(resourceId);
+	return true;
 }
 
 void SpaceView::playEnemySpawnSound()
@@ -1120,8 +1130,10 @@ void SpaceView::playEnemySpawnSound()
 		return;
 	}
 
-	m_enemySpawnSoundTimer.restart();
-	playSpaceEffect(ResourceId::SpaceSoundPlaneOut);
+	if (playSpaceEffect(ResourceId::SpaceSoundPlaneOut))
+	{
+		m_enemySpawnSoundTimer.restart();
+	}
 }
 
 } // namespace typegame
