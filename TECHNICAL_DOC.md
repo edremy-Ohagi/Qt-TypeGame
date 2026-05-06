@@ -60,24 +60,7 @@ build\vs2019-x64\Release\typegame.exe
 ## 4. 总体架构
 
 项目采用 MVC 加共享 common 模块。
-
-```mermaid
-flowchart TB
-    Main["main.cc / Application"] --> Window["MainWindow"]
-    Window --> AppleView["AppleView"]
-    Window --> SpaceView["SpaceView"]
-    AppleView --> AppleController["AppleController"]
-    AppleController --> AppleModel["AppleModel"]
-    SpaceView --> SpaceController["SpaceController"]
-    SpaceController --> SpaceModel["SpaceModel"]
-    SpaceController --> WordProvider["WordProvider"]
-    WordProvider --> SiliconFlow["SiliconFlowWordProvider"]
-    WordProvider --> LocalWordbank["LocalWordProvider"]
-    AppleView --> Common["src/common"]
-    SpaceView --> Common
-    AppleController --> Common
-    SpaceController --> Common
-```
+![Structure](docs/flowchart.png)
 
 主要目录职责：
 
@@ -352,6 +335,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 - 当前 `typegame.exe` 使用 console subsystem，便于命令行测试输出和退出码；从资源管理器打开时可能看到短暂控制台窗口。
 - 在线奖励词依赖用户自己的 SiliconFlow API key；无 key 时使用本地 Wordbank。
 - Space 如果非常快点击 Start，第一局可能先无音效，直到后续非战斗状态完成音频预热。这是为了优先保证战斗画面不卡顿。
+
 
 ## 14. 结论
 
