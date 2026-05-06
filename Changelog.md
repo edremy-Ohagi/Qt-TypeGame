@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-05 No.5 - Quality Coverage, UI Alignment And Startup Compatibility
+
+已完成项：
+
+- 完成阶段 12 的 Qt Test 与 CTest 集成：非 UI 核心逻辑继续使用 Qt Test 作为默认单元测试框架，`common_core_test`、`apple_model_test`、`space_model_test` 在 CMake/CTest 中标记为 `non_ui;unit`，可通过 `ctest -L non_ui` 单独运行。测试覆盖面对应验收文档中的核心区域，包括状态机切换、设置归一化与边界值、字母唯一性、生成边界、Apple 计分/准确率/70% 失败线、Space 移动/碰撞/生命、奖励词校验和降级、命令行 JSON 配置解析与结果写出。
+- 增加兼容性测试目标 `app_compat_test`：该测试构造主窗口、等待首屏暴露、遍历资源服务中登记的 qrc 资源、验证 Apple/Space 控件在多分辨率下的几何关系，并补充延迟主菜单资源完成测试。延迟测试会等过 100 ms 的主菜单补全窗口，确认最终窗口图标和头部 logo 使用正式 `AppIcon`，Apple/Space 卡片按钮使用各自缩略图资源 ID，避免再次出现 `icon_menu` 被当成最终大图标显示的回归。
+- 增加 OpenCppCoverage 覆盖率脚本：`scripts/run_coverage_win.bat` 会配置/构建测试目标，通过 OpenCppCoverage 执行 `ctest -L non_ui --output-on-failure`，导出 Cobertura/XML 和 HTML 报告，并在非 UI 行覆盖率低于 80% 时直接失败。脚本会优先使用 PATH 中的 OpenCppCoverage，也会探测默认安装目录，并补充 WPS vcpkg bin 到运行时 PATH，减少 RelWithDebInfo 测试找不到 Qt DLL 的问题。
+- 明确 OpenCppCoverage 的指标口径：本项目用它说明“非 UI 逻辑行覆盖率”是否超过 80%，可以作为阶段 12 覆盖率验收证据；它不能证明 UI 视觉、交互体验、线程卡顿或所有状态组合都已经被完整验证，所以 UI 对齐、启动流畅度和 DPI 适配仍保留人工手测项。
+- 覆盖率结果已达标：本地使用 `scripts/run_coverage_win.bat build\vs2019-x64 RelWithDebInfo` 验证，非 UI line coverage 为 82%（3581/4367 lines），超过 80% 目标。覆盖率统计不把 widget 级视觉测试当作主要依据，避免 UI 绘制代码把核心逻辑覆盖率口径混杂掉。
+- 完成阶段 13 的 Apple 界面对齐补全：Apple 主场景保持参考图里的底部控制区，Start、Settings、Pause、End、Exit 继续使用 qrc 中三态状态条资源并裁剪绘制；Apple 设置界面不再是默认 Qt 空白弹窗，而是绘制参考 setup 背景，OK、Cancel、Default 按钮裁剪三态图并对齐到右下角背景槽位，同时保留项目要求的等级、最大苹果数、目标成功数、失败数和音效设置。
+- 完成阶段 13 的 Space 界面对齐补全：Space 标题页使用参考主菜单背景和 Start、High Score、Option、Exit 菜单按钮；暂停菜单包含 Return、High Score、Option、Exit，其中 Exit 返回 Space 标题而不是外层启动器；HUD 保持左上 score、上方 life、右上升级倒计时/速度等级；Space 设置界面同样绘制参考 setup 背景，OK、Cancel、Default 右下角按钮和背景槽位对齐，同时保留最大敌机数、速度等级、升级间隔、奖励模式和奖励领域等项目要求控件。
+- 完成奖励词和高分榜相关体验对齐：Space 奖励词横向飞行，已输入前缀使用红色、未输入后缀使用蓝色；奖励词输入与敌机输入仲裁在模型层处理，命中奖励词但没有敌机时不会扣错键分。高分榜作为可选项已实现：GameOver 后符合榜单条件时可输入名字，本地 JSON 持久化前九名，标题页/暂停页可进入榜单页并通过 Return 返回。
+- 完成阶段 14 的启动性能测量口径：主窗口构造和首屏暴露分别测量。`app_compat_test` 使用 Qt 测试流程构造 `MainWindow` 并等待 window exposed，输出 `MainWindow construction completed in ... ms; first expose completed in ... ms`；`scripts/run_startup_performance_win.ps1` 负责多轮启动该测试、解析每轮构造时间和首屏暴露时间，并按 `-BudgetMs 200` 对硬指标 A/B 做失败判定。
+- 首屏冷启动优化采用了懒加载和分阶段补全：启动时先创建轻量主菜单和基本文字/布局，不立即构造 Apple/Space 完整页面；进入 Apple 或 Space 时才创建对应 view/controller/model 视图树。正式 app icon、头部 logo、Apple/Space 缩略图和字体细化延后 100 ms 应用，减少首帧前的图片解码和缩放成本。`icon_menu` 只作为小尺寸启动实验资源保留，不作为最终头部/窗口图标；最终主界面会使用正式 `icon`/`AppIcon`。
+- 为了资源加载性能，Apple/Space 主菜单卡片使用小尺寸缩略图资源，完整游戏背景和精灵资源不在主窗口构造阶段解码。项目中已登记 `AppleMenuThumbnail` 和 `SpaceMenuThumbnail` 资源，主菜单按钮通过 `menuThumbnailResourceId` property 保存自己的资源 ID，再由延迟补全逻辑读取 property 设置图标，避免 `createGameCard()` 的 `imageId` 参数被忽略、后续新增卡片时映射出错。
+- 为了缓解 UI 阻塞，游戏资源预热从“一次性批量 preload 多张 pixmap”改为“启动后延迟，再每个 idle tick 只 preload 一张 pixmap”。实现上通过 `QTimer::singleShot(DEFERRED_GAME_PRELOAD_DELAY_MS, ...)` 启动队列，再用 `QTimer::singleShot(0, ...)` 逐张调用 `ResourceService::preloadPixmap()`。这样仍然利用 Qt 的 pixmap cache 降低进入游戏后的首次加载成本，但不会在首屏后短时间内连续解码多张背景/精灵导致明显卡顿。
+- 没有采用后台线程 `QImage` 解码再转 `QPixmap` 的方案，原因是 Qt 的 `QPixmap` 属于 GUI/平台绘图资源，创建和使用通常应留在 GUI 线程；后台线程只能相对安全地处理 `QImage`，最终仍要回 GUI 线程转成 `QPixmap`。这个方案会引入双份内存、跨线程生命周期、缓存一致性和图像格式差异处理成本；在当前游戏资源规模下，分片 idle 预热更简单，风险更低，也更贴近 Qt widget 的线程规则。
+- 完成阶段 14 的 DPI/分辨率自动验证：`app_compat_test` 在 CTest 中注册了 `QT_SCALE_FACTOR=1`、`1.25`、`1.5`、`1.75`、`2` 五组测试，并覆盖 1366x768、1920x1080、2560x1440、3840x2160 下 Apple/Space 控件几何关系和基本资源可用性。该自动测试能防止控件明显越界、资源缺失和 DPI 缩放下布局崩坏，但最终视觉观感仍需要在真实显示器上手动确认。
+- 性能验证结果已记录：Release 构建下完整 `app_compat_test` 曾验证 64 个 qrc 资源用时 33 ms，并测得 `MainWindow` 构造 10 ms、首屏暴露 69 ms。`scripts/run_startup_performance_win.ps1` 在 100% 缩放跑 10 轮，最大构造时间 11 ms、最大首屏暴露 76 ms；125% 和 150% 缩放抽查首屏暴露均低于 93 ms，满足用户指定的 200 ms 硬指标 A/B。延迟视觉补全不是强制 200 ms 指标，但已经通过延后和分片降低对首屏的影响。
+- 完成阶段 14 后的代码审查修复：删除了首屏后 225 ms 一次性批量预热的行为，改为逐张 idle 预热；新增主菜单延迟资源完成测试，防止最终 icon/thumbnail 回归；`createGameCard()` 不再丢弃 `imageId`，而是把资源 ID 存入按钮 property，延迟补全逻辑按按钮自身资源 ID 设置图标，减少添加或重排游戏卡片时的隐性耦合。
+- 当前验证通过：`cmake --build build\vs2019-x64 --config Release` 成功；`ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 通过 10/10；`ctest --test-dir build\vs2019-x64 -C Release -R app_compat_test --output-on-failure` 通过 5/5；100%、125%、150% 缩放下的启动性能脚本均满足 200 ms 预算。
+
+未完成/后续项：
+
+- `TASKS.md` 中 `Add command-line sample configs and expected outputs` 尚未完全完成：Apple/Space 示例输入配置已经存在，但示例输出文件仍需要按最终 CLI 行为生成并纳入文档或示例目录。
+- `TASKS.md` 中 `Run static analysis/cppcheck and fix actionable warnings` 尚未完成。
+- P2 文档仍未完成：根 README、技术文档模板、最终截图/GIF、架构/调试/设计模式讲解材料仍需要在后续阶段整理。
+- 真实设备手测仍需要补齐：自动测试覆盖布局几何和启动时间，但不能替代真实 1366x768、1920x1080、2560x1440、3840x2160 以及 100%、125%、150%、175%、200% 缩放下的视觉检查，尤其是 Apple/Space 设置弹窗右下角按钮是否和背景槽位完全贴合、菜单按钮 hover/pressed 状态是否自然、奖励词颜色是否清晰。
+
 ## 2026-05 No.4 - Space AI Reward Mode And Command-Line Test Hardening
 
 已完成项：
