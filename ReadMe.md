@@ -13,6 +13,8 @@ MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
 
 在线云文档版：[【金山文档 | WPS云文档】 中国地质大学（武汉）_邱彬_打字通游戏技术文档](https://cug.kdocs.cn/l/cgCaxWoABjX1)
 
+在线Word版：[【金山文档 | WPS云文档】 中国地质大学（武汉）_邱彬_打字通游戏技术文档](https://cug.kdocs.cn/l/cubOwZ6Nookr)
+
 ## 运行截图
 
 ### 主菜单
