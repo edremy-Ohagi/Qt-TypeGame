@@ -37,7 +37,7 @@ MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
 | --- |
 | ![暂停菜单](docs/screenshots/apple_pause.png) |
 
-设置界面支持调整等级（1~10）、字母模式（随机 / 顺序）和生命条数（1~10）。设置变更可选择立即生效或等下一局。
+设置界面支持调整等级等选项。设置变更可选择立即生效或等下一局。
 
 | 设置界面 | 设置确认 |
 | --- | --- |
@@ -45,7 +45,7 @@ MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
 
 ### 太空大战
 
-标题页提供开始游戏、设置和积分榜入口。背景为深空星域，自动飞船停泊在画面中央。
+标题页提供开始游戏、设置和高分榜入口。
 
 | 标题页 |
 | --- |
@@ -57,7 +57,7 @@ MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
 | --- | --- |
 | ![战斗画面](docs/screenshots/space_battle.png) | ![射击命中](docs/screenshots/space_battle_shooting.png) |
 
-奖励词模式开启后，画面中出现黄色 bonus 单词。正确输入 bonus 单词可恢复生命，远端使用 SiliconFlow LLM 生成词汇，离线时降级到本地 Wordbank 词库。
+奖励词模式开启后，画面中出现红色 bonus 单词。正确输入 bonus 单词可恢复生命，远端使用 SiliconFlow LLM 生成词汇，离线时降级到本地 Wordbank 词库。
 
 | 奖励词输入 |
 | --- |
@@ -181,7 +181,7 @@ Space 奖励模式在线请求使用 SiliconFlow Chat Completions：
 - endpoint：`https://api.siliconflow.cn/v1/chat/completions`
 - `enableThinking=false`
 
-该提交版本包含了邱彬的硅基流动 API key。如果有自己的 API key，可以用以下方式配置：
+该提交版本包含了项目开发者邱彬的硅基流动 API key。如果有自己的 API key，可以用以下方式配置：
 
 1. 设置环境变量：
 

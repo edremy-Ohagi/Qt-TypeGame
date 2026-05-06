@@ -340,3 +340,63 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ## 14. 结论
 
 最终版本满足项目的核心交付目标：同一 Qt5 工程生成 `typegame.exe`，包含 Apple 和 Space 两个完整游戏；核心逻辑可测试，命令行模式可自动验证；资源、翻译、构建脚本和文档均整理到可上传状态；同时处理了性能、重复代码、LLM 降级和本机路径去除等交付风险。
+
+## 15. 运行截图
+
+### 主菜单
+
+启动 `typegame.exe` 后进入主菜单，左侧为拯救苹果、右侧为太空大战。页面按需懒创建，首帧只显示轻量 UI，图标和缩略图延迟补全。
+
+![主菜单](docs/screenshots/main_menu.png)
+
+### 拯救苹果
+
+苹果从屏幕上方下落，输入对应字母即可消掉。失败阈值为场景高度的 70%，超出后进入破碎动画。
+
+| 空闲等待 | 游戏运行中 |
+| --- | --- |
+| ![空闲等待](docs/screenshots/apple_idle.png) | ![游戏运行中](docs/screenshots/apple_running.png) |
+
+游戏过程中可暂停查看当前得分，也可随时退出。暂停时隐藏苹果，避免玩家观察答案。
+
+| 暂停菜单 |
+| --- |
+| ![暂停菜单](docs/screenshots/apple_pause.png) |
+
+设置界面支持调整等级等选项。设置变更可选择立即生效或等下一局。
+
+| 设置界面 | 设置确认 |
+| --- | --- |
+| ![设置界面](docs/screenshots/apple_settings_default.png) | ![设置确认](docs/screenshots/apple_confirm_settings.png) |
+
+### 太空大战
+
+标题页提供开始游戏、设置和高分榜入口。
+
+| 标题页 |
+| --- |
+| ![标题页](docs/screenshots/space_title.png) |
+
+战斗画面中，敌机从左右两侧带出生并围绕中心线摆动，陨石保持慢速垂直下落。玩家飞船自动左右移动并在边界反向。输入敌机下方的字母即可发射制导子弹追踪目标，命中后进入爆炸动画并结算分数。
+
+| 战斗画面 | 射击命中 |
+| --- | --- |
+| ![战斗画面](docs/screenshots/space_battle.png) | ![射击命中](docs/screenshots/space_battle_shooting.png) |
+
+奖励词模式开启后，画面中出现红色 bonus 单词。正确输入 bonus 单词可恢复生命，远端使用 SiliconFlow LLM 生成词汇，离线时降级到本地 Wordbank 词库。
+
+| 奖励词输入 |
+| --- |
+| ![奖励词](docs/screenshots/space_bonus.png) |
+
+生命归零进入 GameOver，符合条件时登记高分。积分榜展示历史前九名成绩。
+
+| 积分榜 | 登记姓名 |
+| --- | --- |
+| ![积分榜](docs/screenshots/space_highscore.png) | ![登记姓名](docs/screenshots/space_highscore_reg.png) |
+
+设置界面支持音量调节和奖励词模式开关，奖励词可进一步选择领域。
+
+| 设置界面 | 奖励词领域设置 |
+| --- | --- |
+| ![设置](docs/screenshots/space_settings.png) | ![领域设置](docs/screenshots/space_bonus_area_settings.png) |

@@ -1,18 +1,16 @@
-# Issues
+# 问题
 
-## Deferred: GUI target uses console subsystem
+## 已延期：GUI 目标使用控制台子系统
 
-- Severity: P2
-- Status: Deferred by request
-- Source: code review finding for `CMakeLists.txt`
+- 严重级别：P2
+- 状态：按请求延期
+- 来源：`CMakeLists.txt` 的代码评审发现
 
-`typegame` is currently built as a console-subsystem executable so that
-`typegame.exe apple --test --input <json> --output <json>` can be waited on by
-PowerShell and can reliably return stdout and exit codes. Normal GUI startup
-calls `FreeConsole()` before constructing `QApplication`, but a console window
-may still flash when launched from Explorer, and launching normal GUI mode from
-a terminal detaches it from the parent console.
+`typegame` 目前以控制台子系统可执行文件的方式构建，因此可以让
+PowerShell 等待 `typegame.exe apple --test --input <json> --output <json>` 的执行，
+并可靠地返回 stdout 和退出码。正常的 GUI 启动会在构造 `QApplication` 之前调用
+`FreeConsole()`，但从 Explorer 启动时控制台窗口仍可能短暂闪现，而从终端启动正常
+GUI 模式时会与父控制台分离。
 
-Possible follow-up: split the deliverable into a GUI entry point and a CLI test
-entry point, or keep a Windows-subsystem GUI target and add a more explicit
-test-mode console attach strategy.
+后续可能的处理方式：将交付物拆分为一个 GUI 入口点和一个 CLI 测试入口点，或者保留
+Windows 子系统的 GUI 目标，并增加一种更明确的测试模式控制台附加策略。
