@@ -4,7 +4,13 @@
 
 已完成项：
 
-- 完成最终修补阶段的范围收束：本阶段没有进入 P2 README/技术文档/GIF 等后续文档阶段，集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题，并把对应状态更新到 `TASKS.md` 与验收说明中。
+- 完成最终 P2 文档收尾阶段：根目录 `ReadMe.md` 已从占位说明扩展为完整交付 README，覆盖项目概览、截图、功能清单、Qt5 环境要求、上传版构建方式、GUI/命令行运行方式、LLM 奖励词配置、测试与质量检查、架构图、设计模式、关键实现点、性能优化、已知限制和上传注意事项。README 中明确说明 `build_win.bat` 通过环境解析 Qt5，`build_win_local.bat`、`build*/`、Visual Studio 生成文件和真实 API key 配置不应上传。
+- 新增并填写 `TECHNICAL_DOC_TEMPLATE.md`：文档按最终技术说明口径整理了运行环境、构建流程、MVC 总体架构、目录职责、分层原则、共享 common 模块、设计模式、Apple 规则实现、Space 战斗实现、LLM 奖励词策略、性能优化、资源与翻译、命令行测试、自动化验证、安全上传约束和已知限制。该文档可作为作业提交的技术说明，也能用于检查实现是否覆盖验收标准。
+- 新增 `PROJECT_EXPLANATION_NOTES.md`：整理了一分钟、三分钟和五分钟讲解稿，适合答辩或代码走查使用。内容包括项目定位、MVC 架构、Apple/Space 关键规则、LLM reward provider 和 Wordbank fallback、Space 开局卡顿的定位与修复、重复代码抽取、API key/本机路径处理、常见问题回答、代码重点展示文件和手动演示顺序。
+- 新增最终截图材料：在 `docs/screenshots/` 下保存本地 Release 构建截图，包括 `main_menu.png`、`apple_idle.png`、`apple_running.png`、`space_title.png` 和 `space_battle.png`。README 已嵌入主菜单、Apple 运行、Space 标题和 Space 战斗截图；`docs/screenshots/README.md` 说明每张截图对应的场景与用途。
+- 更新 P2 任务状态：`.User/llm-docs/TASKS.md` 中 Documentation And Interview Prep 的 README、技术文档、截图、项目讲解说明均已标记完成，并记录实际产物路径和覆盖内容。至此 P2 文档收尾不再保留未完成条目。
+- 上传前安全说明同步到文档：README、技术说明和答辩提纲均强调提交版不包含真实 SiliconFlow API key，推荐通过 `TYPEGAME_SILICONFLOW_API_KEY` 环境变量注入；`config/llm_config.json` 已清空真实 `apiKey`，示例配置只保留占位 key，避免最终上传泄露密钥。
+- 完成最终修补阶段的范围收束：代码修补阶段没有越界进入 README/技术文档/GIF 等 P2 文档任务，而是先集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题；随后按用户确认进入 P2 文档收尾，并把对应状态更新到 `TASKS.md` 与验收说明中。
 - 完成最终上传前的构建脚本去本机化：`build_win.bat` 不再写死本机 WPS Qt 绝对路径，而是通过 `scripts/resolve_qt5_env.bat` 从 `Qt5_DIR`、`QTDIR`、`CMAKE_PREFIX_PATH` 或 PATH 中的 Qt5 `qmake` 定位 Qt5。脚本会明确提示 Qt6 不兼容，避免下载者机器上 PATH 默认 Qt6 时误配成功；配置时向 CMake 传入解析出的 `Qt5_DIR` 和 `CMAKE_PREFIX_PATH`，构建后继续用对应 Qt5 的 `windeployqt` 部署运行时依赖。
 - 保留本机 WPS Qt 构建备份但避免误提交：原先写死本机 WPS 路径的 `build_win.bat` 已备份为 `build_win_local.bat`，并加入 `.gitignore`，用于本机快速构建但不应上传。提交用的 `build_win.bat`、`CMakeLists.txt` 和覆盖率脚本都不再依赖个人用户目录下的绝对路径。
 - 调整 CMake 的 Qt 定位策略：`CMakeLists.txt` 现在默认只要求 Qt5，不再默认强制 WPS 绝对路径；如确实要复现本机 WPS 包，可显式传入 `TYPEGAME_WPS_THIRDPARTY_ROOT`，必要时再打开 `TYPEGAME_REQUIRE_WPS_QT5` 做根路径校验。这样既保留项目必须使用 Qt5 的要求，也让源码上传后能在其他 Qt5/MSVC2019 环境自行配置。
