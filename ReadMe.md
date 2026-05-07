@@ -38,7 +38,7 @@ MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
 ### 拯救苹果
 
 苹果从屏幕上方下落，输入对应字母即可消掉。失败阈值为场景高度的 70%，超出后进入破碎动画。
-
+另，最终完成版于右下角增加了显示进度的苹果篮子。
 | 空闲等待 | 游戏运行中 |
 | --- | --- |
 | ![空闲等待](docs/screenshots/apple_idle.png) | ![游戏运行中](docs/screenshots/apple_running.png) |
@@ -92,8 +92,9 @@ MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
 - 一个 Qt5/CMake 工程，目标程序为 `typegame.exe`。
 - 主菜单可以进入 Apple 和 Space，页面按需懒创建，降低启动压力。
 - Apple 实现开始、暂停、继续、结束、设置、胜负结果、音效和命令行测试。
+- Apple 右下角使用 `APPLE_BASKET` 和 `APPLE_SMALL` 绘制进度篮，成功数越高篮中小苹果越多。
 - Space 实现标题页、暂停菜单、设置、高分榜、GameOver、敌机/陨石、制导子弹、自动飞船、难度升级、生命、计分、音效和奖励词模式。
-- Space 奖励词模式支持 SiliconFlow 异步请求、领域选择、远端词缓存、本地 Wordbank fallback、输入仲裁和满血恢复。
+- Space 奖励词模式支持 SiliconFlow 异步请求、领域选择、远端词缓存、本地 Wordbank fallback、最近词排重、输入仲裁和满血恢复。
 - 所有图片/声音通过 `resources/typegame.qrc` 打包，并由 `ResourceService` 通过语义资源 ID 读取。
 - Apple/Space 命令行测试模式使用 JSON 输入输出，测试不依赖 GUI 或网络。
 - Qt Test + CTest 覆盖模型、命令行 runner、视图路由和兼容性检查。
@@ -254,7 +255,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 - cppcheck 无可操作 warning/performance/portability 输出
 - Apple CLI 样例 3/3 通过
 - Space CLI 样例 3/3 通过，且 `networkEnabled: false`
-- OpenCppCoverage 非 UI 行覆盖率为 80.74%（3807/4715 lines），超过 80% 要求
+- OpenCppCoverage 非 UI 行覆盖率为 80.47%（3807/4731 lines），超过 80% 要求
 - `app_compat_test` 覆盖 100%、125%、150%、175%、200% DPI 缩放和 1366x768、1920x1080、2560x1440、3840x2160 几何检查
 - 动态验收复查：Release GUI 主菜单空闲采样最大工作集约 36.38 MB、最大私有内存约 14.34 MB、CPU 采样增量为 0；启动性能脚本 5 轮最大 MainWindow 构造 11 ms、最大 first expose 94 ms，低于 200 ms 预算
 - 最终代码规范复查已完成：文件路径拼接已改用 `QDir::filePath()` 等 Qt 路径 API，基础类型常量已优先使用 `constexpr`，未发现高危 C 函数、`NULL`、中文硬编码字符串、超过 500 行函数或未受保护的共享线程变量；保留的 Windows API 均在 `Q_OS_WIN` 下隔离。

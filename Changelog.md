@@ -10,6 +10,8 @@
 - 新增最终截图材料：在 `docs/screenshots/` 下保存本地 Release 构建截图，包括 `main_menu.png`、`apple_idle.png`、`apple_running.png`、`space_title.png` 和 `space_battle.png`。README 已嵌入主菜单、Apple 运行、Space 标题和 Space 战斗截图；`docs/screenshots/README.md` 说明每张截图对应的场景与用途。
 - 更新 P2 任务状态：`.User/llm-docs/TASKS.md` 中 Documentation And Interview Prep 的 README、技术文档、截图、项目讲解说明均已标记完成，并记录实际产物路径和覆盖内容。至此 P2 文档收尾不再保留未完成条目。
 - 上传前 API key 说明同步到文档：README、技术说明和答辩提纲均说明本次提交按演示要求保留开发者 SiliconFlow API key；仍支持通过 `TYPEGAME_SILICONFLOW_API_KEY` 环境变量覆盖，示例配置只保留占位 key。
+- 补齐 Apple 参考稿右下角篮子进度：`AppleView` 现在绘制 `APPLE_BASKET`，并根据成功数/目标成功数把 `APPLE_SMALL` 小苹果分为 0-5 档放入篮内；该效果只属于视图层进度反馈，不改变 AppleModel 的过关、失败和准确率规则。
+- 优化 Space 首次奖励词和重复词体验：Space 会延迟预热本地 Wordbank provider；如果处于标题、暂停或 GameOver 等非战斗状态，也会预热 SiliconFlow provider 配置，避免第一次奖励词触发时才加载词库或构造网络对象；控制器保留最近 24 个已显示奖励词，本地 fallback 与远端 LLM 请求都会排除这些词，prompt 也会明确要求避开最近词，降低固定领域下 `INFLATION`、`PROFIT` 或随机领域下同一高频词反复出现的概率。
 - 完成最终修补阶段的范围收束：代码修补阶段没有越界进入 README/技术文档/GIF 等 P2 文档任务，而是先集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题；随后按用户确认进入 P2 文档收尾，并把对应状态更新到 `TASKS.md` 与验收说明中。
 - 完成最终上传前的构建脚本去本机化：`build_win.bat` 不再写死本机 WPS Qt 绝对路径，而是通过 `scripts/resolve_qt5_env.bat` 从 `Qt5_DIR`、`QTDIR`、`CMAKE_PREFIX_PATH` 或 PATH 中的 Qt5 `qmake` 定位 Qt5。脚本会明确提示 Qt6 不兼容，避免下载者机器上 PATH 默认 Qt6 时误配成功；配置时向 CMake 传入解析出的 `Qt5_DIR` 和 `CMAKE_PREFIX_PATH`，构建后继续用对应 Qt5 的 `windeployqt` 部署运行时依赖。
 - 保留本机 WPS Qt 构建备份但避免误提交：原先写死本机 WPS 路径的 `build_win.bat` 已备份为 `build_win_local.bat`，并加入 `.gitignore`，用于本机快速构建但不应上传。提交用的 `build_win.bat`、`CMakeLists.txt` 和覆盖率脚本都不再依赖个人用户目录下的绝对路径。
@@ -30,7 +32,7 @@
 - Space 音频初始化从“战斗中补加载”改为“非战斗分片预热”：进入 Space 标题页后不会同步构造完整音频后端，而是在标题、暂停或 GameOver 等非战斗状态下延迟约 180 ms 开始预热；预热按背景音乐、射击音效、爆炸音效、敌机生成音效、奖励词音效、升级音效 6 个步骤逐项执行，每步之间留出 idle 间隔，避免一次性创建 `QMediaPlayer`、`QMediaPlaylist` 和多个 `QSoundEffect` 造成 UI 卡顿。
 - 修复 Space 点击 Start 后敌机先动几帧再卡住的问题：之前为了避免“开始前卡顿”把音频初始化延后到开局后约 100 ms，实际效果是在战斗开始后加载音频文件和音频后端，导致画面中途冻结。现在 `SpaceView::updateAudioState()` 在 Playing 状态不会创建音频对象，也不会注册或加载音效；如果用户进入 Space 后立刻点 Start，当前战斗先保持无声，等返回标题、暂停或 GameOver 时再继续预热音频，从根源上避免战斗帧期间执行音频资源初始化。
 - 调整 Space 首批敌机生成的视图通知：`SpaceController::startGame()` 生成初始敌机时改为 `spawnEnemy(false)`，只更新模型和最终场景，不为每个初始敌机发送 `enemySpawned` 音效信号。这样开局第一帧不会因为刷怪音效去触发音频服务创建，也减少多次无意义的 `sceneChanged()`。
-- 修复主界面进入 Space 的明显卡顿：Space 标题入口不再同步加载高分榜文件、LLM 配置、在线/本地词库 provider 或音频后端；高分榜只在打开高分榜或 GameOver 需要登记时读取，在线/本地奖励词 provider 只在奖励词预取或 fallback 需要时创建。主窗口的延迟资源预热队列补充了 Space 标题页/菜单页资源，让首屏进入更顺滑。
+- 修复主界面进入 Space 的明显卡顿：Space 标题入口不再同步加载高分榜文件、LLM 配置、在线/本地词库 provider 或音频后端；高分榜只在打开高分榜或 GameOver 需要登记时读取，奖励词 provider 改为非战斗 idle 预热或奖励流程按需使用。主窗口的延迟资源预热队列补充了 Space 标题页/菜单页资源，让首屏进入更顺滑。
 - 保持主启动性能优化策略：主窗口继续懒创建 Apple/Space 页面，先显示轻量主菜单，正式 app icon、logo、缩略图和字体细化延后应用；游戏 pixmap 通过 idle 分片逐张预热，避免启动后集中解码多张背景和精灵图造成 UI 瞬间卡顿。
 - 加快 Space 奖励词滚动速度：默认 `rewardWordSpeed` 从 118 调整到 132 scene pixels/s，奖励词在画面中移动稍快，降低提示词停留过久的拖沓感；命令行示例或显式配置仍可覆盖该速度，测试路径保持确定性。
 - 放宽奖励词默认长度上限：默认 `rewardWordMaximumLength` 从 8 调整为 10，使常见 API 输出如 `EXPERIMENT` 不会仅因 9-10 个字母被误判无效。归一化逻辑仍限制在 3 到 12 个字母之间，并要求纯英文字母。
@@ -47,7 +49,7 @@
 - 修复 cppcheck 可操作告警：曾出现的 `freopen_s()` 返回值未检查告警已经修复；当前 cppcheck 空报告表示 warning/performance/portability 检查没有发现可操作问题，而不是关闭了这几类检查。
 - 修正 Apple 准确率口径：准确率不再按 `success / (success + failure)` 计算，也不会因为玩家没有按键导致苹果掉落而下降；现在按用户有效输入计算，即正确命中次数 / 总有效字母输入次数。错误字母输入会进入分母并刷新统计栏，苹果掉落仍只影响失败数和失败上限。
 - 扩展最终技术文档：`TECHNICAL_DOC.md` 新增成果概览、画面渲染与缩放说明、LLM 配置说明、命令行测试示例、自动化质量保障说明和动态验收标准对照表；其中渲染章节解释 800x600 逻辑场景、`SceneGeometry` 等比缩放、HUD/按钮布局、精灵图裁剪和 DPI 自动验证；Space 实现栏目重新整理小节编号，补充奖励词领域设置、Random 领域轮转、在线 prompt 与本地 Wordbank 按领域过滤、奖励词横向渲染和异步预取/降级策略。
-- 完成动态验收复查：Release GUI 主菜单空闲采样 10 次，最大工作集约 36.38 MB、最大私有内存约 14.34 MB、CPU 采样增量为 0；启动性能脚本 5 轮最大 MainWindow 构造 11 ms、最大 first expose 94 ms，低于 200 ms 预算；Space CLI 样例 3/3 通过且 `networkEnabled: false`；重新运行 OpenCppCoverage 后非 UI 行覆盖率为 80.74%（3807/4715 lines）。
+- 完成动态验收复查：Release GUI 主菜单空闲采样 10 次，最大工作集约 36.38 MB、最大私有内存约 14.34 MB、CPU 采样增量为 0；启动性能脚本 5 轮最大 MainWindow 构造 11 ms、最大 first expose 94 ms，低于 200 ms 预算；Space CLI 样例 3/3 通过且 `networkEnabled: false`；重新运行 OpenCppCoverage 后非 UI 行覆盖率为 80.47%（3807/4731 lines）。
 - 完成最终金山代码规范复查：按跨平台路径分隔符、平台数据类型、Windows API 隔离、`constexpr` 常量、重复代码、超长函数、多线程变量、高危 C 函数、`NULL`/`nullptr`、中文硬编码、DPI 适配和无用代码等条目重新扫描 `src` 与 `tests/unit`。实际修复了高分榜、日志、翻译目录、LLM 配置候选路径和相关单测里的文件路径拼接，改用 `QDir::filePath()`/`QDir` 组合；qrc 路径、URL、include 路径和显示用比例字符串不属于本条路径拼接问题。
 - 同步常量规范收尾：将 `src` 和 `tests/unit` 中 namespace 作用域的基础类型常量从 `const int`、`const double`、`const char *` 等改为 `constexpr`。最终阶段没有强行把既有内部 `gs_` 常量统一改成大写命名，因为这属于大范围纯命名变更，风险主要是制造无意义 diff；如后续要求严格执行“非函数内部常量大写”，可单独做一次机械命名提交。
 - 复核跨平台 API 保留项：当前 Windows API 调用仅保留在 `Q_OS_WIN` 隔离代码中，包括 console subsystem 下的 `FreeConsole()`、窗口 native event 处理和测试控制台辅助；`MainWindow::nativeEvent(..., long *pResult)` 中的 `long *` 是 Qt5 虚函数签名要求，不能替换为固定宽度整型而不破坏 override。

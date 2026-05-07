@@ -67,10 +67,14 @@ private:
 	void requestRewardWord();
 	void requestLocalRewardWord();
 	void prefetchRewardWords();
+	void scheduleRewardProviderWarmup(int delayMilliseconds);
+	void warmUpRewardProviders();
 	bool ensureRemoteWordProvider();
 	bool ensureLocalWordProvider();
 	bool spawnCachedRewardWord();
 	void clearRewardWordCache();
+	void rememberRewardWord(const QString &word);
+	QStringList rewardWordExclusions() const;
 	bool rewardPrefetchRequestStillMatchesSettings() const;
 	void handleRemoteRewardWordReady(const QString &word);
 	void handleRemoteRewardWordFailed(const QString &reason);
@@ -90,6 +94,7 @@ private:
 	QTimer *m_pFrameTimer;
 	QTimer *m_pSpawnTimer;
 	QTimer *m_pRewardTimer;
+	QTimer *m_pRewardProviderWarmupTimer;
 	SiliconFlowWordProvider *m_pRemoteWordProvider;
 	LocalWordProvider *m_pLocalWordProvider;
 	QElapsedTimer m_elapsedTimer;
@@ -104,6 +109,7 @@ private:
 	WordProviderRequest m_pendingWordRequest;
 	WordProviderRequest m_pendingPrefetchRequest;
 	QStringList m_cachedRemoteRewardWords;
+	QStringList m_recentRewardWords;
 };
 
 } // namespace typegame

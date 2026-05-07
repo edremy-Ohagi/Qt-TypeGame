@@ -188,6 +188,7 @@ Apple 和 Space 的主画面都以 800x600 作为逻辑场景尺寸。模型中�
 - 成功数达到目标数量则过关。
 - 失败次数达到上限并完成破碎动画后游戏结束。
 - 准确率按用户输入统计，公式为 `正确输入次数 / 总有效字母输入次数 * 100%`。苹果自然掉落只增加失败数，不进入准确率分母。
+- 右下角绘制 `APPLE_BASKET` 篮子，篮内小苹果数量随成功数分 0-5 档增长，用于给玩家一个直观的过关进度反馈。
 
 ### 7.2 失败线与动画
 
@@ -281,6 +282,7 @@ HUD 显示分数、生命、速度等级和升级倒计时。倒计时归零后�
 - 主模型为 `THUDM/GLM-4-9B-0414`。
 - fallback 模型为 `Qwen/Qwen3-8B`。
 - 提示词会限制领域和单词长度，领域来自 Space 设置页或 Random 轮转出的具体领域。
+- 提示词会附带最近已经出现过的奖励词黑名单，要求模型避开这些词，降低 `INFLATION`、`PROFIT` 等高频词反复返回的概率。
 - 返回结果会去掉 `<think>`、标签、标点、`word:` 等包装，再进行纯字母和长度校验。
 
 降级路径：
@@ -291,9 +293,11 @@ HUD 显示分数、生命、速度等级和升级倒计时。倒计时归零后�
 
 异步策略：
 
-- 战斗开始时不立即构造在线 provider，也不立即发起 HTTPS 请求，避免开局帧卡顿。
+- 进入 Space 后，控制器会延迟预热本地 Wordbank provider；如果仍处于标题、暂停或 GameOver 等非战斗状态，也会预热 SiliconFlow provider 配置，避免第一次奖励词触发时才加载词库或构造网络对象。
+- 战斗开始时不立即发起 HTTPS 请求，避免开局帧卡顿。
 - 控制器在后台预取少量远端词；需要显示奖励词时先消费远端缓存，缓存为空就立即使用本地 fallback。
 - 远端词迟到时，如果当前场景和设置仍匹配就进入缓存；如果游戏已经结束、奖励模式关闭或领域变化，则忽略旧结果。
+- 控制器保留最近 24 个已经显示过的奖励词，本地 Wordbank 和远端 LLM 请求都会排除这些词；重开游戏不会清空该历史，减少同一游玩会话中反复出现相同奖励词。
 
 输入仲裁：
 
@@ -312,7 +316,7 @@ GameOver 后，如果当前分数能进入前九名，会提示输入名字。�
 - `MainWindow` 初始只创建主菜单，不立即构造 Apple/Space 完整页面。
 - 主菜单先显示轻量 UI，正式图标、logo、缩略图和字体细化延迟 100 ms 补全。
 - 游戏 pixmap 通过 idle 队列逐张预热，而不是启动时一次性解码全部资源。
-- Space 标题页不立即加载高分榜、LLM 配置、Wordbank 或音频后端。
+- Space 标题页不在进入瞬间同步加载高分榜、LLM 配置、Wordbank 或音频后端；奖励词 provider 会在非战斗 idle 时间延迟预热。
 - 点击 Space Start 后不立即远端预取奖励词。
 - Space 音频只在标题、暂停、GameOver 等非战斗状态分片预热，Playing 帧路径不创建音频对象。
 
@@ -409,7 +413,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 - cppcheck 无 warning/performance/portability 可操作输出。
 - Apple CLI 样例 3/3 通过。
 - Space CLI 样例 3/3 通过，且 `networkEnabled: false`。
-- OpenCppCoverage 非 UI 行覆盖率为 80.74%（3807/4715 lines），超过 80% 要求。
+- OpenCppCoverage 非 UI 行覆盖率为 80.47%（3807/4731 lines），超过 80% 要求。
 - 最终代码规范复查已完成：跨平台路径拼接改为 `QDir::filePath()` 等 Qt 路径 API；基础类型常量优先使用 `constexpr`；未发现高危 C 函数、`NULL`、中文硬编码字符串、超过 500 行函数或未受保护的共享线程变量；保留的 Windows API 均由 `Q_OS_WIN` 隔离，其中 `nativeEvent(..., long *pResult)` 是 Qt5 override 签名要求。
 
 动态验收标准对照：
@@ -420,7 +424,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 | 是否崩溃、卡死 | GUI 可启动并正常关闭；CTest 10/10 通过；Apple/Space CLI 均 3/3 通过 | 当前自动化与动态检查未发现崩溃或卡死 |
 | 兼容性与健壮性 | 资源 fallback、非法 JSON、缺失输入、输出失败、DPI/分辨率、Qt5 环境解析、`Q_OS_WIN` 隔离均有测试或脚本覆盖 | 满足当前项目验收范围 |
 | 启动性能 | 启动性能脚本 5 轮：最大 MainWindow 构造 11 ms，最大 first expose 94 ms，低于 200 ms 预算 | 达标 |
-| 单元测试与覆盖率 | Qt Test/CTest 全量 10/10；OpenCppCoverage 非 UI 行覆盖率 80.74%（3807/4715） | 超过 80% 要求 |
+| 单元测试与覆盖率 | Qt Test/CTest 全量 10/10；OpenCppCoverage 非 UI 行覆盖率 80.47%（3807/4731） | 超过 80% 要求 |
 | 命令行测试 | `typegame.exe apple --test ...` 和 `typegame.exe space --test ...` 均输出 3/3 passed；Space 明确 `networkEnabled: false` | 达标 |
 
 ## 13. 已知限制
@@ -444,7 +448,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ### 拯救苹果
 
 苹果从屏幕上方下落，输入对应字母即可消掉。失败阈值为场景高度的 70%，超出后进入破碎动画。
-
+另，最终完成版于右下角增加了显示进度的苹果篮子。
 | 空闲等待 | 游戏运行中 |
 | --- | --- |
 | ![空闲等待](docs/screenshots/apple_idle.png) | ![游戏运行中](docs/screenshots/apple_running.png) |

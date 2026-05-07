@@ -468,15 +468,26 @@ QByteArray BuildRequestBody(const SiliconFlowConfig &config, const WordProviderR
 	const QString &model)
 {
 	QJsonArray messages;
+	const QStringList excludedWords = NormalizedExcludedWords(request.excludedWords, request.maximumLength);
+	QString prompt = QStringLiteral("Return one common lowercase English word about %1. "
+		"Rules: output exactly one word; match regex ^[a-z]{3,%2}$; "
+		"no punctuation; no explanation; avoid proper nouns and hyphenated words.")
+		.arg(RewardDomainPromptName(request.domain))
+		.arg(request.maximumLength);
+	if (!excludedWords.isEmpty())
+	{
+		QStringList lowercaseExcludedWords;
+		for (int index = 0; index < excludedWords.size() && index < 16; ++index)
+		{
+			lowercaseExcludedWords.append(excludedWords.at(index).toLower());
+		}
+		prompt.append(QStringLiteral(" Do not return any of these recently used words: %1.")
+			.arg(lowercaseExcludedWords.join(QStringLiteral(", "))));
+	}
 
 	QJsonObject userMessage;
 	userMessage.insert(QStringLiteral("role"), QStringLiteral("user"));
-	userMessage.insert(QStringLiteral("content"),
-		QStringLiteral("Return one common lowercase English word about %1. "
-			"Rules: output exactly one word; match regex ^[a-z]{3,%2}$; "
-			"no punctuation; no explanation; avoid proper nouns and hyphenated words.")
-			.arg(RewardDomainPromptName(request.domain))
-			.arg(request.maximumLength));
+	userMessage.insert(QStringLiteral("content"), prompt);
 	messages.append(userMessage);
 
 	QJsonObject root;

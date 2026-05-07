@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPixmap>
+#include <QPointF>
 #include <QPushButton>
 #include <QRect>
 #include <QRectF>
@@ -42,6 +43,11 @@ namespace {
 constexpr int gs_backgroundWidth = 800;
 constexpr int gs_backgroundHeight = 600;
 constexpr int gs_statsMargin = 16;
+constexpr double gs_basketX = 598.0;
+constexpr double gs_basketY = 444.0;
+constexpr double gs_basketWidth = 180.0;
+constexpr double gs_basketHeight = 135.0;
+constexpr double gs_basketAppleSize = 34.0;
 constexpr double gs_breakPauseSeconds = 0.20;
 constexpr double gs_breakAnimationSeconds = 0.70;
 
@@ -51,11 +57,68 @@ struct ButtonSlot
 	int y;
 };
 
-const ButtonSlot gs_startButtonSlot = {198, 523};
-const ButtonSlot gs_settingsButtonSlot = {150, 553};
-const ButtonSlot gs_pauseButtonSlot = {118, 514};
-const ButtonSlot gs_endButtonSlot = {163, 483};
-const ButtonSlot gs_exitButtonSlot = {18, 532};
+constexpr ButtonSlot gs_startButtonSlot = {198, 523};
+constexpr ButtonSlot gs_settingsButtonSlot = {150, 553};
+constexpr ButtonSlot gs_pauseButtonSlot = {118, 514};
+constexpr ButtonSlot gs_endButtonSlot = {163, 483};
+constexpr ButtonSlot gs_exitButtonSlot = {18, 532};
+
+int BasketAppleCount(const AppleModel &model)
+{
+	const int targetCount = qMax(1, model.settings().targetSuccessCount);
+	const int successCount = qMax(0, model.successCount());
+	if (successCount <= 0)
+	{
+		return 0;
+	}
+
+	return qBound(1, (successCount * 5 + targetCount - 1) / targetCount, 5);
+}
+
+void PaintBasket(QPainter *pPainter, const AppleModel &model, const QRectF &sceneRect, double sceneScale)
+{
+	if (pPainter == nullptr)
+	{
+		return;
+	}
+
+	const ResourceService &resourceService = ResourceService::instance();
+	const QRectF basketRect = SceneGeometry::scaledRect(sceneRect, sceneScale, gs_basketX, gs_basketY,
+		gs_basketWidth, gs_basketHeight);
+	const int appleCount = BasketAppleCount(model);
+	if (appleCount > 0)
+	{
+		const QPixmap smallApplePixmap = resourceService.pixmap(ResourceId::AppleSmall);
+		if (!smallApplePixmap.isNull())
+		{
+			static const QPointF s_appleSlots[] = {
+				QPointF(50.0, 55.0),
+				QPointF(76.0, 45.0),
+				QPointF(102.0, 55.0),
+				QPointF(65.0, 69.0),
+				QPointF(92.0, 70.0)
+			};
+			const QSize appleSize(qMax(1, static_cast<int>(gs_basketAppleSize * sceneScale)),
+				qMax(1, static_cast<int>(gs_basketAppleSize * sceneScale)));
+			const QPixmap scaledApplePixmap = smallApplePixmap.scaled(appleSize, Qt::KeepAspectRatio,
+				Qt::SmoothTransformation);
+			const int slotCount = static_cast<int>(sizeof(s_appleSlots) / sizeof(QPointF));
+			for (int index = 0; index < appleCount && index < slotCount; ++index)
+			{
+				const QPointF slot = s_appleSlots[index];
+				const QRectF appleRect(basketRect.left() + slot.x() * sceneScale,
+					basketRect.top() + slot.y() * sceneScale, scaledApplePixmap.width(), scaledApplePixmap.height());
+				pPainter->drawPixmap(appleRect.toRect(), scaledApplePixmap);
+			}
+		}
+	}
+
+	const QPixmap basketPixmap = resourceService.pixmap(ResourceId::AppleBasket);
+	if (!basketPixmap.isNull())
+	{
+		pPainter->drawPixmap(basketRect.toRect(), basketPixmap);
+	}
+}
 
 class AppleSettingsDialog : public QDialog
 {
@@ -248,13 +311,14 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 	}
 
 	const AppleModel &model = m_pController->model();
+	const double sceneScale = SceneGeometry::sceneScaleForRect(sceneRect, gs_backgroundWidth);
 
 	if (model.state() != AppleGameState::Playing)
 	{
+		PaintBasket(&painter, model, sceneRect, sceneScale);
 		return;
 	}
 
-	const double sceneScale = SceneGeometry::sceneScaleForRect(sceneRect, gs_backgroundWidth);
 	const int appleSize = m_pController->appleDrawSize();
 	const int scaledAppleSize = qMax(1, static_cast<int>(appleSize * sceneScale));
 	const QPixmap applePixmap = ResourceService::instance().pixmap(ResourceId::AppleNormal)
@@ -293,6 +357,8 @@ void AppleView::paintEvent(QPaintEvent *pEvent)
 				QString(apple.letter));
 		}
 	}
+
+	PaintBasket(&painter, model, sceneRect, sceneScale);
 }
 
 void AppleView::keyPressEvent(QKeyEvent *pEvent)
