@@ -128,6 +128,7 @@ void AppleController::endGame()
 
 bool AppleController::handleKey(QChar letter)
 {
+	const int previousInputCount = m_model.totalInputCount();
 	const bool matched = m_model.matchLetter(letter);
 	if (matched && m_model.state() == AppleGameState::End)
 	{
@@ -137,7 +138,7 @@ bool AppleController::handleKey(QChar letter)
 		return matched;
 	}
 
-	if (matched)
+	if (matched || m_model.totalInputCount() != previousInputCount)
 	{
 		emit sceneChanged();
 	}

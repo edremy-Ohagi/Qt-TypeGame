@@ -73,6 +73,7 @@ public:
 	const QVector<AppleEntity> &apples() const;
 	int successCount() const;
 	int failureCount() const;
+	int totalInputCount() const;
 	double accuracy() const;
 	double failureThreshold(int sceneHeight) const;
 
@@ -90,6 +91,7 @@ private:
 	QVector<AppleEntity> m_apples;
 	int m_successCount;
 	int m_failureCount;
+	int m_totalInputCount;
 	int m_nextAppleId;
 };
 

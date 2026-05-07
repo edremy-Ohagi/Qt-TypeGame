@@ -72,6 +72,7 @@ AppleModel::AppleModel(const AppleSettings &settings)
 	, m_apples()
 	, m_successCount(0)
 	, m_failureCount(0)
+	, m_totalInputCount(0)
 	, m_nextAppleId(1)
 {
 	m_settings.normalize();
@@ -94,6 +95,7 @@ void AppleModel::reset()
 	m_apples.clear();
 	m_successCount = 0;
 	m_failureCount = 0;
+	m_totalInputCount = 0;
 	m_nextAppleId = 1;
 }
 
@@ -138,15 +140,19 @@ int AppleModel::failureCount() const
 	return m_failureCount;
 }
 
+int AppleModel::totalInputCount() const
+{
+	return m_totalInputCount;
+}
+
 double AppleModel::accuracy() const
 {
-	const int totalCount = m_successCount + m_failureCount;
-	if (totalCount <= 0)
+	if (m_totalInputCount <= 0)
 	{
 		return 0.0;
 	}
 
-	return (static_cast<double>(m_successCount) / static_cast<double>(totalCount)) * 100.0;
+	return (static_cast<double>(m_successCount) / static_cast<double>(m_totalInputCount)) * 100.0;
 }
 
 double AppleModel::failureThreshold(int sceneHeight) const
@@ -210,6 +216,12 @@ bool AppleModel::matchLetter(QChar letter)
 	}
 
 	const QChar normalizedLetter = letter.toUpper();
+	if (!IsGameLetter(normalizedLetter))
+	{
+		return false;
+	}
+
+	++m_totalInputCount;
 	for (int index = 0; index < m_apples.size(); ++index)
 	{
 		if (m_apples.at(index).state == AppleEntityState::Falling && m_apples.at(index).letter == normalizedLetter)

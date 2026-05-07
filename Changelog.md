@@ -45,6 +45,7 @@
 - 更新 LLM 相关文档和验收说明：`.User/llm-docs/PROJECT_BRIEF.md`、`LLM_RULES.md`、`ARCHITECTURE.md`、`ACCEPTANCE_CRITERIA.md` 与 `TASKS.md` 已同步当前交付模型和 fallback 策略，避免文档继续指向旧的 `Qwen/Qwen3.5-4B` 或早期 DeepSeek 候选模型。
 - 完成 P1 Quality 收尾项：`config/apple_test_output.example.json` 和 `config/space_test_output.example.json` 已通过 Release 命令行测试生成并纳入示例；`scripts/run_cppcheck.ps1` 使用 cppcheck 2.19.0 覆盖 `src` 与 `tests/unit` 的 warning/performance/portability 检查，脚本用显式 Qt 兼容宏处理 `QT_VERSION_CHECK` 和 `private slots:` 解析噪声，不再靠文件级 suppress 掩盖真实 warning。
 - 修复 cppcheck 可操作告警：曾出现的 `freopen_s()` 返回值未检查告警已经修复；当前 cppcheck 空报告表示 warning/performance/portability 检查没有发现可操作问题，而不是关闭了这几类检查。
+- 修正 Apple 准确率口径：准确率不再按 `success / (success + failure)` 计算，也不会因为玩家没有按键导致苹果掉落而下降；现在按用户有效输入计算，即正确命中次数 / 总有效字母输入次数。错误字母输入会进入分母并刷新统计栏，苹果掉落仍只影响失败数和失败上限。
 - 完成最终金山代码规范复查：按跨平台路径分隔符、平台数据类型、Windows API 隔离、`constexpr` 常量、重复代码、超长函数、多线程变量、高危 C 函数、`NULL`/`nullptr`、中文硬编码、DPI 适配和无用代码等条目重新扫描 `src` 与 `tests/unit`。实际修复了高分榜、日志、翻译目录、LLM 配置候选路径和相关单测里的文件路径拼接，改用 `QDir::filePath()`/`QDir` 组合；qrc 路径、URL、include 路径和显示用比例字符串不属于本条路径拼接问题。
 - 同步常量规范收尾：将 `src` 和 `tests/unit` 中 namespace 作用域的基础类型常量从 `const int`、`const double`、`const char *` 等改为 `constexpr`。最终阶段没有强行把既有内部 `gs_` 常量统一改成大写命名，因为这属于大范围纯命名变更，风险主要是制造无意义 diff；如后续要求严格执行“非函数内部常量大写”，可单独做一次机械命名提交。
 - 复核跨平台 API 保留项：当前 Windows API 调用仅保留在 `Q_OS_WIN` 隔离代码中，包括 console subsystem 下的 `FreeConsole()`、窗口 native event 处理和测试控制台辅助；`MainWindow::nativeEvent(..., long *pResult)` 中的 `long *` 是 Qt5 虚函数签名要求，不能替换为固定宽度整型而不破坏 override。
@@ -152,7 +153,7 @@
 - 实现输入匹配：按下字母键时仅匹配 Falling 状态的苹果；匹配成功会移除苹果、增加成功数；错误输入不移除苹果，也不改变成功/失败统计。
 - 实现失败线规则：失败阈值为当前 Apple 背景逻辑高度的 70%，模型中常量为 `0.70`；苹果达到阈值后计失败，并进入 Breaking 状态。
 - 实现红线停顿和碎裂动画：苹果触及失败线后先停在红线位置，随后显示坏苹果图并淡出/放大；模型中碎裂生命周期为 0.70 秒，视图中前 0.20 秒保持正常苹果停顿。
-- 实现成功/失败统计和准确率：`accuracy = success / (success + failure) * 100%`，无输入/失败时返回 0。
+- 实现成功/失败统计和准确率：当前最终口径为 `accuracy = correctInputs / totalInputs * 100%`，无有效输入时返回 0；失败数只表示苹果掉落次数，不参与准确率分母。
 - 实现过关/失败结束：成功数达到目标数量进入 End 并弹出过关结果；失败次数达到失败上限后等待碎裂动画结束再进入 End 并弹出失败结果。
 - 实现设置弹窗：支持等级、最大苹果数、过关数、失败数、音效开关；等级、最大苹果数、过关数和失败数均使用滑块+数字框双向同步输入；过关数限制为 10-1000，失败数限制为 5-50，最大可见苹果限制为 1-5，等级限制为 1-10。
 - 实现设置确认后的流程：设置变更后询问是否立即重开；选择立即重开会按新配置开始新游戏；打开设置期间若游戏正在进行会自动暂停，取消立即重开时本局继续使用旧配置，新配置保存为下一局游戏生效。

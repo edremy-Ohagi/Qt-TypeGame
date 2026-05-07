@@ -304,9 +304,11 @@ void AppleView::keyPressEvent(QKeyEvent *pEvent)
 	}
 
 	const QString text = pEvent->text();
-	if (text.size() == 1 && text.at(0).isLetter())
+	const QChar typedLetter = text.size() == 1 ? text.at(0).toUpper() : QChar();
+	const ushort typedCode = typedLetter.unicode();
+	if (typedCode >= 'A' && typedCode <= 'Z')
 	{
-		if (m_pController->handleKey(text.at(0)))
+		if (m_pController->handleKey(typedLetter))
 		{
 			playInputSound();
 		}

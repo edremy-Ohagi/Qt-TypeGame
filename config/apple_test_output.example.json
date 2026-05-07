@@ -39,9 +39,9 @@
             "successCount": 10
         },
         {
-            "accuracy": 100,
+            "accuracy": 83.33333333333334,
             "comparison": {
-                "accuracy": "100.0/100.0",
+                "accuracy": "83.3/83.3",
                 "correctInputs": "10/10",
                 "failure": "0/0",
                 "success": "10/10",

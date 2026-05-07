@@ -21,7 +21,7 @@ TypeGame 是一个基于 Qt5/C++ 的桌面打字训练游戏，最终交付程�
 | 测试框架 | Qt Test + CTest |
 | 可选工具 | cppcheck、OpenCppCoverage |
 
-项目必须使用 Qt5。上传版 `build_win.bat` 不写死本机 Qt 路径，而是从 `Qt5_DIR`、`QTDIR`、`CMAKE_PREFIX_PATH` 或 PATH 中的 Qt5 `qmake` 解析 Qt5。若机器默认 Qt 是 Qt6，脚本会明确拒绝误用 Qt6。
+项目必须使用 金山提供的 Qt5。最终上传的 `build_win.bat` 不写死本机 Qt 路径，而是从 `Qt5_DIR`、`QTDIR`、`CMAKE_PREFIX_PATH` 或 PATH 中的 Qt5 `qmake` 解析 Qt5。若机器默认 Qt 是 Qt6，脚本会明确拒绝误用 Qt6。
 
 ## 3. 构建方式
 
@@ -55,8 +55,6 @@ build\vs2019-x64\Release\typegame.exe
 
 `build*/`、`.sln`、`.vcxproj`、`Debug*/`、`Release*/` 属于生成文件，不应提交。
 
-> 脚本会尝试解析多个Qt的路径，具体的可见仓库内的Readme.md的构建说明。
-
 ## 4. 总体架构
 
 项目采用 MVC 加共享 common 模块。
@@ -79,7 +77,7 @@ build\vs2019-x64\Release\typegame.exe
 
 模型层负责规则和状态，不依赖 QWidget。
 
-- `AppleModel` 管理苹果实体、成功/失败、准确率、失败线、过关失败状态。
+- `AppleModel` 管理苹果实体、成功/失败、有效输入准确率、失败线、过关失败状态。
 - `SpaceModel` 管理敌机、子弹、自机、生命、分数、难度、奖励词输入状态。
 
 控制器层负责流程推进和外部输入。
@@ -299,7 +297,7 @@ Space 输入 JSON 支持确定性字母、本地奖励词、设置、场景、�
 - 与 GUI 共用模型逻辑，能验证核心规则。
 - 输出 JSON 可作为作业验收证据。
 
-## 12. 自动化验证
+## 12. 单测
 
 单元测试指 `tests/unit` 下的 Qt Test 自动化测试。测试代码不通过人工操作界面，而是直接调用 Apple/Space 的 Model、命令行 runner 和 common 工具类，因此可以在提交前稳定验证核心规则。
 
@@ -341,7 +339,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ## 13. 已知限制
 
 - 当前 `typegame.exe` 使用 console subsystem，便于命令行测试输出和退出码；从资源管理器打开时可能看到短暂控制台窗口。
-- 本提交按演示要求内置开发者 SiliconFlow API key；如果该 key 失效或被移除，会使用本地 Wordbank。
+- 本提交内置开发者 SiliconFlow API key；如果该 key 失效或被移除，会使用本地 Wordbank。
 - Space 如果非常快点击 Start，第一局可能先无音效，直到后续非战斗状态完成音频预热。这是为了优先保证战斗画面不卡顿。
 
 

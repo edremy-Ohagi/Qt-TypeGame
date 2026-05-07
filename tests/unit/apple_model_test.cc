@@ -173,17 +173,28 @@ void AppleModelTest::countsSuccessAndAccuracy()
 	QVERIFY(model.matchLetter(QChar('c')));
 	QCOMPARE(model.successCount(), 1);
 	QCOMPARE(model.failureCount(), 0);
+	QCOMPARE(model.totalInputCount(), 2);
+	QVERIFY(qAbs(model.accuracy() - 50.0) < 0.001);
 	QCOMPARE(model.state(), AppleGameState::Playing);
 
-	for (ushort code = 'D'; code <= 'L'; ++code)
+	QVERIFY(model.spawnApple(20.0, 0.0, 700.0, QChar('D')));
+	QVERIFY(model.advance(1.0, 1000));
+	QVERIFY(model.spawnApple(30.0, 0.0, 700.0, QChar('E')));
+	QVERIFY(model.advance(1.0, 1000));
+	QCOMPARE(model.failureCount(), 2);
+	QCOMPARE(model.totalInputCount(), 2);
+	QVERIFY(qAbs(model.accuracy() - 50.0) < 0.001);
+
+	for (ushort code = 'G'; code <= 'O'; ++code)
 	{
 		const QChar letter(code);
 		QVERIFY(model.spawnApple(10.0, 0.0, 20.0, letter));
 		QVERIFY(model.matchLetter(letter));
 	}
 	QCOMPARE(model.successCount(), 10);
+	QCOMPARE(model.totalInputCount(), 11);
 	QCOMPARE(model.state(), AppleGameState::End);
-	QCOMPARE(model.accuracy(), 100.0);
+	QVERIFY(qAbs(model.accuracy() - (10.0 / 11.0 * 100.0)) < 0.001);
 }
 
 void AppleModelTest::countsFailuresAtSeventyPercentHeight()
@@ -200,6 +211,7 @@ void AppleModelTest::countsFailuresAtSeventyPercentHeight()
 	QVERIFY(model.advance(1.0, 1000));
 	QCOMPARE(model.failureCount(), 1);
 	QCOMPARE(model.successCount(), 0);
+	QCOMPARE(model.totalInputCount(), 0);
 	QCOMPARE(model.state(), AppleGameState::Playing);
 	QCOMPARE(model.accuracy(), 0.0);
 	QCOMPARE(model.apples().size(), 1);
@@ -405,6 +417,7 @@ void AppleModelTest::replaysScriptedAppleInputs()
 	const QJsonObject comparison = round.value(QStringLiteral("comparison")).toObject();
 	QCOMPARE(comparison.value(QStringLiteral("correctInputs")).toString(), QStringLiteral("1/1"));
 	QCOMPARE(comparison.value(QStringLiteral("wrongInputs")).toString(), QStringLiteral("1/1"));
+	QCOMPARE(comparison.value(QStringLiteral("accuracy")).toString(), QStringLiteral("50.0/50.0"));
 }
 
 void AppleModelTest::reportsOutputWriteFailure()

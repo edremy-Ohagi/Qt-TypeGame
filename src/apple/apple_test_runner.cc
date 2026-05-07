@@ -92,15 +92,15 @@ QString RatioString(int actual, int expected)
 	return QStringLiteral("%1/%2").arg(actual).arg(expected);
 }
 
-double AccuracyForCounts(int successCount, int failureCount)
+double AccuracyForInputs(int correctInputs, int wrongInputs)
 {
-	const int totalCount = successCount + failureCount;
+	const int totalCount = correctInputs + wrongInputs;
 	if (totalCount <= 0)
 	{
 		return 0.0;
 	}
 
-	return (static_cast<double>(successCount) / static_cast<double>(totalCount)) * 100.0;
+	return (static_cast<double>(correctInputs) / static_cast<double>(totalCount)) * 100.0;
 }
 
 QString AccuracyRatioString(double actualAccuracy, double expectedAccuracy)
@@ -395,7 +395,7 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 	{
 		result.expectedSuccessCount = result.expectedCorrectInputs;
 		result.expectedFailureCount = result.failureCount;
-		result.expectedAccuracy = AccuracyForCounts(result.expectedSuccessCount, result.expectedFailureCount);
+		result.expectedAccuracy = AccuracyForInputs(result.expectedCorrectInputs, result.expectedWrongInputs);
 		result.passed = result.correctInputs == result.expectedCorrectInputs
 			&& result.wrongInputs == result.expectedWrongInputs
 			&& result.successCount == result.expectedSuccessCount;
@@ -420,7 +420,7 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 		result.expectedCorrectInputs = qMax(0, generatedInputCount - expectedWrongInputs);
 		result.expectedSuccessCount = result.correctInputs;
 		result.expectedFailureCount = result.failureCount;
-		result.expectedAccuracy = AccuracyForCounts(result.expectedSuccessCount, result.expectedFailureCount);
+		result.expectedAccuracy = AccuracyForInputs(result.expectedCorrectInputs, result.expectedWrongInputs);
 		result.passed = result.successCount >= config.settings.targetSuccessCount
 			&& qAbs(result.wrongInputs - expectedWrongInputs) <= toleratedDelta;
 	}
@@ -430,7 +430,7 @@ RoundResult RunRound(const AppleRunnerConfig &config, TestRoundMode mode, int ro
 		result.expectedWrongInputs = result.wrongInputs;
 		result.expectedSuccessCount = 0;
 		result.expectedFailureCount = result.failureCount;
-		result.expectedAccuracy = AccuracyForCounts(result.expectedSuccessCount, result.expectedFailureCount);
+		result.expectedAccuracy = AccuracyForInputs(result.expectedCorrectInputs, result.expectedWrongInputs);
 		result.passed = result.successCount == 0 && result.correctInputs == 0 && result.wrongInputs > 0
 			&& result.failureCount > 0;
 	}
