@@ -10,18 +10,18 @@ namespace typegame {
 namespace {
 
 const QSize gs_referenceDialogSize(454, 314);
-const int gs_labelX = 70;
-const int gs_labelWidth = 152;
-const int gs_controlHeight = 24;
-const int gs_sliderX = 230;
-const int gs_sliderWidth = 146;
-const int gs_spinBoxX = 382;
-const int gs_spinBoxWidth = 58;
-const int gs_spinBoxHeight = 22;
-const int gs_okButtonX = 185;
-const int gs_cancelButtonX = 276;
-const int gs_defaultButtonX = 367;
-const int gs_buttonY = 266;
+constexpr int gs_labelX = 70;
+constexpr int gs_labelWidth = 152;
+constexpr int gs_controlHeight = 24;
+constexpr int gs_sliderX = 230;
+constexpr int gs_sliderWidth = 146;
+constexpr int gs_spinBoxX = 382;
+constexpr int gs_spinBoxWidth = 58;
+constexpr int gs_spinBoxHeight = 22;
+constexpr int gs_okButtonX = 185;
+constexpr int gs_cancelButtonX = 276;
+constexpr int gs_defaultButtonX = 367;
+constexpr int gs_buttonY = 266;
 
 } // namespace
 

@@ -1,5 +1,6 @@
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -413,7 +414,7 @@ void AppleModelTest::reportsOutputWriteFailure()
 
 	const QString inputFilePath = temporaryDir.filePath(QStringLiteral("apple_input.json"));
 	const QString blockedPath = temporaryDir.filePath(QStringLiteral("blocked"));
-	const QString outputFilePath = blockedPath + QStringLiteral("/apple_output.json");
+	const QString outputFilePath = QDir(blockedPath).filePath(QStringLiteral("apple_output.json"));
 	QVERIFY(WriteTextFile(inputFilePath, R"({
 		"letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ",
 		"settings": {

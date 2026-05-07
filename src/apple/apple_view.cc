@@ -39,11 +39,11 @@
 namespace typegame {
 namespace {
 
-const int gs_backgroundWidth = 800;
-const int gs_backgroundHeight = 600;
-const int gs_statsMargin = 16;
-const double gs_breakPauseSeconds = 0.20;
-const double gs_breakAnimationSeconds = 0.70;
+constexpr int gs_backgroundWidth = 800;
+constexpr int gs_backgroundHeight = 600;
+constexpr int gs_statsMargin = 16;
+constexpr double gs_breakPauseSeconds = 0.20;
+constexpr double gs_breakAnimationSeconds = 0.70;
 
 struct ButtonSlot
 {

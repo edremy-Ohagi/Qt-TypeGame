@@ -14,12 +14,12 @@
 namespace typegame {
 namespace {
 
-const int gs_sceneWidth = 800;
-const int gs_sceneHeight = 600;
-const int gs_appleDrawSize = 72;
-const int gs_minimumSpawnMargin = 20;
-const int gs_defaultTickMilliseconds = 50;
-const int gs_defaultInputIntervalMilliseconds = 250;
+constexpr int gs_sceneWidth = 800;
+constexpr int gs_sceneHeight = 600;
+constexpr int gs_appleDrawSize = 72;
+constexpr int gs_minimumSpawnMargin = 20;
+constexpr int gs_defaultTickMilliseconds = 50;
+constexpr int gs_defaultInputIntervalMilliseconds = 250;
 
 enum class TestRoundMode
 {

@@ -45,28 +45,28 @@
 namespace typegame {
 namespace {
 
-const int gs_backgroundWidth = 800;
-const int gs_backgroundHeight = 600;
-const int gs_hudMargin = 16;
-const int gs_spriteColumns = 3;
-const int gs_spriteRows = 4;
-const int gs_aircraftFrameCount = 11;
-const int gs_meteorFrameCount = 12;
-const int gs_shipFrameCount = 11;
-const int gs_animationTicksPerFrame = 5;
-const int gs_animationCycleTicks = gs_animationTicksPerFrame * gs_aircraftFrameCount * gs_meteorFrameCount;
-const int gs_explosionColumns = 3;
-const int gs_explosionRows = 3;
-const int gs_explosionFrameCount = 9;
-const double gs_explosionDurationSeconds = 0.56;
-const double gs_highScoreTextX = 250.0;
-const double gs_highScoreFirstRowY = 153.0;
-const double gs_highScoreRowHeight = 36.0;
-const double gs_highScoreRowTextHeight = 34.0;
-const int gs_enemySpawnSoundCooldownMilliseconds = 5000;
-const int gs_audioWarmupInitialDelayMilliseconds = 180;
-const int gs_audioWarmupStepDelayMilliseconds = 90;
-const int gs_audioWarmupStepCount = 6;
+constexpr int gs_backgroundWidth = 800;
+constexpr int gs_backgroundHeight = 600;
+constexpr int gs_hudMargin = 16;
+constexpr int gs_spriteColumns = 3;
+constexpr int gs_spriteRows = 4;
+constexpr int gs_aircraftFrameCount = 11;
+constexpr int gs_meteorFrameCount = 12;
+constexpr int gs_shipFrameCount = 11;
+constexpr int gs_animationTicksPerFrame = 5;
+constexpr int gs_animationCycleTicks = gs_animationTicksPerFrame * gs_aircraftFrameCount * gs_meteorFrameCount;
+constexpr int gs_explosionColumns = 3;
+constexpr int gs_explosionRows = 3;
+constexpr int gs_explosionFrameCount = 9;
+constexpr double gs_explosionDurationSeconds = 0.56;
+constexpr double gs_highScoreTextX = 250.0;
+constexpr double gs_highScoreFirstRowY = 153.0;
+constexpr double gs_highScoreRowHeight = 36.0;
+constexpr double gs_highScoreRowTextHeight = 34.0;
+constexpr int gs_enemySpawnSoundCooldownMilliseconds = 5000;
+constexpr int gs_audioWarmupInitialDelayMilliseconds = 180;
+constexpr int gs_audioWarmupStepDelayMilliseconds = 90;
+constexpr int gs_audioWarmupStepCount = 6;
 
 void DrawScaledPixmap(QPainter *pPainter, ResourceId resourceId, const QRectF &targetRect)
 {

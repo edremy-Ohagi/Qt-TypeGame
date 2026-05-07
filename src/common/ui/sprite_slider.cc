@@ -11,10 +11,10 @@
 namespace typegame {
 namespace {
 
-const int gs_sliderHandleFrameCount = 2;
-const int gs_sliderNormalFrame = 0;
-const int gs_sliderPressedFrame = 1;
-const int gs_minimumHorizontalWidth = 120;
+constexpr int gs_sliderHandleFrameCount = 2;
+constexpr int gs_sliderNormalFrame = 0;
+constexpr int gs_sliderPressedFrame = 1;
+constexpr int gs_minimumHorizontalWidth = 120;
 const QSize gs_fallbackHandleSize(11, 23);
 
 } // namespace

@@ -35,11 +35,11 @@ void ConfigureHighDpiForCompatTest()
 namespace {
 
 const int MAIN_WINDOW_CONSTRUCTION_BUDGET_MS = 200;
-const int FIRST_EXPOSE_BUDGET_MS = 200;
-const int RESOURCE_LOAD_BUDGET_MS = 1500;
-const int DEFERRED_MENU_COMPLETION_TIMEOUT_MS = 1000;
-const char *gs_menuImageResourceIdProperty = "menuImageResourceId";
-const char *gs_menuThumbnailResourceIdProperty = "menuThumbnailResourceId";
+constexpr int FIRST_EXPOSE_BUDGET_MS = 200;
+constexpr int RESOURCE_LOAD_BUDGET_MS = 1500;
+constexpr int DEFERRED_MENU_COMPLETION_TIMEOUT_MS = 1000;
+constexpr const char *gs_menuImageResourceIdProperty = "menuImageResourceId";
+constexpr const char *gs_menuThumbnailResourceIdProperty = "menuThumbnailResourceId";
 
 QVector<ResourceId> ImageResourceIds()
 {

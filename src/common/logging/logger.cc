@@ -109,7 +109,7 @@ QString Logger::logFilePath()
 	QString basePath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 	if (basePath.isEmpty())
 	{
-		basePath = QDir::tempPath() + QStringLiteral("/TypeGame");
+		basePath = QDir(QDir::tempPath()).filePath(QStringLiteral("TypeGame"));
 	}
 
 	return QDir(basePath).filePath(QStringLiteral("typegame.log"));

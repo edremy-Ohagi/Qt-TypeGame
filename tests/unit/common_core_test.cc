@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include <QDir>
 #include <QFile>
 #include <QJsonObject>
 #include <QStringList>
@@ -130,7 +131,8 @@ void CommonCoreTest::jsonConfigReadsWritesAndFiltersSharedValues()
 	QJsonObject outputObject;
 	outputObject.insert(QStringLiteral("ok"), true);
 	QStringList errors;
-	const QString outputPath = temporaryDir.filePath(QStringLiteral("nested/output.json"));
+	const QString outputPath = QDir(temporaryDir.filePath(QStringLiteral("nested"))).filePath(
+		QStringLiteral("output.json"));
 	QVERIFY(JsonConfig::writeObjectFile(outputPath, outputObject, &errors));
 	QVERIFY(errors.isEmpty());
 	QVERIFY(QFile::exists(outputPath));

@@ -3,7 +3,7 @@
 namespace typegame {
 namespace {
 
-const int gs_letterCandidateCount = 5;
+constexpr int gs_letterCandidateCount = 5;
 
 } // namespace
 

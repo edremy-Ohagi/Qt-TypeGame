@@ -336,6 +336,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 - Apple CLI 样例 3/3 通过。
 - Space CLI 样例 3/3 通过，且 `networkEnabled: false`。
 - OpenCppCoverage 非 UI 行覆盖率为 80.74%（3797/4703 lines），超过 80% 要求。
+- 最终代码规范复查已完成：跨平台路径拼接改为 `QDir::filePath()` 等 Qt 路径 API；基础类型常量优先使用 `constexpr`；未发现高危 C 函数、`NULL`、中文硬编码字符串、超过 500 行函数或未受保护的共享线程变量；保留的 Windows API 均由 `Q_OS_WIN` 隔离，其中 `nativeEvent(..., long *pResult)` 是 Qt5 override 签名要求。
 
 ## 13. 已知限制
 

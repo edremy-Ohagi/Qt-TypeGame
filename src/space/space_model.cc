@@ -9,38 +9,38 @@
 namespace typegame {
 namespace {
 
-const int gs_minimumUpgradeIntervalSeconds = 5;
-const int gs_maximumUpgradeIntervalSeconds = 120;
-const int gs_initialLife = 18;
-const int gs_maximumDifficultyLevel = 10;
-const double gs_shipBottomMargin = 24.0;
-const double gs_explosionDurationSeconds = 0.56;
-const double gs_collisionInsetRatio = 0.18;
-const double gs_bulletSpawnShipHeightRatio = 0.18;
-const double gs_bulletHitRadius = 16.0;
-const double gs_bulletEscapeMargin = 160.0;
-const double gs_bulletSpeedLevelBonus = 36.0;
-const double gs_bulletTurnAccelerationLevelBonus = 430.0;
-const double gs_maximumAdvanceStepSeconds = 0.05;
-const double gs_aircraftCenterRangeRatio = 0.26;
-const double gs_aircraftMinimumCenterRange = 130.0;
-const double gs_aircraftMaximumCenterRange = 220.0;
-const double gs_aircraftDampingRatio = 0.04;
-const double gs_verticalSpeedUpgradeRatio = 0.20;
-const double gs_horizontalSpeedUpgradeRatio = 0.17;
-const double gs_horizontalAccelerationUpgradeRatio = 0.22;
-const int gs_minimumRewardIntervalSeconds = 3;
-const int gs_maximumRewardIntervalSeconds = 120;
-const int gs_minimumRewardWordMaximumLength = 3;
-const int gs_maximumRewardWordMaximumLength = 12;
-const int gs_minimumRewardWordSpeed = 40;
-const int gs_maximumRewardWordSpeed = 320;
-const double gs_rewardWordHeight = 34.0;
-const double gs_rewardWordTopRatio = 0.17;
-const double gs_rewardWordMinimumY = 72.0;
-const double gs_rewardWordRightMargin = 18.0;
-const double gs_rewardWordCharacterWidth = 22.0;
-const double gs_rewardWordHorizontalPadding = 28.0;
+constexpr int gs_minimumUpgradeIntervalSeconds = 5;
+constexpr int gs_maximumUpgradeIntervalSeconds = 120;
+constexpr int gs_initialLife = 18;
+constexpr int gs_maximumDifficultyLevel = 10;
+constexpr double gs_shipBottomMargin = 24.0;
+constexpr double gs_explosionDurationSeconds = 0.56;
+constexpr double gs_collisionInsetRatio = 0.18;
+constexpr double gs_bulletSpawnShipHeightRatio = 0.18;
+constexpr double gs_bulletHitRadius = 16.0;
+constexpr double gs_bulletEscapeMargin = 160.0;
+constexpr double gs_bulletSpeedLevelBonus = 36.0;
+constexpr double gs_bulletTurnAccelerationLevelBonus = 430.0;
+constexpr double gs_maximumAdvanceStepSeconds = 0.05;
+constexpr double gs_aircraftCenterRangeRatio = 0.26;
+constexpr double gs_aircraftMinimumCenterRange = 130.0;
+constexpr double gs_aircraftMaximumCenterRange = 220.0;
+constexpr double gs_aircraftDampingRatio = 0.04;
+constexpr double gs_verticalSpeedUpgradeRatio = 0.20;
+constexpr double gs_horizontalSpeedUpgradeRatio = 0.17;
+constexpr double gs_horizontalAccelerationUpgradeRatio = 0.22;
+constexpr int gs_minimumRewardIntervalSeconds = 3;
+constexpr int gs_maximumRewardIntervalSeconds = 120;
+constexpr int gs_minimumRewardWordMaximumLength = 3;
+constexpr int gs_maximumRewardWordMaximumLength = 12;
+constexpr int gs_minimumRewardWordSpeed = 40;
+constexpr int gs_maximumRewardWordSpeed = 320;
+constexpr double gs_rewardWordHeight = 34.0;
+constexpr double gs_rewardWordTopRatio = 0.17;
+constexpr double gs_rewardWordMinimumY = 72.0;
+constexpr double gs_rewardWordRightMargin = 18.0;
+constexpr double gs_rewardWordCharacterWidth = 22.0;
+constexpr double gs_rewardWordHorizontalPadding = 28.0;
 
 SpaceGameState SpaceStateFromLifecycle(GameLifecycleState state)
 {

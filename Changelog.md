@@ -45,6 +45,10 @@
 - 更新 LLM 相关文档和验收说明：`.User/llm-docs/PROJECT_BRIEF.md`、`LLM_RULES.md`、`ARCHITECTURE.md`、`ACCEPTANCE_CRITERIA.md` 与 `TASKS.md` 已同步当前交付模型和 fallback 策略，避免文档继续指向旧的 `Qwen/Qwen3.5-4B` 或早期 DeepSeek 候选模型。
 - 完成 P1 Quality 收尾项：`config/apple_test_output.example.json` 和 `config/space_test_output.example.json` 已通过 Release 命令行测试生成并纳入示例；`scripts/run_cppcheck.ps1` 使用 cppcheck 2.19.0 覆盖 `src` 与 `tests/unit` 的 warning/performance/portability 检查，脚本用显式 Qt 兼容宏处理 `QT_VERSION_CHECK` 和 `private slots:` 解析噪声，不再靠文件级 suppress 掩盖真实 warning。
 - 修复 cppcheck 可操作告警：曾出现的 `freopen_s()` 返回值未检查告警已经修复；当前 cppcheck 空报告表示 warning/performance/portability 检查没有发现可操作问题，而不是关闭了这几类检查。
+- 完成最终金山代码规范复查：按跨平台路径分隔符、平台数据类型、Windows API 隔离、`constexpr` 常量、重复代码、超长函数、多线程变量、高危 C 函数、`NULL`/`nullptr`、中文硬编码、DPI 适配和无用代码等条目重新扫描 `src` 与 `tests/unit`。实际修复了高分榜、日志、翻译目录、LLM 配置候选路径和相关单测里的文件路径拼接，改用 `QDir::filePath()`/`QDir` 组合；qrc 路径、URL、include 路径和显示用比例字符串不属于本条路径拼接问题。
+- 同步常量规范收尾：将 `src` 和 `tests/unit` 中 namespace 作用域的基础类型常量从 `const int`、`const double`、`const char *` 等改为 `constexpr`。最终阶段没有强行把既有内部 `gs_` 常量统一改成大写命名，因为这属于大范围纯命名变更，风险主要是制造无意义 diff；如后续要求严格执行“非函数内部常量大写”，可单独做一次机械命名提交。
+- 复核跨平台 API 保留项：当前 Windows API 调用仅保留在 `Q_OS_WIN` 隔离代码中，包括 console subsystem 下的 `FreeConsole()`、窗口 native event 处理和测试控制台辅助；`MainWindow::nativeEvent(..., long *pResult)` 中的 `long *` 是 Qt5 虚函数签名要求，不能替换为固定宽度整型而不破坏 override。
+- 当前最终规范验证通过：Release build、CTest 10/10、cppcheck、Apple/Space CLI 样例和 `git diff --check` 均已通过；高危 C 函数、`NULL`、中文硬编码字符串、超过 500 行函数和未受保护的共享线程变量扫描未发现可操作问题。
 - 当前自动验证通过：`cmake --build build\vs2019-x64 --config Release` 成功；`ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 通过 10/10；`powershell -ExecutionPolicy Bypass -File scripts\run_cppcheck.ps1` 返回 0 且无可操作输出；启用 `TYPEGAME_LIVE_LLM_TEST=1` 运行 `space_model_test.exe liveSiliconFlowRequestWhenEnabled` 能在约 0.4 秒内收到有效奖励词 `EXPERIMENT`。
 
 ## 2026-05 No.5 - Quality Coverage, UI Alignment And Startup Compatibility

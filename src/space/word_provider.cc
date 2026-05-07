@@ -19,15 +19,15 @@
 namespace typegame {
 namespace {
 
-const int gs_minimumRewardWordLength = 3;
-const int gs_minimumRewardWordMaximumLength = 3;
-const int gs_maximumRewardWordMaximumLength = 12;
-const int gs_minimumTimeoutMilliseconds = 1000;
-const int gs_maximumTimeoutMilliseconds = 10000;
-const int gs_minimumMaxTokens = 4;
-const int gs_maximumMaxTokens = 64;
-const char *gs_allWordsDomain = "all";
-const char *gs_randomDomain = "random";
+constexpr int gs_minimumRewardWordLength = 3;
+constexpr int gs_minimumRewardWordMaximumLength = 3;
+constexpr int gs_maximumRewardWordMaximumLength = 12;
+constexpr int gs_minimumTimeoutMilliseconds = 1000;
+constexpr int gs_maximumTimeoutMilliseconds = 10000;
+constexpr int gs_minimumMaxTokens = 4;
+constexpr int gs_maximumMaxTokens = 64;
+constexpr const char *gs_allWordsDomain = "all";
+constexpr const char *gs_randomDomain = "random";
 
 QString EnvironmentValue(const char *pName)
 {
@@ -445,9 +445,10 @@ QStringList ConfigPathCandidates()
 	{
 		const QStringList relativeConfigDirs = QStringList()
 			<< QStringLiteral("config")
-			<< QStringLiteral("../config")
-			<< QStringLiteral("../../config")
-			<< QStringLiteral("../../../config");
+			<< QDir(QStringLiteral("..")).filePath(QStringLiteral("config"))
+			<< QDir(QDir(QStringLiteral("..")).filePath(QStringLiteral(".."))).filePath(QStringLiteral("config"))
+			<< QDir(QDir(QDir(QStringLiteral("..")).filePath(QStringLiteral(".."))).filePath(
+				QStringLiteral(".."))).filePath(QStringLiteral("config"));
 		for (const QString &relativeConfigDir : relativeConfigDirs)
 		{
 			const QDir configDir(QDir(applicationDirPath).filePath(relativeConfigDir));
@@ -456,8 +457,9 @@ QStringList ConfigPathCandidates()
 		}
 	}
 
-	paths.append(QDir::current().filePath(QStringLiteral("config/llm_config.json")));
-	paths.append(QDir::current().filePath(QStringLiteral("config/llm-config.json")));
+	const QDir currentConfigDir(QDir::current().filePath(QStringLiteral("config")));
+	paths.append(currentConfigDir.filePath(QStringLiteral("llm_config.json")));
+	paths.append(currentConfigDir.filePath(QStringLiteral("llm-config.json")));
 	paths.removeDuplicates();
 	return paths;
 }

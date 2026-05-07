@@ -15,13 +15,13 @@
 namespace typegame {
 namespace {
 
-const int gs_sceneWidth = 800;
-const int gs_sceneHeight = 600;
-const int gs_aircraftDrawWidth = 78;
-const int gs_aircraftDrawHeight = 58;
-const int gs_meteorDrawSize = 64;
-const int gs_defaultTickMilliseconds = 50;
-const int gs_defaultTestDurationSeconds = 12;
+constexpr int gs_sceneWidth = 800;
+constexpr int gs_sceneHeight = 600;
+constexpr int gs_aircraftDrawWidth = 78;
+constexpr int gs_aircraftDrawHeight = 58;
+constexpr int gs_meteorDrawSize = 64;
+constexpr int gs_defaultTickMilliseconds = 50;
+constexpr int gs_defaultTestDurationSeconds = 12;
 
 enum class SpaceTestRoundMode
 {

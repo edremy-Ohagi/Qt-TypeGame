@@ -24,7 +24,8 @@ bool TranslationService::installForLocale(const QLocale &locale)
 	const QString directoryPath = translationDirectoryPath();
 	if (!m_translator.load(baseName, directoryPath))
 	{
-		m_lastError = QStringLiteral("Failed to load translation file: %1/%2.qm").arg(directoryPath, baseName);
+		const QString filePath = QDir(directoryPath).filePath(baseName + QStringLiteral(".qm"));
+		m_lastError = QStringLiteral("Failed to load translation file: %1").arg(filePath);
 		return false;
 	}
 
@@ -45,8 +46,9 @@ QString TranslationService::lastError() const
 
 QString TranslationService::translationDirectoryPath()
 {
-	const QDir translationDirectory(QCoreApplication::applicationDirPath() + QStringLiteral("/translations"));
-	return translationDirectory.absolutePath();
+	const QDir translationDirectory(QCoreApplication::applicationDirPath());
+	const QDir translationPath(translationDirectory.filePath(QStringLiteral("translations")));
+	return translationPath.absolutePath();
 }
 
 QString TranslationService::translationBaseName(const QLocale &locale)

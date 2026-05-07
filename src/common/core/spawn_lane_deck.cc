@@ -5,9 +5,9 @@
 namespace typegame {
 namespace {
 
-const int gs_minimumLaneCount = 1;
-const int gs_maximumLaneCount = 26;
-const int gs_minimumCandidateCount = 1;
+constexpr int gs_minimumLaneCount = 1;
+constexpr int gs_maximumLaneCount = 26;
+constexpr int gs_minimumCandidateCount = 1;
 
 QVector<SpawnLaneRange> NormalizedRanges(const QVector<SpawnLaneRange> &ranges)
 {

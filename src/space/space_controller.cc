@@ -12,20 +12,20 @@
 namespace typegame {
 namespace {
 
-const int gs_frameIntervalMilliseconds = 16;
-const int gs_aircraftDrawWidth = 78;
-const int gs_aircraftDrawHeight = 58;
-const int gs_meteorDrawSize = 64;
-const int gs_shipDrawWidth = 82;
-const int gs_shipDrawHeight = 62;
-const int gs_spawnMargin = 24;
-const double gs_aircraftSpawnCenterExclusionRatio = 0.32;
-const double gs_aircraftSpawnMinimumCenterExclusion = 116.0;
-const double gs_aircraftSpawnMaximumCenterExclusion = 170.0;
-const double gs_aircraftOscillationRangeRatio = 0.26;
-const double gs_aircraftMinimumOscillationRange = 130.0;
-const double gs_aircraftMaximumOscillationRange = 220.0;
-const int gs_rewardWordPrefetchTargetCount = 3;
+constexpr int gs_frameIntervalMilliseconds = 16;
+constexpr int gs_aircraftDrawWidth = 78;
+constexpr int gs_aircraftDrawHeight = 58;
+constexpr int gs_meteorDrawSize = 64;
+constexpr int gs_shipDrawWidth = 82;
+constexpr int gs_shipDrawHeight = 62;
+constexpr int gs_spawnMargin = 24;
+constexpr double gs_aircraftSpawnCenterExclusionRatio = 0.32;
+constexpr double gs_aircraftSpawnMinimumCenterExclusion = 116.0;
+constexpr double gs_aircraftSpawnMaximumCenterExclusion = 170.0;
+constexpr double gs_aircraftOscillationRangeRatio = 0.26;
+constexpr double gs_aircraftMinimumOscillationRange = 130.0;
+constexpr double gs_aircraftMaximumOscillationRange = 220.0;
+constexpr int gs_rewardWordPrefetchTargetCount = 3;
 
 QVector<SpaceEnemyType> EnemyTypeDeckItems()
 {

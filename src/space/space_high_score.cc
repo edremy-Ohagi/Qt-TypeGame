@@ -14,9 +14,9 @@
 namespace typegame {
 namespace {
 
-const int gs_maximumHighScoreEntries = 9;
-const int gs_maximumPlayerNameLength = 18;
-const char *const gs_anonymousPlayerName = "anonymous";
+constexpr int gs_maximumHighScoreEntries = 9;
+constexpr int gs_maximumPlayerNameLength = 18;
+constexpr const char *gs_anonymousPlayerName = "anonymous";
 
 } // namespace
 
@@ -170,7 +170,7 @@ QString SpaceHighScoreBoard::defaultStorageFilePath()
 	QString dataLocation = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 	if (dataLocation.isEmpty())
 	{
-		dataLocation = QDir::homePath() + QStringLiteral("/.typegame");
+		dataLocation = QDir(QDir::homePath()).filePath(QStringLiteral(".typegame"));
 	}
 
 	return QDir(dataLocation).filePath(QStringLiteral("space_high_scores.json"));

@@ -8,9 +8,9 @@
 namespace typegame {
 namespace {
 
-const int gs_frameIntervalMilliseconds = 16;
-const int gs_appleDrawSize = 72;
-const int gs_minimumSpawnMargin = 20;
+constexpr int gs_frameIntervalMilliseconds = 16;
+constexpr int gs_appleDrawSize = 72;
+constexpr int gs_minimumSpawnMargin = 20;
 
 } // namespace
 

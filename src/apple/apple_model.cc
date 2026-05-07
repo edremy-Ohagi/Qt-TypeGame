@@ -5,8 +5,8 @@
 namespace typegame {
 namespace {
 
-const double gs_failureHeightRatio = 0.70;
-const double gs_breakAnimationSeconds = 0.70;
+constexpr double gs_failureHeightRatio = 0.70;
+constexpr double gs_breakAnimationSeconds = 0.70;
 
 bool IsGameLetter(QChar letter)
 {

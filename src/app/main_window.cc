@@ -39,12 +39,12 @@
 namespace typegame {
 namespace {
 
-const int MAIN_MENU_PAGE_INDEX = 0;
-const int DEFERRED_MAIN_MENU_IMAGE_DELAY_MS = 100;
-const int DEFERRED_GAME_PRELOAD_DELAY_MS = 225;
-const double gs_windowAspectRatio = 4.0 / 3.0;
-const char *gs_menuImageResourceIdProperty = "menuImageResourceId";
-const char *gs_menuThumbnailResourceIdProperty = "menuThumbnailResourceId";
+constexpr int MAIN_MENU_PAGE_INDEX = 0;
+constexpr int DEFERRED_MAIN_MENU_IMAGE_DELAY_MS = 100;
+constexpr int DEFERRED_GAME_PRELOAD_DELAY_MS = 225;
+constexpr double gs_windowAspectRatio = 4.0 / 3.0;
+constexpr const char *gs_menuImageResourceIdProperty = "menuImageResourceId";
+constexpr const char *gs_menuThumbnailResourceIdProperty = "menuThumbnailResourceId";
 
 #ifdef Q_OS_WIN
 bool IsLeftSizingEdge(WPARAM edge)
