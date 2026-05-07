@@ -247,15 +247,16 @@ powershell -ExecutionPolicy Bypass -File scripts\run_startup_performance_win.ps1
 scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ```
 
-2026-05-07 最终本地验证结果：
+2026-05-08 最终本地验证结果：
 
 - Release build 通过
 - CTest 10/10 通过
 - cppcheck 无可操作 warning/performance/portability 输出
 - Apple CLI 样例 3/3 通过
 - Space CLI 样例 3/3 通过，且 `networkEnabled: false`
-- OpenCppCoverage 非 UI 行覆盖率为 80.74%（3797/4703 lines），超过 80% 要求
+- OpenCppCoverage 非 UI 行覆盖率为 80.74%（3807/4715 lines），超过 80% 要求
 - `app_compat_test` 覆盖 100%、125%、150%、175%、200% DPI 缩放和 1366x768、1920x1080、2560x1440、3840x2160 几何检查
+- 动态验收复查：Release GUI 主菜单空闲采样最大工作集约 36.38 MB、最大私有内存约 14.34 MB、CPU 采样增量为 0；启动性能脚本 5 轮最大 MainWindow 构造 11 ms、最大 first expose 94 ms，低于 200 ms 预算
 - 最终代码规范复查已完成：文件路径拼接已改用 `QDir::filePath()` 等 Qt 路径 API，基础类型常量已优先使用 `constexpr`，未发现高危 C 函数、`NULL`、中文硬编码字符串、超过 500 行函数或未受保护的共享线程变量；保留的 Windows API 均在 `Q_OS_WIN` 下隔离。
 
 ## 架构概览
