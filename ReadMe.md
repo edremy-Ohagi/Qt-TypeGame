@@ -201,6 +201,10 @@ copy config\llm_config.example.json config\llm_config.json
 
 ## 测试与质量检查
 
+这里的单元测试指 `tests/unit` 中用 Qt Test 编写的自动化测试。它们直接调用 Model、命令行 runner 和 common 工具类，不需要人工点击 GUI，用来提前验证计分、状态切换、碰撞、奖励词、JSON 输入输出等规则。
+
+覆盖率由 OpenCppCoverage 统计，口径是“非 UI 可测逻辑的行覆盖率”：执行过的源码行数除以被纳入统计的源码行数。视图绘制和 QWidget 交互不计入这个数字，避免 UI 代码把核心逻辑指标混在一起。
+
 完整 CTest：
 
 ```bat
@@ -231,12 +235,14 @@ powershell -ExecutionPolicy Bypass -File scripts\run_startup_performance_win.ps1
 scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ```
 
-最近一次本地验证结果：
+2026-05-07 最终本地验证结果：
 
 - Release build 通过
 - CTest 10/10 通过
 - cppcheck 无可操作 warning/performance/portability 输出
-- 非 UI 覆盖率曾达到 82%（使用OpenCppCoverage）
+- Apple CLI 样例 3/3 通过
+- Space CLI 样例 3/3 通过，且 `networkEnabled: false`
+- OpenCppCoverage 非 UI 行覆盖率为 80.74%（3797/4703 lines），超过 80% 要求
 - `app_compat_test` 覆盖 100%、125%、150%、175%、200% DPI 缩放和 1366x768、1920x1080、2560x1440、3840x2160 几何检查
 
 ## 架构概览
@@ -284,6 +290,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 - 玩家飞船自动左右移动并在边界反向，不接受手动控制。
 - 子弹使用转向加速度追踪目标，不每帧瞬间吸附敌机方向。
 - 命中后进入爆炸动画，爆炸完成后结算分数。
+- 敌机与玩家飞船碰撞或落底离开屏幕后都会扣 1 点生命；落底不结算击毁分。
 - 生命归零进入 GameOver，符合条件时登记前九名高分。
 - 奖励词输入和敌机输入在模型层仲裁：同键可同时推进奖励词和发射子弹。
 

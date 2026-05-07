@@ -388,12 +388,31 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	QCOMPARE(ExtractRewardWord(QStringLiteral("<think>pick one short word</think> orbit"), 8),
 		QStringLiteral("ORBIT"));
 	QVERIFY(ExtractRewardWord(QStringLiteral("laser orbit"), 8).isEmpty());
+	QString decoratedReply = QString(QChar(0x201C)) + QStringLiteral("answer")
+		+ QString(QChar(0xFF1A)) + QStringLiteral(" vector") + QString(QChar(0x201D));
+	QCOMPARE(ExtractRewardWord(decoratedReply, 8), QStringLiteral("VECTOR"));
+	QCOMPARE(ExtractRewardWord(QStringLiteral("word: return"), 8), QString());
 	QVERIFY(RewardDomainIds(true).contains(QStringLiteral("random")));
 	QVERIFY(RewardDomainIds(false).contains(QStringLiteral("finance")));
+	QVERIFY(!RewardDomainIds(false).contains(QStringLiteral("random")));
 	QCOMPARE(NormalizeRewardDomain(QStringLiteral("medical")), QStringLiteral("medicine"));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("health")), QStringLiteral("medicine"));
 	QCOMPARE(NormalizeRewardDomain(QStringLiteral("research")), QStringLiteral("science"));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("economy")), QStringLiteral("finance"));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("arts")), QStringLiteral("art"));
+	QCOMPARE(NormalizeRewardDomain(QStringLiteral("travel destination")), QStringLiteral("random"));
 	QCOMPARE(NormalizeRewardDomain(QStringLiteral("bad-domain")), QStringLiteral("random"));
 	QCOMPARE(RewardDomainPromptName(QStringLiteral("finance")), QStringLiteral("finance and economics"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("medicine")), QStringLiteral("medicine and healthcare"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("science")), QStringLiteral("scientific research"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("technology")), QStringLiteral("technology"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("travel")), QStringLiteral("travel and geography"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("culture")), QStringLiteral("culture and customs"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("history")), QStringLiteral("history"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("food")), QStringLiteral("food and cooking"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("environment")), QStringLiteral("environment"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("art")), QStringLiteral("art and literature"));
+	QCOMPARE(RewardDomainPromptName(QStringLiteral("unknown")), QStringLiteral("general knowledge"));
 
 	SiliconFlowConfig config = SiliconFlowConfig::defaults();
 	config.normalize();
@@ -417,6 +436,16 @@ void SpaceModelTest::validatesRewardWordsAndLocalFallback()
 	provider.requestWord(request);
 	QTRY_COMPARE(readySpy.count(), 1);
 	QCOMPARE(readySpy.takeFirst().at(0).toString(), QStringLiteral("ORBIT"));
+
+	LocalWordProvider exhaustedProvider(QStringList() << QStringLiteral("cat"), nullptr);
+	WordProviderRequest exhaustedRequest;
+	exhaustedRequest.maximumLength = 5;
+	exhaustedRequest.excludedWords.append(QStringLiteral("cat"));
+	QSignalSpy exhaustedSpy(&exhaustedProvider, &WordProvider::wordFailed);
+	QVERIFY(exhaustedSpy.isValid());
+	exhaustedProvider.requestWord(exhaustedRequest);
+	QTRY_COMPARE(exhaustedSpy.count(), 1);
+	QVERIFY(exhaustedSpy.takeFirst().at(0).toString().contains(QStringLiteral("exhausted")));
 
 	LocalWordProvider wordbankProvider;
 	WordProviderRequest financeRequest;

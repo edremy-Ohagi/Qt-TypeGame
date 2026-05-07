@@ -15,7 +15,7 @@ TypeGame 是一个 Qt5/C++ 打字游戏项目，生成一个 `typegame.exe`。�
 1. 先打开主界面，说明一个程序里集成 Apple 和 Space。
 2. 说明架构：`src/app` 是入口，`src/apple` 和 `src/space` 是两个业务模块，`src/common` 是共享能力。
 3. 说明 Apple：唯一字母、70% 失败线、破碎动画、暂停隐藏苹果、设置立即重开或延后。
-4. 说明 Space：敌机/陨石、自动飞船、制导子弹、生命 18、难度升级、GameOver、高分榜。
+4. 说明 Space：敌机/陨石、自动飞船、制导子弹、落底/碰撞扣生命、生命 18、难度升级、GameOver、高分榜。
 5. 说明奖励词：在线 SiliconFlow + 本地 Wordbank fallback，网络失败不影响游戏。
 6. 说明质量：命令行测试、Qt Test、CTest、cppcheck、OpenCppCoverage、启动性能和 DPI 检查。
 7. 说明交付：`build_win.bat` 不写死本机路径，按演示要求保留开发者 API key，生成文件不提交。
@@ -58,7 +58,7 @@ Apple 的核心是字母唯一和失败线。
 
 Space 的重点是运动、子弹和奖励词。
 
-普通敌机会从左右侧进入，然后围绕屏幕中心线平滑摆动；陨石则慢速竖直下落。玩家飞船在底部自动左右移动，玩家不能手动控制飞船。
+普通敌机会从左右侧进入，然后围绕屏幕中心线平滑摆动；陨石则慢速竖直下落。玩家飞船在底部自动左右移动，玩家不能手动控制飞船。敌机碰撞玩家或落底离屏都会扣 1 点生命，生命从 18 开始。
 
 按下敌机字母后，模型会生成一颗制导子弹。子弹不会直接瞬间转向敌机，而是通过转向加速度逐步调整方向。这样轨迹更自然，也符合“追踪但不是瞬移”的效果。
 
@@ -95,7 +95,9 @@ GameOver 后如果分数能进前九名，会提示输入名字并保存到本�
 - CTest：统一调度所有测试。
 - 命令行 JSON 测试：`typegame.exe apple/space --test --input ... --output ...`。
 
-Space 命令行测试明确报告 `networkEnabled: false`，不依赖 API key。覆盖率脚本使用 OpenCppCoverage，非 UI 逻辑覆盖率曾达到 82%。cppcheck 脚本覆盖 warning、performance、portability 检查。
+这里的单测主要是自动调用 Model 和 runner，不靠人工点界面。覆盖率指 OpenCppCoverage 统计出的非 UI 源码行覆盖率，也就是测试跑到的源码行数占可测逻辑源码行数的比例。
+
+Apple 和 Space 命令行样例都能稳定输出 `3/3 passed`；Space 命令行测试明确报告 `networkEnabled: false`，不依赖 API key。覆盖率脚本使用 OpenCppCoverage，2026-05-07 复测的非 UI 行覆盖率为 80.74%（3797/4703 lines），超过 80% 要求。cppcheck 脚本覆盖 warning、performance、portability 检查。
 
 ## 4. 可以重点展示的代码点
 

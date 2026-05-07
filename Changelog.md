@@ -55,7 +55,7 @@
 - 增加兼容性测试目标 `app_compat_test`：该测试构造主窗口、等待首屏暴露、遍历资源服务中登记的 qrc 资源、验证 Apple/Space 控件在多分辨率下的几何关系，并补充延迟主菜单资源完成测试。延迟测试会等过 100 ms 的主菜单补全窗口，确认最终窗口图标和头部 logo 使用正式 `AppIcon`，Apple/Space 卡片按钮使用各自缩略图资源 ID，避免再次出现 `icon_menu` 被当成最终大图标显示的回归。
 - 增加 OpenCppCoverage 覆盖率脚本：`scripts/run_coverage_win.bat` 会配置/构建测试目标，通过 OpenCppCoverage 执行 `ctest -L non_ui --output-on-failure`，导出 Cobertura/XML 和 HTML 报告，并在非 UI 行覆盖率低于 80% 时直接失败。脚本会优先使用 PATH 中的 OpenCppCoverage，也会探测默认安装目录，并补充当前解析出的 Qt5 bin 到运行时 PATH，减少 RelWithDebInfo 测试找不到 Qt DLL 的问题。
 - 明确 OpenCppCoverage 的指标口径：本项目用它说明“非 UI 逻辑行覆盖率”是否超过 80%，可以作为阶段 12 覆盖率验收证据；它不能证明 UI 视觉、交互体验、线程卡顿或所有状态组合都已经被完整验证，所以 UI 对齐、启动流畅度和 DPI 适配仍保留人工手测项。
-- 覆盖率结果已达标：本地使用 `scripts/run_coverage_win.bat build\vs2019-x64 RelWithDebInfo` 验证，非 UI line coverage 为 82%（3581/4367 lines），超过 80% 目标。覆盖率统计不把 widget 级视觉测试当作主要依据，避免 UI 绘制代码把核心逻辑覆盖率口径混杂掉。
+- 覆盖率结果已达标：2026-05-07 本地使用 `scripts/run_coverage_win.bat build\vs2019-x64 RelWithDebInfo` 复测，非 UI line coverage 为 80.74%（3797/4703 lines），超过 80% 目标。覆盖率统计不把 widget 级视觉测试当作主要依据，避免 UI 绘制代码把核心逻辑覆盖率口径混杂掉。
 - 完成阶段 13 的 Apple 界面对齐补全：Apple 主场景保持参考图里的底部控制区，Start、Settings、Pause、End、Exit 继续使用 qrc 中三态状态条资源并裁剪绘制；Apple 设置界面不再是默认 Qt 空白弹窗，而是绘制参考 setup 背景，OK、Cancel、Default 按钮裁剪三态图并对齐到右下角背景槽位，同时保留项目要求的等级、最大苹果数、目标成功数、失败数和音效设置。
 - 完成阶段 13 的 Space 界面对齐补全：Space 标题页使用参考主菜单背景和 Start、High Score、Option、Exit 菜单按钮；暂停菜单包含 Return、High Score、Option、Exit，其中 Exit 返回 Space 标题而不是外层启动器；HUD 保持左上 score、上方 life、右上升级倒计时/速度等级；Space 设置界面同样绘制参考 setup 背景，OK、Cancel、Default 右下角按钮和背景槽位对齐，同时保留最大敌机数、速度等级、升级间隔、奖励模式和奖励领域等项目要求控件。
 - 完成奖励词和高分榜相关体验对齐：Space 奖励词横向飞行，已输入前缀使用红色、未输入后缀使用蓝色；奖励词输入与敌机输入仲裁在模型层处理，命中奖励词但没有敌机时不会扣错键分。高分榜作为可选项已实现：GameOver 后符合榜单条件时可输入名字，本地 JSON 持久化前九名，标题页/暂停页可进入榜单页并通过 Return 返回。
@@ -67,7 +67,7 @@
 - 完成阶段 14 的 DPI/分辨率自动验证：`app_compat_test` 在 CTest 中注册了 `QT_SCALE_FACTOR=1`、`1.25`、`1.5`、`1.75`、`2` 五组测试，并覆盖 1366x768、1920x1080、2560x1440、3840x2160 下 Apple/Space 控件几何关系和基本资源可用性。该自动测试能防止控件明显越界、资源缺失和 DPI 缩放下布局崩坏，但最终视觉观感仍需要在真实显示器上手动确认。
 - 性能验证结果已记录：Release 构建下完整 `app_compat_test` 曾验证 64 个 qrc 资源用时 33 ms，并测得 `MainWindow` 构造 10 ms、首屏暴露 69 ms。`scripts/run_startup_performance_win.ps1` 在 100% 缩放跑 10 轮，最大构造时间 11 ms、最大首屏暴露 76 ms；125% 和 150% 缩放抽查首屏暴露均低于 93 ms，满足用户指定的 200 ms 硬指标 A/B。延迟视觉补全不是强制 200 ms 指标，但已经通过延后和分片降低对首屏的影响。
 - 完成阶段 14 后的代码审查修复：删除了首屏后 225 ms 一次性批量预热的行为，改为逐张 idle 预热；新增主菜单延迟资源完成测试，防止最终 icon/thumbnail 回归；`createGameCard()` 不再丢弃 `imageId`，而是把资源 ID 存入按钮 property，延迟补全逻辑按按钮自身资源 ID 设置图标，减少添加或重排游戏卡片时的隐性耦合。
-- 当前验证通过：`cmake --build build\vs2019-x64 --config Release` 成功；`ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 通过 10/10；`ctest --test-dir build\vs2019-x64 -C Release -R app_compat_test --output-on-failure` 通过 5/5；100%、125%、150% 缩放下的启动性能脚本均满足 200 ms 预算。
+- 当前验证通过：`cmake --build build\vs2019-x64 --config Release` 成功；`ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 通过 10/10；Apple/Space CLI 样例均 3/3 通过；cppcheck 无可操作输出；`app_compat_test` 覆盖 5/5 DPI/分辨率组合；100%、125%、150% 缩放下的启动性能脚本均满足 200 ms 预算。
 
 ## 2026-05 No.4 - Space AI Reward Mode And Command-Line Test Hardening
 
@@ -89,7 +89,7 @@
 - 加固 Space CLI 配置和输出可靠性：runner 不再为了让测试过关而静默修改 settings；需要 Combat 轮时会要求 `maxVisibleEnemies >= 2`，需要 UpgradeReward 轮时会要求 `rewardEnabled=true`。`rewardWords` 现在按配置中的 `rewardWordMaximumLength` 校验，9-12 字母合法奖励词不会再被硬编码 8 字符过滤掉。JSON 写入会检查实际写入字节数和 flush 结果，写出失败返回非成功码。
 - 补充自动化测试：`space_model_test` 覆盖奖励词校验、本地 Wordbank fallback、领域归一化和提示词领域名、奖励/敌机输入仲裁、奖励词移动与满血恢复、真实 `typegame space --test` CLI 分发、无效 JSON、缺少 letters、不兼容 settings、输出路径不可写，以及 9 字母奖励词被 CLI 使用。`space_view_test` 覆盖 Reward Domain 设置项应用。
 - 新增 Space CLI 示例配置：`config/space_test_config.example.json` 提供固定 letters、本地 rewardWords、Space settings、scene、时长、tick 和三类测试轮次，可直接用于手动执行命令行测试并生成示例输出。
-- 当前验证通过：VS2019 x64 Release 下 `space_model_test` 构建通过；`ctest --test-dir build\vs2019-x64 -C Release -R space_model_test --output-on-failure` 通过；完整 `ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 当前 3 个测试全部通过；手动执行 `build\vs2019-x64\Release\typegame.exe space --test --input config\space_test_config.example.json --output build\vs2019-x64\space_test_output.json` 输出 `3/3 passed` 且 `networkEnabled: false`。
+- 阶段性验证通过：VS2019 x64 Release 下 `space_model_test` 构建通过；`ctest --test-dir build\vs2019-x64 -C Release -R space_model_test --output-on-failure` 通过；当时完整 `ctest --test-dir build\vs2019-x64 -C Release --output-on-failure` 的 3 个测试全部通过；手动执行 `build\vs2019-x64\Release\typegame.exe space --test --input config\space_test_config.example.json --output build\vs2019-x64\space_test_output.json` 输出 `3/3 passed` 且 `networkEnabled: false`。
 
 ## 2026-05 No.3 - Space Polish And Shared Core Refinement
 
@@ -107,7 +107,7 @@
 - 完善高分榜翻译与 UI 文本：高分录入标题、输入提示、空榜提示和 `anonymous` 默认名均走 Qt `tr()` 和 `translations/typegame_zh_CN.ts`，没有新增硬编码中文字符串。
 - 补充 Space 相关测试：`space_model_test` 新增共享 `LetterDeck` 公平轮转测试、爆炸敌人字母保留测试、高分榜 top 9/本地路径/空名 anonymous/保存加载测试、低高速度摆幅一致测试，以及高速横漂敌机仍可被子弹命中的测试。
 - 补充 Space 视图级测试：`space_view_test` 覆盖普通敌机从左右侧带出生，以及 High Score 页面显示和 Return 返回流程。
-- 当前验证通过：`typegame`、`apple_model_test`、`space_model_test`、`space_view_test` 可在 VS2019 x64 Release 配置下构建；`ctest --test-dir .\build\vs2019-x64 -C Release --output-on-failure` 当前 3 个测试全部通过。
+- 阶段性验证通过：`typegame`、`apple_model_test`、`space_model_test`、`space_view_test` 可在 VS2019 x64 Release 配置下构建；`ctest --test-dir .\build\vs2019-x64 -C Release --output-on-failure` 当时相关 3 个测试全部通过。
 
 ## 2026-05 No.2 - P0 Space Core Completion
 
@@ -133,7 +133,7 @@
 - 完善翻译和资源使用：新增 Space 相关 UI 文本翻译，继续使用 `tr()` 和 `translations/typegame_zh_CN.ts`；图片资源通过 `ResourceService` 的 qrc alias 获取，不在运行时代码中硬编码资源文件系统路径。
 - 补充 Space 单元测试：`space_model_test` 覆盖设置归一化、状态切换、敌机字母唯一、普通敌机中心摆动、陨石匀速下落、自机边界反向、按错扣分、子弹发射、延迟爆炸计分、子弹渐进转向、碰撞扣生命/GameOver、升级倒计时、升级后速度组件增加、敌机离屏扣生命不扣分，以及大 elapsed 下中心摆动仍在稳定范围内。
 - 补充 Space 视图级测试：`space_view_test` 覆盖游戏中 ESC 进入暂停页、暂停 Return 恢复、暂停 Exit 返回 Space 标题、标题 ESC 返回外层、GameOver 任意键返回标题，以及暂停页设置变更时 Yes 立即重开、Cancel 保存到下一局生效。
-- 当前验证通过：`typegame`、`space_model_test`、`space_view_test` 可在 VS2019 x64 Release 配置下构建；`ctest --test-dir .\build\vs2019-x64 -C Release --output-on-failure` 当前 3 个测试全部通过。
+- 阶段性验证通过：`typegame`、`space_model_test`、`space_view_test` 可在 VS2019 x64 Release 配置下构建；`ctest --test-dir .\build\vs2019-x64 -C Release --output-on-failure` 当时相关 3 个测试全部通过。
 
 ## 2026-05 No.1 - P0 Apple Completion
 

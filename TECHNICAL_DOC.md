@@ -191,6 +191,7 @@ Apple 设置包括：
 - 输入敌机字母会发射制导子弹。
 - 子弹命中后敌人进入爆炸动画，爆炸结束后加分。
 - 碰撞玩家飞船会扣生命。
+- 敌机落底离开屏幕后同样扣 1 点生命，但不结算击毁分。
 - 生命从 18 开始，降到 0 进入 GameOver。
 
 ### 8.2 制导子弹
@@ -300,6 +301,10 @@ Space 输入 JSON 支持确定性字母、本地奖励词、设置、场景、�
 
 ## 12. 自动化验证
 
+单元测试指 `tests/unit` 下的 Qt Test 自动化测试。测试代码不通过人工操作界面，而是直接调用 Apple/Space 的 Model、命令行 runner 和 common 工具类，因此可以在提交前稳定验证核心规则。
+
+覆盖率使用 OpenCppCoverage 统计，当前口径是非 UI 可测逻辑的行覆盖率，即“测试执行过的源码行数 / 被纳入统计的源码行数”。脚本排除了主要 QWidget/Controller 绘制路径，重点证明可测试核心逻辑是否超过 80%，但不替代截图、DPI 和人工 UI 检查。
+
 常用命令：
 
 ```bat
@@ -323,12 +328,14 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 - Space 高分榜排序、保存加载、视图路由。
 - 主窗口启动、资源 fallback、主流分辨率和 DPI 几何检查。
 
-最近一次本地记录：
+2026-05-07 最终本地记录：
 
 - Release build 通过。
 - CTest 10/10 通过。
 - cppcheck 无 warning/performance/portability 可操作输出。
-- 非 UI 覆盖率达到 82%。
+- Apple CLI 样例 3/3 通过。
+- Space CLI 样例 3/3 通过，且 `networkEnabled: false`。
+- OpenCppCoverage 非 UI 行覆盖率为 80.74%（3797/4703 lines），超过 80% 要求。
 
 ## 13. 已知限制
 
@@ -377,7 +384,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 | --- |
 | ![标题页](docs/screenshots/space_title.png) |
 
-战斗画面中，敌机从左右两侧带出生并围绕中心线摆动，陨石保持慢速垂直下落。玩家飞船自动左右移动并在边界反向。输入敌机下方的字母即可发射制导子弹追踪目标，命中后进入爆炸动画并结算分数。
+战斗画面中，敌机从左右两侧带出生并围绕中心线摆动，陨石保持慢速垂直下落。玩家飞船自动左右移动并在边界反向。输入敌机下方的字母即可发射制导子弹追踪目标，命中后进入爆炸动画并结算分数；敌机碰撞玩家或落底离屏都会扣生命。
 
 | 战斗画面 | 射击命中 |
 | --- | --- |
