@@ -86,9 +86,11 @@ QString JsonConfig::filterLetters(const QString &letters)
 	QString filteredLetters;
 	for (const QChar character : letters)
 	{
-		if (character.isLetter())
+		const QChar upperCharacter = character.toUpper();
+		const ushort code = upperCharacter.unicode();
+		if (code >= 'A' && code <= 'Z')
 		{
-			filteredLetters.append(character.toUpper());
+			filteredLetters.append(upperCharacter);
 		}
 	}
 

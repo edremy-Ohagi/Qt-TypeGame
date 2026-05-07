@@ -110,7 +110,7 @@ void CommonCoreTest::jsonConfigReadsWritesAndFiltersSharedValues()
 	const QString inputPath = temporaryDir.filePath(QStringLiteral("input.json"));
 	QFile inputFile(inputPath);
 	QVERIFY(inputFile.open(QIODevice::WriteOnly | QIODevice::Text));
-	inputFile.write("{\"letters\":\"a-1b C\",\"settings\":{\"level\":4,\"sound\":false},\"values\":[1,2.5,\"bad\"]}");
+	inputFile.write("{\"letters\":\"a-1b C\\u4f60\\u00e9\",\"settings\":{\"level\":4,\"sound\":false},\"values\":[1,2.5,\"bad\"]}");
 	inputFile.close();
 
 	const JsonConfigReadResult result = JsonConfig::readObjectFile(inputPath);

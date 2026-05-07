@@ -18,7 +18,7 @@ TypeGame 是一个 Qt5/C++ 打字游戏项目，生成一个 `typegame.exe`。�
 4. 说明 Space：敌机/陨石、自动飞船、制导子弹、生命 18、难度升级、GameOver、高分榜。
 5. 说明奖励词：在线 SiliconFlow + 本地 Wordbank fallback，网络失败不影响游戏。
 6. 说明质量：命令行测试、Qt Test、CTest、cppcheck、OpenCppCoverage、启动性能和 DPI 检查。
-7. 说明交付：`build_win.bat` 不写死本机路径，真实 API key 不提交，生成文件不提交。
+7. 说明交付：`build_win.bat` 不写死本机路径，按演示要求保留开发者 API key，生成文件不提交。
 
 ## 3. 五分钟详细讲解稿
 
@@ -161,9 +161,9 @@ GUI 自动化很难稳定验证所有规则。命令行模式可以直接跑模�
 
 ### 6.3 API key 和本机路径
 
-问题：上传前发现构建脚本依赖本机绝对路径，配置文件曾存在真实 API key 风险。
+问题：上传前发现构建脚本依赖本机绝对路径，配置文件存在真实 API key 需要明确交付口径。
 
-处理：构建脚本改为环境解析 Qt5；本机脚本备份为被忽略的 `build_win_local.bat`；提交版 LLM 配置不包含真实 key。
+处理：构建脚本改为环境解析 Qt5；本机脚本备份为被忽略的 `build_win_local.bat`；本次提交按演示要求保留开发者 API key，同时保留环境变量覆盖和本地词库降级。
 
 ## 7. 手动演示建议
 
@@ -198,9 +198,9 @@ build\vs2019-x64\Release\typegame.exe space --test --input config\space_test_con
 - `build_win_local.bat` 不提交。
 - `build*/` 不提交。
 - `.sln`、`.vcxproj` 不提交。
-- `config/llm_config.json` 不包含真实 API key。
+- `config/llm_config.json` 按演示要求包含开发者 SiliconFlow API key。
 - `config/llm_config.example.json` 使用占位 key。
-- `ReadMe.md`、`TECHNICAL_DOC_TEMPLATE.md`、`PROJECT_EXPLANATION_NOTES.md` 和截图目录已更新。
+- `ReadMe.md`、`TECHNICAL_DOC.md`、`PROJECT_EXPLANATION_NOTES.md` 和截图目录已更新。
 - CTest 和 cppcheck 至少在最终提交前跑一次。
 
 ## 9. 收尾结论

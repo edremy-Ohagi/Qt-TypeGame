@@ -298,7 +298,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ## 已知限制
 
 - `typegame.exe` 当前使用 console subsystem，便于命令行测试返回 stdout 和退出码；从资源管理器启动时可能短暂闪过控制台。详见 [issues.md](issues.md)。
-- 在线奖励词需要用户自行提供 SiliconFlow API key；没有 key 时自动使用本地 Wordbank。
+- 本提交按演示要求内置开发者 SiliconFlow API key；如果该 key 失效或被移除，会自动使用本地 Wordbank。
 - Space 快速进入战斗时可能先无声音，等回到非战斗状态完成音频预热后恢复音效。这是为了避免战斗帧卡顿。
 - 截图是当前本地 Release 构建截图，不代表所有 DPI 下的最终肉眼效果；自动测试已经覆盖主要 DPI/分辨率几何约束。
 

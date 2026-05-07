@@ -333,7 +333,7 @@ scripts\run_coverage_win.bat build\vs2019-x64 RelWithDebInfo
 ## 13. 已知限制
 
 - 当前 `typegame.exe` 使用 console subsystem，便于命令行测试输出和退出码；从资源管理器打开时可能看到短暂控制台窗口。
-- 在线奖励词依赖用户自己的 SiliconFlow API key；无 key 时使用本地 Wordbank。
+- 本提交按演示要求内置开发者 SiliconFlow API key；如果该 key 失效或被移除，会使用本地 Wordbank。
 - Space 如果非常快点击 Start，第一局可能先无音效，直到后续非战斗状态完成音频预热。这是为了优先保证战斗画面不卡顿。
 
 

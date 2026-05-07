@@ -96,6 +96,12 @@ bool RangesIntersect(double leftA, double rightA, double leftB, double rightB)
 	return leftA <= rightB && rightA >= leftB;
 }
 
+bool IsGameLetter(QChar letter)
+{
+	const ushort code = letter.toUpper().unicode();
+	return code >= 'A' && code <= 'Z';
+}
+
 } // namespace
 
 SpaceSettings SpaceSettings::defaults()
@@ -307,7 +313,7 @@ bool SpaceModel::spawnEnemy(SpaceEnemyType type, double x, double y, double widt
 	}
 
 	const QChar normalizedLetter = letter.toUpper();
-	if (!normalizedLetter.isLetter() || hasVisibleEnemyLetter(normalizedLetter))
+	if (!IsGameLetter(normalizedLetter) || hasVisibleEnemyLetter(normalizedLetter))
 	{
 		return false;
 	}
@@ -492,7 +498,12 @@ bool SpaceModel::advanceStep(double elapsedSeconds, int sceneWidth, int sceneHei
 		}
 		else if (enemyEscaped(enemy, sceneHeight))
 		{
+			applyLifeDamage(1);
 			changed = true;
+			if (state() == SpaceGameState::End)
+			{
+				break;
+			}
 		}
 		else
 		{

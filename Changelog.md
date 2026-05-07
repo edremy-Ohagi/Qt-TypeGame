@@ -4,12 +4,12 @@
 
 已完成项：
 
-- 完成最终 P2 文档收尾阶段：根目录 `ReadMe.md` 已从占位说明扩展为完整交付 README，覆盖项目概览、截图、功能清单、Qt5 环境要求、上传版构建方式、GUI/命令行运行方式、LLM 奖励词配置、测试与质量检查、架构图、设计模式、关键实现点、性能优化、已知限制和上传注意事项。README 中明确说明 `build_win.bat` 通过环境解析 Qt5，`build_win_local.bat`、`build*/`、Visual Studio 生成文件和真实 API key 配置不应上传。
-- 新增并填写 `TECHNICAL_DOC_TEMPLATE.md`：文档按最终技术说明口径整理了运行环境、构建流程、MVC 总体架构、目录职责、分层原则、共享 common 模块、设计模式、Apple 规则实现、Space 战斗实现、LLM 奖励词策略、性能优化、资源与翻译、命令行测试、自动化验证、安全上传约束和已知限制。该文档可作为作业提交的技术说明，也能用于检查实现是否覆盖验收标准。
+- 完成最终 P2 文档收尾阶段：根目录 `ReadMe.md` 已从占位说明扩展为完整交付 README，覆盖项目概览、截图、功能清单、Qt5 环境要求、上传版构建方式、GUI/命令行运行方式、LLM 奖励词配置、测试与质量检查、架构图、设计模式、关键实现点、性能优化、已知限制和上传注意事项。README 中明确说明 `build_win.bat` 通过环境解析 Qt5，`build_win_local.bat`、`build*/` 和 Visual Studio 生成文件不应上传；本次提交按演示要求保留开发者 API key 配置。
+- 新增并填写 `TECHNICAL_DOC.md`：文档按最终技术说明口径整理了运行环境、构建流程、MVC 总体架构、目录职责、分层原则、共享 common 模块、设计模式、Apple 规则实现、Space 战斗实现、LLM 奖励词策略、性能优化、资源与翻译、命令行测试、自动化验证、安全上传约束和已知限制。该文档可作为作业提交的技术说明，也能用于检查实现是否覆盖验收标准。
 - 新增 `PROJECT_EXPLANATION_NOTES.md`：整理了一分钟、三分钟和五分钟讲解稿，适合答辩或代码走查使用。内容包括项目定位、MVC 架构、Apple/Space 关键规则、LLM reward provider 和 Wordbank fallback、Space 开局卡顿的定位与修复、重复代码抽取、API key/本机路径处理、常见问题回答、代码重点展示文件和手动演示顺序。
 - 新增最终截图材料：在 `docs/screenshots/` 下保存本地 Release 构建截图，包括 `main_menu.png`、`apple_idle.png`、`apple_running.png`、`space_title.png` 和 `space_battle.png`。README 已嵌入主菜单、Apple 运行、Space 标题和 Space 战斗截图；`docs/screenshots/README.md` 说明每张截图对应的场景与用途。
 - 更新 P2 任务状态：`.User/llm-docs/TASKS.md` 中 Documentation And Interview Prep 的 README、技术文档、截图、项目讲解说明均已标记完成，并记录实际产物路径和覆盖内容。至此 P2 文档收尾不再保留未完成条目。
-- 上传前安全说明同步到文档：README、技术说明和答辩提纲均强调提交版不包含真实 SiliconFlow API key，推荐通过 `TYPEGAME_SILICONFLOW_API_KEY` 环境变量注入；`config/llm_config.json` 已清空真实 `apiKey`，示例配置只保留占位 key，避免最终上传泄露密钥。
+- 上传前 API key 说明同步到文档：README、技术说明和答辩提纲均说明本次提交按演示要求保留开发者 SiliconFlow API key；仍支持通过 `TYPEGAME_SILICONFLOW_API_KEY` 环境变量覆盖，示例配置只保留占位 key。
 - 完成最终修补阶段的范围收束：代码修补阶段没有越界进入 README/技术文档/GIF 等 P2 文档任务，而是先集中处理 Apple/Space 已实现功能的收尾、稳定性、性能和奖励词 API 可用性问题；随后按用户确认进入 P2 文档收尾，并把对应状态更新到 `TASKS.md` 与验收说明中。
 - 完成最终上传前的构建脚本去本机化：`build_win.bat` 不再写死本机 WPS Qt 绝对路径，而是通过 `scripts/resolve_qt5_env.bat` 从 `Qt5_DIR`、`QTDIR`、`CMAKE_PREFIX_PATH` 或 PATH 中的 Qt5 `qmake` 定位 Qt5。脚本会明确提示 Qt6 不兼容，避免下载者机器上 PATH 默认 Qt6 时误配成功；配置时向 CMake 传入解析出的 `Qt5_DIR` 和 `CMAKE_PREFIX_PATH`，构建后继续用对应 Qt5 的 `windeployqt` 部署运行时依赖。
 - 保留本机 WPS Qt 构建备份但避免误提交：原先写死本机 WPS 路径的 `build_win.bat` 已备份为 `build_win_local.bat`，并加入 `.gitignore`，用于本机快速构建但不应上传。提交用的 `build_win.bat`、`CMakeLists.txt` 和覆盖率脚本都不再依赖个人用户目录下的绝对路径。
@@ -125,13 +125,13 @@
 - 实现键盘匹配与战斗闭环：按下敌机对应字母时发射子弹；重复按同一目标不会无限堆叠子弹；按错字母会扣分；非游戏状态下输入不会改变模型。
 - 实现诱导子弹：子弹从自机位置发射，初始朝向目标；每帧通过转向加速度逐步逼近目标方向，而不是瞬间锁定目标方向。子弹速度和转向加速度会随当前速度等级提升，高难度下仍能击中高速敌机。
 - 实现命中、爆炸和得分：子弹命中敌机后敌机进入 Exploding 状态，播放爆炸帧动画；爆炸生命周期结束后移除敌机并按当前难度结算得分。正确击毁的基础分和难度奖励保存在 `SpaceSettings` 中。
-- 实现生命和碰撞：生命初始值为 18；敌机与自机发生碰撞时扣 1 点生命并进入爆炸，生命降为 0 后清空敌机和子弹并进入 GameOver；敌机仅离开屏幕不会扣生命也不会扣分。
+- 实现生命和碰撞：生命初始值为 18；敌机与自机发生碰撞时扣 1 点生命并进入爆炸，敌机落底离开屏幕后同样扣 1 点生命；生命降为 0 后清空敌机和子弹并进入 GameOver。
 - 实现 HUD：战斗中左上角显示得分，顶部中间显示生命，右上角显示当前有效速度等级和升级倒计时。
 - 实现难度升级：倒计时归零且玩家仍存活时提升难度并重置倒计时；升级会增加敌机纵向速度、普通敌机横向速度上限和横向加速度，同时保持中心摆动范围基本稳定，避免高难度下横向运动失控。
 - 实现 Space 资源裁剪：敌机、自机、陨石素材按精灵图处理。敌机和自机使用三列四行、11 个有效帧循环，跳过右下角空帧；陨石使用三列四行、12 帧循环；菜单按钮按三态横向 strip 裁剪，避免直接绘制整张状态图。
 - 实现 GameOver 显示：生命耗尽后先进入 GameOver 画面，显示 `GameOver` 和返回标题提示；任意键返回 Space 标题页，不直接跳回外层游戏主界面。
 - 完善翻译和资源使用：新增 Space 相关 UI 文本翻译，继续使用 `tr()` 和 `translations/typegame_zh_CN.ts`；图片资源通过 `ResourceService` 的 qrc alias 获取，不在运行时代码中硬编码资源文件系统路径。
-- 补充 Space 单元测试：`space_model_test` 覆盖设置归一化、状态切换、敌机字母唯一、普通敌机中心摆动、陨石匀速下落、自机边界反向、按错扣分、子弹发射、延迟爆炸计分、子弹渐进转向、碰撞扣生命/GameOver、升级倒计时、升级后速度组件增加、敌机离屏不扣分不扣血，以及大 elapsed 下中心摆动仍在稳定范围内。
+- 补充 Space 单元测试：`space_model_test` 覆盖设置归一化、状态切换、敌机字母唯一、普通敌机中心摆动、陨石匀速下落、自机边界反向、按错扣分、子弹发射、延迟爆炸计分、子弹渐进转向、碰撞扣生命/GameOver、升级倒计时、升级后速度组件增加、敌机离屏扣生命不扣分，以及大 elapsed 下中心摆动仍在稳定范围内。
 - 补充 Space 视图级测试：`space_view_test` 覆盖游戏中 ESC 进入暂停页、暂停 Return 恢复、暂停 Exit 返回 Space 标题、标题 ESC 返回外层、GameOver 任意键返回标题，以及暂停页设置变更时 Yes 立即重开、Cancel 保存到下一局生效。
 - 当前验证通过：`typegame`、`space_model_test`、`space_view_test` 可在 VS2019 x64 Release 配置下构建；`ctest --test-dir .\build\vs2019-x64 -C Release --output-on-failure` 当前 3 个测试全部通过。
 

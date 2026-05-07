@@ -8,6 +8,12 @@ namespace {
 const double gs_failureHeightRatio = 0.70;
 const double gs_breakAnimationSeconds = 0.70;
 
+bool IsGameLetter(QChar letter)
+{
+	const ushort code = letter.toUpper().unicode();
+	return code >= 'A' && code <= 'Z';
+}
+
 AppleGameState AppleStateFromLifecycle(GameLifecycleState state)
 {
 	switch (state)
@@ -179,7 +185,7 @@ bool AppleModel::spawnApple(double x, double y, double speed, QChar letter)
 	}
 
 	const QChar normalizedLetter = letter.toUpper();
-	if (!normalizedLetter.isLetter() || hasActiveLetter(normalizedLetter))
+	if (!IsGameLetter(normalizedLetter) || hasActiveLetter(normalizedLetter))
 	{
 		return false;
 	}

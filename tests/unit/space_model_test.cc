@@ -135,7 +135,7 @@ private slots:
 	void collisionCostsLifeAndCanEndGame();
 	void updatesUpgradeCountdownAndDifficulty();
 	void upgradesActiveEnemySpeedComponents();
-	void removesEnemyWithoutLifeOrScoreWhenEnemyEscapes();
+	void removesEnemyAndCostsLifeWhenEnemyEscapes();
 	void storesOnlyTopNineHighScores();
 	void writesSpaceCommandLineResult();
 	void commandLineDispatchesSpaceTestMode();
@@ -244,6 +244,8 @@ void SpaceModelTest::keepsEnemyLettersUnique()
 
 	QVERIFY(model.spawnEnemy(SpaceEnemyType::Aircraft, 20.0, 0.0, 60.0, 40.0, 40.0, 20.0, 80.0, 100.0, QChar('A')));
 	QVERIFY(!model.spawnEnemy(SpaceEnemyType::Meteor, 100.0, 0.0, 64.0, 64.0, 30.0, 0.0, 0.0, 0.0, QChar('a')));
+	QVERIFY(!model.spawnEnemy(SpaceEnemyType::Meteor, 100.0, 0.0, 64.0, 64.0, 30.0, 0.0, 0.0, 0.0,
+		QChar(0x4F60)));
 	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, 100.0, 0.0, 64.0, 64.0, 30.0, 0.0, 0.0, 0.0, QChar('B')));
 	QVERIFY(!model.canSpawnEnemy());
 	QCOMPARE(model.enemies().size(), 2);
@@ -778,7 +780,7 @@ void SpaceModelTest::upgradesActiveEnemySpeedComponents()
 	QCOMPARE(upgradedMeteor.horizontalAcceleration, 0.0);
 }
 
-void SpaceModelTest::removesEnemyWithoutLifeOrScoreWhenEnemyEscapes()
+void SpaceModelTest::removesEnemyAndCostsLifeWhenEnemyEscapes()
 {
 	SpaceModel model;
 	model.start();
@@ -786,7 +788,7 @@ void SpaceModelTest::removesEnemyWithoutLifeOrScoreWhenEnemyEscapes()
 	QVERIFY(model.spawnEnemy(SpaceEnemyType::Meteor, 120.0, 665.0, 64.0, 64.0, 30.0, 0.0, 0.0, 0.0, QChar('Z')));
 	QVERIFY(model.advance(0.1, 800, 600));
 
-	QCOMPARE(model.life(), 18);
+	QCOMPARE(model.life(), 17);
 	QCOMPARE(model.score(), 0);
 	QVERIFY(model.enemies().isEmpty());
 	QCOMPARE(model.state(), SpaceGameState::Playing);

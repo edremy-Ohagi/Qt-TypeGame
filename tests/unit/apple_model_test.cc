@@ -150,6 +150,7 @@ void AppleModelTest::keepsActiveLettersUnique()
 
 	QVERIFY(model.spawnApple(10.0, 0.0, 30.0, QChar('A')));
 	QVERIFY(!model.spawnApple(50.0, 0.0, 30.0, QChar('A')));
+	QVERIFY(!model.spawnApple(50.0, 0.0, 30.0, QChar(0x4F60)));
 	QVERIFY(model.spawnApple(90.0, 0.0, 30.0, QChar('B')));
 	QVERIFY(!model.canSpawn());
 	QCOMPARE(model.apples().size(), 2);
