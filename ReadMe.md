@@ -1,4 +1,4 @@
-# TypeGame 金山打字通 Qt 大作业
+# Qt TypeGame 
 
 TypeGame 是一个 Qt5/C++ 桌面打字游戏项目，最终生成 `typegame.exe`。项目包含一个主入口和两个完整游戏：
 
@@ -20,10 +20,6 @@ TypeGame 是一个 Qt5/C++ 桌面打字游戏项目，最终生成 `typegame.exe
 - 覆盖率统计和验证范围
 
 MD格式版：[TECHNICAL_DOC.md](TECHNICAL_DOC.md)
-
-在线云文档版：[【金山文档 | WPS云文档】 中国地质大学（武汉）_邱彬_打字通游戏技术文档](https://cug.kdocs.cn/l/cgCaxWoABjX1)
-
-在线Word版：[【金山文档 | WPS云文档】 中国地质大学（武汉）_邱彬_打字通游戏技术文档](https://cug.kdocs.cn/l/cubOwZ6Nookr)
 
 另见：[Changelog.md](Changelog.md) 详细更改记录，内有更详细但有点杂乱的记录。
 
